@@ -124,7 +124,7 @@ export function subscribeToProducts(businessId, callback) {
   };
 }
 
-async function getReplenishments(businessId) {
+export async function getReplenishments(businessId) {
   const reps = await db.replenishments.where('business_id').equals(businessId).toArray();
   // Sort by created_at desc
   return reps.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).map(mapReplenishment);

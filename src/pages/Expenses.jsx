@@ -3,8 +3,9 @@ import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext';
 import {
-  getRecentExpenses, deleteExpense, exportExpensesCsv, EXPENSE_CATEGORIES, EXPENSE_PAYMENT_LABELS
+  getRecentExpenses, deleteExpense, EXPENSE_CATEGORIES, EXPENSE_PAYMENT_LABELS
 } from '../services/expenses';
+import { exportExpensesExcel } from '../services/excelReports';
 import { formatBs } from '../utils/currency';
 import { AddExpenseModal } from '../components/expenses/AddExpenseModal';
 import { ExpenseDetailModal } from '../components/expenses/ExpenseDetailModal';
@@ -56,6 +57,7 @@ export default function Expenses() {
   const [searchParams] = useSearchParams();
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
   const [showAddModal, setShowAddModal] = useState(() => searchParams.get('action') === 'nuevo');
   const [selectedExpense, setSelectedExpense] = useState(null);
   const [editingExpense, setEditingExpense] = useState(null);
@@ -132,8 +134,20 @@ export default function Expenses() {
     return counts;
   }, [expenses]);
 
-  function handleExport() {
-    exportExpensesCsv(filteredExpenses, business?.name || 'MiNegocio');
+  async function handleExport() {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      await exportExpensesExcel({
+        businessName: business?.name || 'MiNegocio',
+        expenses: filteredExpenses,
+      });
+    } catch (err) {
+      console.error(err);
+      alert('Error al generar el Excel de egresos.');
+    } finally {
+      setExporting(false);
+    }
   }
 
   function openEdit(exp) {
@@ -181,12 +195,12 @@ export default function Expenses() {
             <button
               type="button"
               onClick={handleExport}
-              disabled={filteredExpenses.length === 0}
+              disabled={filteredExpenses.length === 0 || exporting}
               className="mg-btn-tertiary flex min-h-[42px] flex-1 items-center justify-center gap-1.5 px-3 py-2.5 text-xs sm:flex-none"
             >
-              <AppIcon name="respaldo" size={15} />
-              <span className="hidden sm:inline">Exportar</span>
-              <span className="sm:hidden">Exportar</span>
+              <AppIcon name="csv" size={15} />
+              <span className="hidden sm:inline">{exporting ? 'Generando...' : 'Exportar Excel'}</span>
+              <span className="sm:hidden">{exporting ? 'Generando...' : 'Excel'}</span>
             </button>
             <button
               type="button"

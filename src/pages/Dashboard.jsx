@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext';
-import { subscribeToTodaySales, subscribeToSaleChanges, getSaleItems, exportDetailedCSV } from '../services/sales';
+import { subscribeToTodaySales, subscribeToSaleChanges, getSaleItems } from '../services/sales';
 import { getProducts, subscribeToProducts, subscribeToReplenishments } from '../services/products';
 import { subscribeToExpenses, snoozeExpenseAlert, dismissExpenseAlert } from '../services/expenses';
 import { buildFixedExpenseAlerts } from '../services/expenseAlerts';
@@ -17,6 +17,7 @@ import { printReceipt } from '../components/Receipt';
 // Subcomponentes del Dashboard
 import { DashboardSkeleton } from '../components/dashboard/DashboardSkeleton';
 import { DashboardHeader } from '../components/dashboard/DashboardHeader';
+import { ExcelReportsCard } from '../components/dashboard/ExcelReportsCard';
 import { MagicMetricCards } from '../components/dashboard/MagicMetricCards';
 
 import { DashboardCharts } from '../components/dashboard/DashboardCharts';
@@ -32,6 +33,7 @@ import { useBranchStocks } from '../hooks/useBranchStocks';
 import { toStockMap } from '../services/branchStock';
 import { palette } from '../design/tokens.js';
 import { getExpiryWarningDays } from '../utils/expiry';
+import { exportRestaurantExcelReport } from '../services/excelReports';
 
 function SectionHeader({ title }) {
   return (
@@ -403,9 +405,16 @@ export default function Dashboard() {
   async function handleExport() {
     setExporting(true);
     try {
-      await exportDetailedCSV(businessId);
-    } catch {
-      alert('Error al exportar ventas.');
+      await exportRestaurantExcelReport(businessId, {
+        kind: 'full',
+        range: 'month',
+        branchId: homeBranch === 'all' ? null : homeBranch,
+        businessName: business?.name || settings?.businessName || 'Mi restaurante',
+        branches,
+      });
+    } catch (err) {
+      console.error(err);
+      alert('Error al generar el Excel.');
     } finally {
       setExporting(false);
     }
@@ -536,7 +545,18 @@ export default function Dashboard() {
         />
       </section>
 
-      {/* 2 — ALTERACIONES DE PRECIOS DE COMPRA */}
+      {/* 2 — CENTRO DE REPORTES EXCEL */}
+      <ExcelReportsCard
+        businessId={businessId}
+        businessName={business?.name || settings?.businessName || 'Mi restaurante'}
+        branches={branches}
+        branchId={homeBranch === 'all' ? null : homeBranch}
+        branchName={homeBranch === 'all'
+          ? 'Todas las sucursales'
+          : (branches.find((b) => b.id === homeBranch)?.name || 'Sucursal')}
+      />
+
+      {/* 3 — ALTERACIONES DE PRECIOS DE COMPRA */}
       <PurchasePriceAlerts products={products} onNavigate={navigate} />
 
       {/* 3 — PAGOS FIJOS */}
@@ -595,7 +615,7 @@ export default function Dashboard() {
               type="button"
               className="text-xs font-bold text-[var(--mg-accent-text)] hover:text-[var(--mg-accent-hover)] hover:underline flex items-center gap-1 disabled:opacity-50 min-h-[32px]"
             >
-              {exporting ? 'Exportando...' : <><AppIcon name="csv" size={14} /> Exportar CSV</>}
+              {exporting ? 'Generando...' : <><AppIcon name="csv" size={14} /> Excel completo</>}
             </button>
           </div>
 
