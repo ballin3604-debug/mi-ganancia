@@ -1,0 +1,56 @@
+MI GANANCIA · AGENTE DE IMPRESIÓN
+=================================
+
+Este programa permite que Mi Ganancia imprima automáticamente en DOS
+impresoras térmicas a la vez: una para el cliente (caja) y otra para la
+cocina, usando el mismo número de pedido.
+
+REQUISITOS
+----------
+- Windows 7 o superior (funciona en Windows 10/11).
+- Las dos impresoras ya instaladas en Windows (USB, Bluetooth o red).
+- Chrome, Edge o Firefox actualizado para usar la app web.
+
+INSTALACIÓN
+-----------
+1. Descomprimí TODO el contenido de este ZIP en una carpeta.
+2. Hacé doble clic en install.cmd.
+3. Aceptá si Windows muestra un aviso de seguridad (SmartScreen):
+   "Más información" > "Ejecutar de todas formas".
+4. Abrí Mi Ganancia en la PC de caja.
+5. Entrá a Ajustes > Impresión automática.
+6. Tocá "Verificar agente" y elegí la impresora de caja y la de cocina.
+7. Tocá "Enviar ticket de prueba".
+
+El agente queda en:
+  %LOCALAPPDATA%\MiGananciaPrintAgent
+
+y se inicia solo al prender Windows.
+
+QUÉ HACE
+--------
+- Escucha únicamente en 127.0.0.1:17800 (esta computadora).
+- No se conecta a internet ni envía datos a ningún lado.
+- Recibe los tickets de Mi Ganancia y los manda a las impresoras elegidas.
+- Si algo falla, queda el registro en print-agent.log.
+
+DESINSTALAR
+-----------
+Ejecutá uninstall.cmd (también está en la carpeta de instalación).
+
+CONFIGURACIÓN AVANZADA
+----------------------
+El archivo print-agent.json se crea solo junto al programa. Ahí se puede
+cambiar el puerto (por defecto 17800) y los orígenes permitidos. Si cambiás
+el puerto, también hay que cambiarlo en la app (campo avanzado).
+
+PROBLEMAS FRECUENTES
+--------------------
+- "No se detecta el agente": verificá que el icono esté en la bandeja del
+  sistema (junto al reloj). Si no está, abrí MiGananciaPrintAgent.exe.
+- Chrome puede pedir permiso para "acceder a dispositivos de la red local".
+  Aceptá ese permiso; es para hablar con el agente en 127.0.0.1.
+- Si la impresora imprime basura o no imprime en modo "raw", cambiá a modo
+  "driver" en Ajustes > Impresión automática.
+- Las impresoras POS-58 suelen usar papel de 58 mm. Si usás 80 mm, cambiá
+  el ancho en Ajustes.

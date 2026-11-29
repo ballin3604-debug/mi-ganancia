@@ -2,9 +2,10 @@ import { useState, useEffect } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext';
-import { getSaleById, getSaleItems, isSaleCancelled, updateSalePaymentMethod } from '../services/sales';
+import { getSaleById, getSaleItems, getSaleNumber, isSaleCancelled, updateSalePaymentMethod } from '../services/sales';
 import { formatBs } from '../utils/currency';
 import { printReceipt } from '../components/Receipt';
+import { getPrintAgentConfig, printSaleTickets } from '../services/printAgent';
 import { AppIcon } from '../components/icons';
 
 function getPaymentMethodShort(method) {
@@ -24,6 +25,7 @@ export default function ReceiptView() {
   const { business, settings, sectorConfig, tipoNegocio } = useBusiness();
   const [sale, setSale] = useState(null);
   const [items, setItems] = useState([]);
+  const [saleNumber, setSaleNumber] = useState(null);
   const [loading, setLoading] = useState(true);
   const [updatingPayment, setUpdatingPayment] = useState(false);
 
@@ -39,6 +41,10 @@ export default function ReceiptView() {
         if (!alive) return;
         setSale(s);
         setItems(Array.isArray(it) ? it : []);
+        if (s) {
+          const number = await getSaleNumber(businessId, saleId).catch(() => null);
+          if (alive) setSaleNumber(number);
+        }
       } finally {
         if (alive) setLoading(false);
       }
@@ -90,24 +96,55 @@ export default function ReceiptView() {
   const footerMsg = (settings?.footer_message || settings?.footerMessage || '').trim()
     || '¡Gracias por su compra!';
   const passedNumber = location.state?.saleNumber;
-  const ticketLabel = passedNumber
-    ? `#${String(passedNumber).padStart(4, '0')}`
+  const resolvedNumber = passedNumber || saleNumber;
+  const ticketLabel = resolvedNumber
+    ? `#${String(resolvedNumber).padStart(4, '0')}`
     : `#${String(sale.id || '').replace(/-/g, '').slice(-6).toUpperCase()}`;
   const fullDate = `${date.toLocaleDateString('es-BO', { day: 'numeric', month: 'long', year: 'numeric' })} ${date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}`;
 
-  function handlePrint() {
+  async function handlePrint() {
+    const printItems = items.map((it) => ({
+      productName: it.productName || 'Producto',
+      productBrand: it.productBrand || '',
+      presentation: it.presentation || '',
+      quantity: Number(it.quantity || 0),
+      price: Number(it.price || 0),
+      subtotal: Number(it.subtotal || 0),
+    }));
+    const receiptItems = printItems.map((it) => ({
+      ...it,
+      productName: it.presentation ? `${it.productName} · ${it.presentation}` : it.productName,
+    }));
+    const agentConfig = getPrintAgentConfig();
+    if (agentConfig.enabled) {
+      const result = await printSaleTickets({
+        business,
+        settings,
+        sale: {
+          id: sale.id,
+          total,
+          date,
+          clientName: sale.clientName || 'Consumidor Final',
+          clientNit: sale.clientNit || '0',
+          sellerName: sale.sellerName || '',
+          paymentMethod: sale.paymentMethod || 'cash',
+          montoRecibido: sale.montoRecibido,
+          cambio: sale.cambio,
+          montoEfectivo: sale.montoEfectivo,
+          montoQR: sale.montoQR,
+        },
+        items: printItems,
+        saleNumber: resolvedNumber,
+      });
+      if (result.ok) return;
+    }
     printReceipt({
       business: { name: bizName },
       settings: { slogan, phone, address, logoData: logo, qrData: settings?.qrData },
       type: 'sale',
       saleId: sale.id,
-      items: items.map((it) => ({
-        productName: it.productName || 'Producto',
-        productBrand: it.productBrand || '',
-        quantity: Number(it.quantity || 0),
-        price: Number(it.price || 0),
-        subtotal: Number(it.subtotal || 0),
-      })),
+      saleNumber: resolvedNumber,
+      items: receiptItems,
       total,
       date,
       clientName: sale.clientName || 'Consumidor Final',

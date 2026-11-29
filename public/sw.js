@@ -51,6 +51,14 @@ self.addEventListener('fetch', (event) => {
 
   const url = event.request.url;
 
+  // El agente local de impresión vive en 127.0.0.1:17800. No debe pasar por
+  // el service worker: necesitamos respuestas frescas y sin caché.
+  if (
+    url.startsWith('http://127.0.0.1') ||
+    url.startsWith('http://localhost') ||
+    url.startsWith('http://[::1]')
+  ) return;
+
   // Never cache Supabase API/auth/realtime — data must always be fresh.
   // NOTE: Storage object URLs (/storage/v1/object/public/...) intentionally
   // fall through to the cache-first branch below, same as static assets —

@@ -833,6 +833,17 @@ export async function getSaleById(businessId, saleId) {
   return mapSale(sale);
 }
 
+// Número cronológico visible (#0001) de una venta dentro de todo el historial
+// del negocio. Es el mismo que muestra la pestaña Pedidos y sirve para que el
+// ticket del cliente y el de cocina lleven siempre el mismo número.
+export async function getSaleNumber(businessId, saleId) {
+  if (!businessId || !saleId) return null;
+  const sales = await db.sales.where('business_id').equals(businessId).toArray();
+  sales.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  const index = sales.findIndex((sale) => sale.id === saleId);
+  return index >= 0 ? index + 1 : null;
+}
+
 export async function getSaleChangesAll(businessId) {
   if (!businessId || !db.sale_changes) return [];
   const changes = await db.sale_changes.where('business_id').equals(businessId).toArray();

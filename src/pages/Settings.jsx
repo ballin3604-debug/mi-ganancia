@@ -11,6 +11,7 @@ import { getReceiptFormat, setReceiptFormat, RECEIPT_FORMATS } from '../utils/re
 import { AppIcon } from '../components/icons';
 import { TicketPreview } from '../components/settings/TicketPreview';
 import { ThemePicker } from '../components/settings/ThemePicker';
+import { PrintAgentCard } from '../components/settings/PrintAgentCard';
 import { UpgradeModal } from '../components/UpgradeScreen';
 import { usePlan } from '../hooks/usePlan';
 
@@ -212,6 +213,7 @@ export default function Settings() {
     direccion: 'direccion domicilio casa matriz ubicacion',
     pie: 'pie mensaje gracias footer ticket',
     formato: 'formato recibo termico hoja a4 impresion impresora',
+    impresora: 'impresora impresion automatica agente cocina caja dos termicas ticket',
     verqr: 'mostrar qr ticket imprimir visible',
     stock: 'stock inventario existencias mostrar ocultar restaurante platos',
     scanner: 'escaner escáner scanner codigo barras camara lector activar desactivar',
@@ -240,6 +242,7 @@ export default function Settings() {
       case 'direccion': return address || '';
       case 'pie': return footerMessage || 'gracias por su compra';
       case 'formato': return receiptFormat === 'sheet' ? 'hoja a4' : 'ticket termico 80mm';
+      case 'impresora': return 'agente local cocina caja';
       case 'verqr': return showQrOnTicket ? 'sí' : 'no';
       case 'stock': return showStock ? 'visible' : 'oculto';
       case 'scanner': return scannerEnabled ? 'activo' : 'desactivado';
@@ -540,6 +543,7 @@ export default function Settings() {
     : true;
   const showApariencia = visible('tema');
   const showOperacion = visible('scanner') || (isRestaurantMode && visible('stock'));
+  const showPrint = visible('impresora');
 
   return (
     <div className="max-w-5xl mx-auto px-4 pt-4 pb-32">
@@ -715,6 +719,17 @@ export default function Settings() {
           </SectionCard>
         )}
 
+        {/* ── IMPRESIÓN AUTOMÁTICA ── */}
+        {showPrint && (
+          <SectionCard
+            icon="recibo"
+            title="Impresión automática"
+            description="Dos impresoras térmicas: caja y cocina con el mismo pedido."
+          >
+            <PrintAgentCard businessName={business?.name || ''} />
+          </SectionCard>
+        )}
+
         {/* ── FACTURACIÓN (PRÓXIMAMENTE) ── */}
         {showFiscal && (
           <SectionCard
@@ -783,7 +798,7 @@ export default function Settings() {
         </div>
       )}
 
-      {isSearching && !showNegocio && !showFiscal && !showTicket && !showDatos && !showApariencia && !showOperacion && (
+      {isSearching && !showNegocio && !showFiscal && !showTicket && !showPrint && !showDatos && !showApariencia && !showOperacion && (
         <p className="text-center text-sm text-[var(--mg-text-muted)] mt-10">Sin resultados para “{query}”.</p>
       )}
 

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext';
-import { subscribeToTodaySales, subscribeToSaleChanges, getSaleItems } from '../services/sales';
+import { subscribeToTodaySales, subscribeToSaleChanges, getSaleItems, getSaleNumber } from '../services/sales';
 import { getProducts, subscribeToProducts, subscribeToReplenishments } from '../services/products';
 import { subscribeToExpenses, snoozeExpenseAlert, dismissExpenseAlert } from '../services/expenses';
 import { buildFixedExpenseAlerts } from '../services/expenseAlerts';
@@ -13,6 +13,7 @@ import { LowStockAlert } from '../components/dashboard/LowStockAlert';
 import { PurchasePriceAlerts } from '../components/dashboard/PurchasePriceAlerts';
 import { TopProductsCard } from '../components/dashboard/TopProductsCard';
 import { printReceipt } from '../components/Receipt';
+import { getPrintAgentConfig, printSaleTickets } from '../services/printAgent';
 
 // Subcomponentes del Dashboard
 import { DashboardSkeleton } from '../components/dashboard/DashboardSkeleton';
@@ -423,16 +424,49 @@ export default function Dashboard() {
   async function handleReimprint(sale) {
     setPrintingSaleId(sale.id);
     try {
-      const items = await getSaleItems(businessId, sale.id);
+      const [items, saleNumber] = await Promise.all([
+        getSaleItems(businessId, sale.id),
+        getSaleNumber(businessId, sale.id).catch(() => null),
+      ]);
       const date = sale.createdAt?.toDate ? sale.createdAt.toDate() : new Date();
+      const printItems = items.map((it) => ({
+        ...it,
+        presentation: it.presentation || '',
+        productName: it.productName || 'Producto',
+      }));
+      const receiptItems = printItems.map((it) => ({
+        ...it,
+        productName: it.presentation ? `${it.productName} · ${it.presentation}` : it.productName,
+      }));
+      const agentConfig = getPrintAgentConfig();
+      if (agentConfig.enabled) {
+        const result = await printSaleTickets({
+          business,
+          settings,
+          sale: {
+            id: sale.id,
+            total: sale.total,
+            date,
+            clientName: sale.clientName || 'S/N',
+            clientNit: sale.clientNit || '0',
+            sellerName: sale.sellerName || '',
+            paymentMethod: sale.paymentMethod || 'cash',
+            montoRecibido: sale.montoRecibido,
+            cambio: sale.cambio,
+            montoEfectivo: sale.montoEfectivo,
+            montoQR: sale.montoQR,
+          },
+          items: printItems,
+          saleNumber,
+        });
+        if (result.ok) return;
+      }
       printReceipt({
         business,
         settings,
         saleId: sale.id,
-        items: items.map((it) => ({
-          ...it,
-          productName: it.presentation ? `${it.productName} · ${it.presentation}` : it.productName,
-        })),
+        saleNumber,
+        items: receiptItems,
         total: sale.total,
         date,
         clientName: sale.clientName || 'S/N',

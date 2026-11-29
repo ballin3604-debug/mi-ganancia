@@ -22,7 +22,7 @@ function buildThermalHtml(ctx) {
   const {
     business, settings, isPurchase, items, total, receiptNum, day, month, year, time,
     clientName, clientNit, sellerName, supplier, payLabel,
-    montoRecibido, cambio, cleanExtraRows, productsSubtotal,
+    montoRecibido, cambio, cleanExtraRows, productsSubtotal, orderNumber,
   } = ctx;
   const legalName = settings?.legal_name || settings?.legalName || '';
   const bizNit = settings?.nit || '';
@@ -84,7 +84,7 @@ function buildThermalHtml(ctx) {
   <div class="separator"></div>
 
   <div class="info-row">
-    <span>${isPurchase ? 'Nº Compra:' : 'Nº Venta:'}</span>
+    <span>${isPurchase ? 'Nº Compra:' : (orderNumber ? 'Pedido:' : 'Nº Venta:')}</span>
     <span class="info-val">${receiptNum}</span>
   </div>
   <div class="info-row">
@@ -210,7 +210,7 @@ function buildSheetHtml(ctx) {
   const {
     business, settings, isPurchase, items, total, receiptNum, day, month, year, time,
     clientName, clientNit, sellerName, supplier, payLabel, isFiado,
-    montoRecibido, cambio, cleanExtraRows,
+    montoRecibido, cambio, cleanExtraRows, orderNumber,
   } = ctx;
 
   const totalNum = Number(total) || 0;
@@ -447,7 +447,7 @@ function buildSheetHtml(ctx) {
       </div>
 
       <div class="caja-numero">
-        <div class="rot">N° de recibo</div>
+        <div class="rot">${orderNumber ? 'N° de pedido' : 'N° de recibo'}</div>
         <div class="val">${receiptNum}</div>
       </div>
     </div>
@@ -559,6 +559,7 @@ export function printReceipt({
   defaultFormat,
   formatCategory,
   saleId,
+  saleNumber,
   items,
   total,
   date,
@@ -580,12 +581,14 @@ export function printReceipt({
   const year = d.getFullYear();
   const time = d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' });
 
-  // Basado en el id real de la venta/compra (no en la hora de impresión) —
-  // así reimprimir el mismo recibo siempre muestra el mismo número, y no
-  // puede colisionar con otro registro como pasaba con Date.now().
-  const receiptNum = saleId
+  // El ticket visible usa el número cronológico del pedido (#0001) cuando la
+  // pantalla lo conoce; si no, mantiene el código estable basado en el id.
+  const orderNumber = !isPurchase && saleNumber
+    ? `#${String(saleNumber).padStart(4, '0')}`
+    : '';
+  const receiptNum = orderNumber || (saleId
     ? saleId.replace(/-/g, '').slice(-8).toUpperCase()
-    : String(d.getTime()).slice(-6);
+    : String(d.getTime()).slice(-6));
 
   const payLabels = { qr: 'QR / Transferencia', mixto: 'Mixto', cash: 'Efectivo', fiado: 'Fiado (a cuenta)' };
   const payLabel = payLabels[paymentMethod] || 'Efectivo';
@@ -597,7 +600,7 @@ export function printReceipt({
   const ctx = {
     business, settings, isPurchase, items, total, receiptNum,
     day, month, year, time, clientName, clientNit, sellerName, supplier,
-    payLabel, isFiado: paymentMethod === 'fiado',
+    payLabel, isFiado: paymentMethod === 'fiado', orderNumber,
     montoRecibido, cambio, cleanExtraRows, productsSubtotal,
   };
 

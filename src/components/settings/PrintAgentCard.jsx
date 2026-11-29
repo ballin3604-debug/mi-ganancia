@@ -1,0 +1,316 @@
+import { useCallback, useEffect, useState } from 'react';
+import { AppIcon } from '../icons';
+import {
+  checkPrintAgent,
+  getPrintAgentConfig,
+  listPrintAgentPrinters,
+  printTestTickets,
+  savePrintAgentConfig,
+} from '../../services/printAgent';
+
+const inputCls = 'w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-3 py-2.5 text-sm font-semibold text-[var(--mg-text-primary)] outline-none transition-colors focus:border-[var(--mg-brand)]';
+
+function Toggle({ on, onChange }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={(e) => { e.stopPropagation(); onChange(!on); }}
+      className={`h-7 w-[52px] shrink-0 rounded-full p-0.5 transition-colors ${on ? 'bg-[var(--mg-success)]' : 'bg-[var(--mg-border-hover)]'}`}
+    >
+      <span className={`block h-6 w-6 rounded-full bg-[var(--mg-bg-surface)] shadow transition-transform ${on ? 'translate-x-[24px]' : 'translate-x-0'}`} />
+    </button>
+  );
+}
+
+function StatusBadge({ status, count }) {
+  if (status === 'checking') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-[var(--mg-gold-text)]">
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" /> Verificando
+      </span>
+    );
+  }
+  if (status === 'ok') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-[var(--mg-success-text)]">
+        <span className="h-1.5 w-1.5 rounded-full bg-current" /> Conectado{count ? ` · ${count}` : ''}
+      </span>
+    );
+  }
+  if (status === 'error') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-[var(--mg-danger)]">
+        <span className="h-1.5 w-1.5 rounded-full bg-current" /> Sin conexión
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-[var(--mg-text-muted)]">
+      Sin verificar
+    </span>
+  );
+}
+
+export function PrintAgentCard({ businessName }) {
+  const [config, setConfig] = useState(() => getPrintAgentConfig());
+  const [status, setStatus] = useState('idle');
+  const [printers, setPrinters] = useState([]);
+  const [error, setError] = useState('');
+  const [testing, setTesting] = useState(false);
+  const [testState, setTestState] = useState(null);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
+  const refresh = useCallback(async () => {
+    setStatus('checking');
+    setError('');
+    const health = await checkPrintAgent();
+    if (!health.ok) {
+      setStatus('error');
+      setError(health.error || 'No se detecta el agente.');
+      setPrinters([]);
+      return;
+    }
+    try {
+      const list = await listPrintAgentPrinters();
+      setPrinters(list);
+      setStatus('ok');
+    } catch (err) {
+      setStatus('error');
+      setError(err?.message || 'No se pudieron leer las impresoras.');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (config.enabled) refresh();
+  }, [config.enabled, refresh]);
+
+  function update(patch) {
+    setConfig(savePrintAgentConfig(patch));
+    setTestState(null);
+  }
+
+  async function handleTest() {
+    setTesting(true);
+    setTestState({ tone: 'info', text: 'Enviando ticket de prueba…' });
+    try {
+      const result = await printTestTickets({ businessName: businessName || 'Mi Ganancia' });
+      if (result.ok) {
+        setTestState({ tone: 'success', text: 'Ticket de prueba enviado. Revisá las impresoras.' });
+      } else {
+        setTestState({ tone: 'error', text: result.error || 'No se pudo imprimir la prueba.' });
+      }
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  const downloadUrl = `${import.meta.env.BASE_URL || '/'}downloads/MiGananciaPrintAgent.zip`.replace(/\/{2,}/g, '/');
+  const toneCls = {
+    success: 'text-[var(--mg-success-text)]',
+    error: 'text-[var(--mg-danger)]',
+    info: 'text-[var(--mg-text-muted)]',
+  };
+
+  return (
+    <>
+      <div className="px-4 sm:px-5 py-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge status={status} count={printers.length} />
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={status === 'checking'}
+            className="rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-3 py-1.5 text-[11px] font-bold text-[var(--mg-text-secondary)] transition-colors active:bg-[var(--mg-bg-elevated)] disabled:opacity-60"
+          >
+            Verificar agente
+          </button>
+        </div>
+        <p className="mt-2 text-[11px] font-medium leading-relaxed text-[var(--mg-text-muted)]">
+          El agente se instala una sola vez en la PC de caja y permite mandar dos tickets
+          a la vez: uno para el cliente y otro para la cocina.
+        </p>
+        {status === 'error' && (
+          <div className="mt-3 rounded-xl border border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] px-3 py-2.5">
+            <p className="text-[11px] font-semibold leading-relaxed text-[var(--mg-danger)]">
+              {error}
+            </p>
+            <p className="mt-1 text-[11px] font-medium leading-relaxed text-[var(--mg-text-secondary)]">
+              Descargá el agente, descomprimilo y ejecutá <strong>install.cmd</strong> en esta PC.
+            </p>
+          </div>
+        )}
+        {status === 'ok' && printers.length === 0 && (
+          <p className="mt-3 rounded-xl border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-3 py-2.5 text-[11px] font-semibold leading-relaxed text-[var(--mg-gold-text)]">
+            El agente está conectado, pero Windows no tiene impresoras instaladas.
+          </p>
+        )}
+      </div>
+
+      <div className="flex items-center gap-3 px-4 sm:px-5 py-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]">
+          <AppIcon name="recibo" size={18} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold leading-tight text-[var(--mg-text-primary)]">Impresión automática</p>
+          <p className="mt-0.5 text-xs font-medium text-[var(--mg-text-muted)]">
+            Imprime sin abrir el diálogo de Windows.
+          </p>
+        </div>
+        <Toggle on={config.enabled} onChange={(value) => update({ enabled: value })} />
+      </div>
+
+      {config.enabled && (
+        <>
+          <div className="space-y-4 px-4 sm:px-5 py-4">
+            <div>
+              <label className="mb-1.5 block text-[11px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
+                Impresora de caja / cliente
+              </label>
+              <input
+                list="mg-print-agent-printers"
+                value={config.customerPrinter}
+                onChange={(e) => update({ customerPrinter: e.target.value })}
+                placeholder="Ej: POS-58"
+                className={inputCls}
+              />
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-3">
+                <label className="block text-[11px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
+                  Impresora de cocina
+                </label>
+                <button
+                  type="button"
+                  onClick={() => update({ printKitchen: !config.printKitchen })}
+                  className={`rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wide ${
+                    config.printKitchen
+                      ? 'bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]'
+                      : 'bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]'
+                  }`}
+                >
+                  {config.printKitchen ? 'Activada' : 'Desactivada'}
+                </button>
+              </div>
+              <input
+                list="mg-print-agent-printers"
+                value={config.kitchenPrinter}
+                onChange={(e) => update({ kitchenPrinter: e.target.value })}
+                placeholder="Ej: TOMATE"
+                disabled={!config.printKitchen}
+                className={`${inputCls} disabled:opacity-50`}
+              />
+            </div>
+
+            <datalist id="mg-print-agent-printers">
+              {printers.map((printer) => (
+                <option key={printer.name} value={printer.name}>
+                  {printer.default ? 'Predeterminada' : ''}
+                </option>
+              ))}
+            </datalist>
+
+            <div>
+              <label className="mb-1.5 block text-[11px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
+                Ancho del papel
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {[58, 80].map((width) => (
+                  <button
+                    key={width}
+                    type="button"
+                    onClick={() => update({ paperWidth: width })}
+                    className={`rounded-xl border px-3 py-2.5 text-xs font-black transition-colors ${
+                      config.paperWidth === width
+                        ? 'border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]'
+                        : 'border-[var(--mg-border)] bg-[var(--mg-bg-surface)] text-[var(--mg-text-muted)]'
+                    }`}
+                  >
+                    {width} mm
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]/40 px-3 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold text-[var(--mg-text-primary)]">Imprimir al terminar la venta</p>
+                <p className="mt-0.5 text-[11px] font-medium leading-snug text-[var(--mg-text-muted)]">
+                  Manda los dos tickets apenas se registra el cobro.
+                </p>
+              </div>
+              <Toggle on={config.autoPrint} onChange={(value) => update({ autoPrint: value })} />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowAdvanced((value) => !value)}
+              className="text-[11px] font-bold text-[var(--mg-text-muted)] underline underline-offset-2"
+            >
+              {showAdvanced ? 'Ocultar opciones avanzadas' : 'Opciones avanzadas'}
+            </button>
+
+            {showAdvanced && (
+              <div className="space-y-2 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]/40 p-3">
+                <label className="block text-[11px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
+                  Modo de impresión
+                </label>
+                <select
+                  value={config.mode}
+                  onChange={(e) => update({ mode: e.target.value })}
+                  className={inputCls}
+                >
+                  <option value="raw">Raw ESC/POS (recomendado)</option>
+                  <option value="driver">Driver de Windows</option>
+                </select>
+                <p className="text-[11px] font-medium leading-snug text-[var(--mg-text-muted)]">
+                  Si el ticket sale en blanco, con basura o no corta, probá el modo Driver.
+                </p>
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleTest}
+                disabled={testing}
+                className="flex-1 rounded-xl bg-[var(--mg-brand)] px-3 py-2.5 text-xs font-black text-[var(--mg-brand-contrast)] shadow-sm transition-all active:scale-95 disabled:opacity-60"
+              >
+                {testing ? 'Enviando…' : 'Enviar ticket de prueba'}
+              </button>
+              <button
+                type="button"
+                onClick={refresh}
+                className="rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-3 py-2.5 text-xs font-bold text-[var(--mg-text-secondary)] active:bg-[var(--mg-bg-elevated)]"
+              >
+                Actualizar
+              </button>
+            </div>
+
+            {testState && (
+              <p className={`text-[11px] font-semibold leading-relaxed ${toneCls[testState.tone] || toneCls.info}`}>
+                {testState.text}
+              </p>
+            )}
+          </div>
+        </>
+      )}
+
+      <div className="px-4 sm:px-5 py-3">
+        <a
+          href={downloadUrl}
+          download
+          className="inline-flex items-center gap-2 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-3 py-2 text-[11px] font-bold text-[var(--mg-text-secondary)] active:bg-[var(--mg-bg-elevated)]"
+        >
+          <AppIcon name="respaldo" size={14} /> Descargar agente para Windows (.zip)
+        </a>
+        <p className="mt-2 text-[10px] font-medium leading-relaxed text-[var(--mg-text-faint)]">
+          La configuración de impresoras se guarda solo en este dispositivo. Chrome puede pedir
+          permiso para acceder a la red local; aceptalo para conectar con el agente.
+        </p>
+      </div>
+    </>
+  );
+}

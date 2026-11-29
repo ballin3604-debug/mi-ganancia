@@ -87,6 +87,7 @@ export function SaleDetailModal({ sale, businessId, business, settings, saleNumb
       settings: { slogan, phone, address, logoData: logo, qrData: settings?.qrData },
       type: 'sale',
       saleId: sale.id,
+      saleNumber,
       items: items.map((it) => ({
         productName: it.productName || 'Producto',
         productBrand: it.productBrand || '',

@@ -115,3 +115,6 @@ Inicio6/
 Inicio7/
 Inicio8/
 inicio/
+
+# Agente de impresión local (artefactos generados)
+print-agent/dist/

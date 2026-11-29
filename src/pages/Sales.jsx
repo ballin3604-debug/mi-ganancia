@@ -10,7 +10,7 @@ import PillScroller from '../components/PillScroller';
 import { AuditSalesList } from '../components/AuditSalesList';
 import {
   registerSale, subscribeToSales, subscribeToSaleItems,
-  subscribeToSaleChanges, getSaleItems, updateSale, cancelSale,
+  subscribeToSaleChanges, getSaleItems, getSaleNumber, updateSale, cancelSale,
   updateSalePaymentMethod,
 } from '../services/sales';
 import { getBusinessMembers } from '../services/cashier';
@@ -18,6 +18,7 @@ import { getCustomers, addCustomer } from '../services/customers';
 import { addDebt } from '../services/debts';
 import { subscribeToCategories } from '../services/categories';
 import { printReceipt } from '../components/Receipt';
+import { getPrintAgentConfig, printSaleTickets } from '../services/printAgent';
 import DataTable from '../components/DataTable';
 import ReportHeader from '../components/ReportHeader';
 import { toLocalISODate } from '../utils/dateRanges';
@@ -477,6 +478,7 @@ export default function Sales() {
   const [loading, setLoading] = useState(true);
   const [registering, setRegistering] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(null);
+  const [printNotice, setPrintNotice] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [customers, setCustomers] = useState([]);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
@@ -1797,10 +1799,46 @@ export default function Sales() {
     }
   }
 
-  function handleReprintTicket(sale) {
+  async function handleReprintTicket(sale) {
     if (!sale?.id) return;
     const items = itemsBySaleId[sale.id] || [];
     const date = sale.createdAt?.toDate ? sale.createdAt.toDate() : new Date(sale.createdAt);
+    const saleNumber = saleNumberById[sale.id];
+    const printItems = items.map((it) => ({
+      productName: it.productName || 'Producto',
+      productBrand: it.productBrand || '',
+      presentation: it.presentation || '',
+      quantity: Number(it.quantity || 0),
+      price: Number(it.price || 0),
+      subtotal: Number(it.subtotal || 0),
+    }));
+    const receiptItems = printItems.map((it) => ({
+      ...it,
+      productName: it.presentation ? `${it.productName} · ${it.presentation}` : it.productName,
+    }));
+    const agentConfig = getPrintAgentConfig();
+    if (agentConfig.enabled) {
+      const result = await printSaleTickets({
+        business,
+        settings,
+        sale: {
+          id: sale.id,
+          total: Number(sale.total || 0),
+          date,
+          clientName: sale.clientName || sale.client_name || 'Consumidor Final',
+          clientNit: sale.clientNit || sale.client_nit || '0',
+          sellerName: sale.sellerName || sale.seller_name || '',
+          paymentMethod: sale.paymentMethod || sale.payment_method || 'cash',
+          montoRecibido: sale.montoRecibido ?? sale.monto_recibido,
+          cambio: sale.cambio,
+          montoEfectivo: sale.montoEfectivo,
+          montoQR: sale.montoQR,
+        },
+        items: printItems,
+        saleNumber,
+      });
+      if (result.ok) return;
+    }
     printReceipt({
       business: { name: business?.name || settings?.businessName || 'Mi Negocio' },
       settings: {
@@ -1812,13 +1850,8 @@ export default function Sales() {
       },
       type: 'sale',
       saleId: sale.id,
-      items: items.map((it) => ({
-        productName: it.productName || 'Producto',
-        productBrand: it.productBrand || '',
-        quantity: Number(it.quantity || 0),
-        price: Number(it.price || 0),
-        subtotal: Number(it.subtotal || 0),
-      })),
+      saleNumber,
+      items: receiptItems,
       total: Number(sale.total || 0),
       date,
       clientName: sale.clientName || sale.client_name || 'Consumidor Final',
@@ -2117,8 +2150,23 @@ export default function Sales() {
         extraFields
       );
 
+      const saleNumber = await getSaleNumber(businessId, saleId).catch(() => null);
+      const printItems = cartItems.map((it) => {
+        const unitPrice = Number(it.unitPrice ?? it.product.price ?? 0);
+        const quantity = Number(it.quantity || 0);
+        return {
+          quantity,
+          productName: it.product.name,
+          presentation: it.presLabel || '',
+          productBrand: it.product.brand || '',
+          price: unitPrice,
+          subtotal: unitPrice * quantity,
+        };
+      });
+
       const saleDetails = {
         saleId,
+        saleNumber,
         total,
         clientName: finalClientName,
         clientNit: finalClientNit,
@@ -2126,6 +2174,7 @@ export default function Sales() {
         itemCount: totalBaseUnits,
         time: new Date().toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }),
         items: [...cartItems],
+        printItems,
         montoRecibido: paymentMethod === 'cash' && cashReceived !== '' ? Number(cashReceived) : null,
         montoEfectivo: paymentMethod === 'mixto' ? Number(mixedCash || 0) : null,
         montoQR: paymentMethod === 'mixto' ? Number(mixedQr || 0) : null,
@@ -2158,6 +2207,45 @@ export default function Sales() {
       }
 
       setShowSuccessModal(saleDetails);
+
+      // Impresión automática en las dos térmicas (si el agente local está
+      // configurado). No bloquea el cierre de la venta: si falla, el cajero
+      // siempre puede usar el botón "Imprimir recibo".
+      const agentConfig = getPrintAgentConfig();
+      if (agentConfig.enabled && agentConfig.autoPrint) {
+        setPrintNotice({ tone: 'info', text: 'Enviando tickets a caja y cocina…' });
+        printSaleTickets({
+          business,
+          settings,
+          sale: {
+            id: saleId,
+            total,
+            date: new Date(),
+            clientName: finalClientName,
+            clientNit: finalClientNit,
+            sellerName: sellerName || user.displayName || '',
+            paymentMethod,
+            montoRecibido: saleDetails.montoRecibido,
+            cambio: saleDetails.cambio,
+            montoEfectivo: saleDetails.montoEfectivo,
+            montoQR: saleDetails.montoQR,
+          },
+          items: printItems,
+          saleNumber,
+        }).then((result) => {
+          if (result.ok) {
+            setPrintNotice({ tone: 'success', text: 'Tickets enviados a caja y cocina.' });
+          } else {
+            setPrintNotice({
+              tone: 'error',
+              text: result.error || 'No se pudo imprimir automáticamente. Usá el botón Imprimir recibo.',
+            });
+          }
+        }).catch((printErr) => {
+          console.error('Error al imprimir automáticamente:', printErr);
+          setPrintNotice({ tone: 'error', text: 'No se pudo imprimir automáticamente. Usá el botón Imprimir recibo.' });
+        });
+      }
 
       const updated = await getProducts(businessId);
       setProducts(updated);
@@ -2235,6 +2323,7 @@ export default function Sales() {
 
   function closeSuccessModal() {
     setShowSuccessModal(null);
+    setPrintNotice(null);
     setCart({});
     setSearch('');
     setTypedClientName('');
@@ -2250,18 +2339,55 @@ export default function Sales() {
     clearCartDraft(businessId, user.uid);
   }
 
-  function handlePrintSuccessSale() {
+  async function handlePrintSuccessSale() {
     if (!showSuccessModal) return;
+    const printItems = showSuccessModal.printItems || showSuccessModal.items.map((it) => ({
+      quantity: it.quantity,
+      productName: it.factor > 1 ? `${it.product.name} · ${it.presLabel}` : it.product.name,
+      presentation: it.factor > 1 ? it.presLabel : '',
+      productBrand: it.product.brand || '',
+      price: it.unitPrice,
+      subtotal: it.unitPrice * it.quantity,
+    }));
+    const agentConfig = getPrintAgentConfig();
+    if (agentConfig.enabled) {
+      setPrintNotice({ tone: 'info', text: 'Enviando tickets a caja y cocina…' });
+      const result = await printSaleTickets({
+        business,
+        settings,
+        sale: {
+          id: showSuccessModal.saleId,
+          total: showSuccessModal.total,
+          date: new Date(),
+          clientName: showSuccessModal.clientName,
+          clientNit: showSuccessModal.clientNit,
+          sellerName: sellerName || user.displayName || '',
+          paymentMethod: showSuccessModal.paymentMethod,
+          montoRecibido: showSuccessModal.paymentMethod === 'cash' ? showSuccessModal.montoRecibido : showSuccessModal.montoEfectivo,
+          cambio: showSuccessModal.cambio,
+          montoEfectivo: showSuccessModal.montoEfectivo,
+          montoQR: showSuccessModal.montoQR,
+        },
+        items: printItems,
+        saleNumber: showSuccessModal.saleNumber,
+      });
+      if (result.ok) {
+        setPrintNotice({ tone: 'success', text: 'Tickets enviados a caja y cocina.' });
+        return;
+      }
+      setPrintNotice({
+        tone: 'error',
+        text: result.error || 'No se pudo imprimir con el agente. Abriendo la impresión del navegador…',
+      });
+    }
     printReceipt({
       business,
       settings,
       saleId: showSuccessModal.saleId,
-      items: showSuccessModal.items.map((it) => ({
-        quantity: it.quantity,
-        productName: it.factor > 1 ? `${it.product.name} · ${it.presLabel}` : it.product.name,
-        productBrand: it.product.brand || '',
-        price: it.unitPrice,
-        subtotal: it.unitPrice * it.quantity,
+      saleNumber: showSuccessModal.saleNumber,
+      items: printItems.map((it) => ({
+        ...it,
+        productName: it.presentation ? `${it.productName} · ${it.presentation}` : it.productName,
       })),
       total: showSuccessModal.total,
       date: new Date(),
@@ -3359,6 +3485,17 @@ export default function Sales() {
             </div>
 
             {/* Botones de Interacción */}
+            {printNotice && (
+              <p className={`mb-2 text-[11px] font-semibold leading-snug ${
+                printNotice.tone === 'success'
+                  ? 'text-[var(--mg-success-text)]'
+                  : printNotice.tone === 'error'
+                    ? 'text-[var(--mg-danger)]'
+                    : 'text-[var(--mg-text-muted)]'
+              }`}>
+                {printNotice.text}
+              </p>
+            )}
             <div className="space-y-2">
               <button
                 type="button"
@@ -3366,8 +3503,7 @@ export default function Sales() {
                 className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] py-2.5 text-xs font-bold text-[var(--mg-brand-text)] shadow-sm transition-all hover:bg-[var(--mg-border-hover)] active:scale-95"
               >
                 <AppIcon name="recibo" size={14} /> Imprimir recibo
-
-                              </button>
+              </button>
               <button
                 type="button"
                 onClick={closeSuccessModal}
