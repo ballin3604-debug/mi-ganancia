@@ -45,6 +45,22 @@ function formatBs(amount) {
   return `Bs ${Number(amount || 0).toFixed(2)}`;
 }
 
+function isPortionMenu(product, options) {
+  return !!product?.isDish
+    && options.length > 1
+    && options.every((option) => Number(option.factor) === 1 && !!option.presentationId);
+}
+
+function formatPortionRange(options) {
+  const prices = options
+    .map((option) => Number(option.price))
+    .filter((price) => Number.isFinite(price) && price > 0);
+  if (prices.length === 0) return formatBs(0);
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  return min === max ? formatBs(min) : `${formatBs(min)} – ${formatBs(max)}`;
+}
+
 const REPORT_FILTERS_PREFIX = 'mg-sales-report-filters';
 const REPORT_SORT_KEYS = new Set([
   'fecha', 'hora', 'numeroVenta', 'producto', 'categoria', 'cantidad',
@@ -102,6 +118,9 @@ function CartItemRow({ line, product, onUpdate, stacked = false, siblingBaseUsed
   const quantity = line.quantity ?? 0;
   const unitPrice = line.unitPrice;
   const factor = line.factor || 1;
+  const presDetail = product.isDish && line.presentationId
+    ? `${line.presLabel} · ${formatBs(unitPrice)} por porción`
+    : `${line.presentationId || factor > 1 ? `${line.presLabel} · ` : ''}${formatBs(unitPrice)} ${factor > 1 ? 'por presentación' : 'c/u'}`;
   // Tope real: lo que queda del stock descontando las OTRAS líneas del mismo producto
   const maxQty = Math.max(0, Math.floor(((product.stock || 0) - siblingBaseUsed) / factor));
   const [val, setVal] = useState(quantity);
@@ -214,7 +233,7 @@ function CartItemRow({ line, product, onUpdate, stacked = false, siblingBaseUsed
           <div className="flex-1 min-w-0">
             <p className="text-sm text-[var(--mg-text-primary)] font-semibold leading-snug line-clamp-2">{product.name}</p>
             <p className="mt-0.5 text-[11px] font-semibold text-[var(--mg-text-muted)]">
-              {line.presentationId || factor > 1 ? `${line.presLabel} · ` : ''}{formatBs(unitPrice)} {factor > 1 ? 'por presentación' : 'c/u'}
+              {presDetail}
             </p>
           </div>
           {trashBtn}
@@ -247,7 +266,7 @@ function CartItemRow({ line, product, onUpdate, stacked = false, siblingBaseUsed
       <div className="flex-1 min-w-0">
         <p className="text-sm text-[var(--mg-text-primary)] font-semibold truncate leading-tight">{product.name}</p>
         <p className="mt-0.5 text-[11px] font-semibold text-[var(--mg-text-muted)]">
-          {line.presentationId || factor > 1 ? `${line.presLabel} · ` : ''}{formatBs(unitPrice)} {factor > 1 ? 'por presentación' : 'c/u'}
+          {presDetail}
         </p>
       </div>
       <div className="flex shrink-0 flex-col items-end">
@@ -3231,17 +3250,45 @@ export default function Sales() {
                   const hasPack = !!packOpt;
                   const usedBase = productUsedBase(product.id);
                   const maxed = usedBase >= product.stock;
+                  const isPortionDish = isPortionMenu(product, options);
+                  const portionCount = isPortionDish
+                    ? cartItems
+                      .filter((item) => item.product.id === product.id)
+                      .reduce((sum, item) => sum + item.quantity, 0)
+                    : 0;
                   // Stepper de la tarjeta: línea de UNIDAD (rápido); el paquete se elige con tap
                   const unitKey = options[0]?.key;
                   const inCart = (unitKey && cart[unitKey] && typeof cart[unitKey].qty === 'number')
                     ? cart[unitKey].qty
                     : (typeof cart[product.id] === 'number' ? cart[product.id] : 0);
-                  const priceLabel = hasPack && packOpt
-                    ? unitOpt
-                      ? `${formatBs(unitOpt.price)} · ${formatBs(packOpt.price)}`
-                      : `${formatBs(packOpt.price)} / ${packOpt.label}`
-                    : formatBs(options[0]?.price ?? product.price);
-                  const actionArea = inCart > 0 ? (
+                  const priceLabel = isPortionDish
+                    ? formatPortionRange(options)
+                    : hasPack && packOpt
+                      ? unitOpt
+                        ? `${formatBs(unitOpt.price)} · ${formatBs(packOpt.price)}`
+                        : `${formatBs(packOpt.price)} / ${packOpt.label}`
+                      : formatBs(options[0]?.price ?? product.price);
+                  const portionAction = (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPickerProduct(product);
+                      }}
+                      disabled={maxed}
+                      title="Elegir porción"
+                      aria-label="Elegir porción"
+                      className="relative flex h-11 items-center justify-center rounded-xl bg-[var(--mg-brand)] px-3 text-[11px] font-black text-[var(--mg-brand-contrast)] shadow-sm transition-all hover:bg-[var(--mg-brand-hover)] active:scale-90 disabled:opacity-40"
+                    >
+                      Elegir
+                      {portionCount > 0 && (
+                        <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border border-[var(--mg-brand-border)] bg-[var(--mg-bg-surface)] px-1 text-[10px] font-black text-[var(--mg-brand-text)] shadow-sm">
+                          {portionCount}
+                        </span>
+                      )}
+                    </button>
+                  );
+                  const actionArea = isPortionDish ? portionAction : inCart > 0 ? (
                     <div
                       className="flex items-center gap-1.5 rounded-full bg-[var(--mg-brand)] px-1.5 py-1 shadow-md"
                       onClick={(e) => e.stopPropagation()}
@@ -3272,7 +3319,7 @@ export default function Sales() {
                       <div className="sm:hidden">
                         <ProductListRow
                           product={product}
-                          subtitle={product.unitLabel || 'Unidad'}
+                          subtitle={isPortionDish ? 'Elegí tu porción' : product.unitLabel || 'Unidad'}
                           priceLabel={priceLabel}
                           meta={<ProductAvailabilityMeta product={product} packageOption={packOpt} showStock={showStock} />}
                           selected={usedBase > 0}
@@ -3293,7 +3340,7 @@ export default function Sales() {
                           size="large"
                           animateLayout
                           actionArea={
-                            inCart > 0 ? actionArea : (
+                            isPortionDish || inCart > 0 ? actionArea : (
                               <button
                                 type="button"
                                 onClick={() => handleProductTap(product)}

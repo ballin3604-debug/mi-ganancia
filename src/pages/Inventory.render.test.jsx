@@ -113,6 +113,43 @@ describe('Inventario', () => {
     expect(screen.queryByText('Por reponer')).toBeNull();
   });
 
+  it('restaurante: guarda un plato con precios por porción', async () => {
+    state.tipoNegocio = 'restaurante';
+    state.sectorConfig = {
+      defaultUnit: 'Plato',
+      unitLabels: ['Plato', 'Porción', 'Unidad'],
+      features: { dishes: true, stock: true, configurablePresentations: false },
+    };
+
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
+    fireEvent.click(await screen.findByRole('button', { name: /Plato/ }));
+    fireEvent.change(screen.getByPlaceholderText('Ej: Milanesa napolitana'), { target: { value: 'Alitas Crispy' } });
+
+    fireEvent.change(screen.getByLabelText('Nombre de la porción base'), { target: { value: '6 piezas' } });
+    fireEvent.change(screen.getByLabelText('Precio de la porción base'), { target: { value: '32' } });
+    fireEvent.click(screen.getByRole('button', { name: '+ Agregar otra porción o tamaño' }));
+    fireEvent.change(screen.getByLabelText('Nombre de la porción 2'), { target: { value: '8 piezas' } });
+    fireEvent.change(screen.getByLabelText('Precio de la porción 2'), { target: { value: '37' } });
+    fireEvent.change(screen.getByText('Stock actual (porciones) *').parentElement.querySelector('input'), { target: { value: '10' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar producto' }));
+    await waitFor(() => expect(addProduct).toHaveBeenCalled());
+    const saved = vi.mocked(addProduct).mock.calls[0][1];
+    expect(saved).toEqual(expect.objectContaining({
+      name: 'Alitas Crispy',
+      isDish: true,
+      price: 32,
+      unitLabel: '6 piezas',
+      stock: 10,
+    }));
+    expect(saved.presentations).toHaveLength(2);
+    expect(saved.presentations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: '6 piezas', factor: 1, price: 32, isBase: true }),
+      expect.objectContaining({ name: '8 piezas', factor: 1, price: 37, isBase: false }),
+    ]));
+  });
+
   it('permite escribir 1 y no salta al máximo en unidades por paquete', async () => {
     renderPage();
     fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);

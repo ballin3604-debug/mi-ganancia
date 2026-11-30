@@ -30,6 +30,34 @@ describe('presentaciones configurables', () => {
     ]);
   });
 
+  it('ofrece varias porciones con factor 1 y precio propio', () => {
+    const dish = {
+      id: 'dish-portions',
+      isDish: true,
+      price: 32,
+      presentations: [
+        { id: 'p6', name: '6 piezas', factor: 1, price: 32, isBase: true },
+        { id: 'p8', name: '8 piezas', factor: 1, price: 37, isBase: false },
+        { id: 'p12', name: '12 piezas', factor: 1, price: 60, isBase: false },
+        { id: 'p16', name: '16 piezas', factor: 1, price: 70, isBase: false },
+      ],
+    };
+    const options = getSellOptions(dish);
+    expect(options.map((option) => [option.label, option.factor, option.price])).toEqual([
+      ['6 piezas', 1, 32],
+      ['8 piezas', 1, 37],
+      ['12 piezas', 1, 60],
+      ['16 piezas', 1, 70],
+    ]);
+    expect(() => validateSellSelection(dish, {
+      quantity: 1,
+      factor: 1,
+      unitPrice: 37,
+      presLabel: '8 piezas',
+      presentationId: 'p8',
+    })).not.toThrow();
+  });
+
   it('descuenta una unidad base por botella y doce por dos six-packs', () => {
     expect(calculateBaseQuantity(1, 1)).toBe(1);
     expect(calculateBaseQuantity(2, 6)).toBe(12);
