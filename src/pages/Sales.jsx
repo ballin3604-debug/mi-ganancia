@@ -517,8 +517,9 @@ export default function Sales() {
   useEffect(() => {
     if (filterCategory === 'Todas' || filterCategory === RECENT_CATEGORY) return;
     if (!categories.length) return;
-    if (!categories.includes(filterCategory)) setFilterCategory('Todas');
-  }, [categories, filterCategory]);
+    const isDishSubcategory = products.some((p) => p.isDish && p.subcategory === filterCategory);
+    if (!categories.includes(filterCategory) && !isDishSubcategory) setFilterCategory('Todas');
+  }, [categories, filterCategory, products]);
   // ── Escáner de códigos de barras ──
   const [showScanner, setShowScanner] = useState(false);
   const [scanMsg, setScanMsg] = useState(null); // { ok, text }
@@ -1887,6 +1888,24 @@ export default function Sales() {
     return ordered.slice(0, 20);
   }, [salesList, saleItemsList]);
 
+  const dishSubcategories = useMemo(() => {
+    const set = new Set();
+    productsWithStock.forEach((p) => {
+      if (p.isDish && p.subcategory) set.add(p.subcategory.trim());
+    });
+    return Array.from(set).filter(Boolean).sort((a, b) => a.localeCompare(b, 'es'));
+  }, [productsWithStock]);
+
+  const filterCategories = useMemo(() => {
+    const base = ['Todas', RECENT_CATEGORY, ...categories];
+    const hasDishes = productsWithStock.some((p) => p.isDish);
+    if (hasDishes && !base.includes('Platos')) base.push('Platos');
+    dishSubcategories.forEach((sub) => {
+      if (!base.includes(sub)) base.push(sub);
+    });
+    return base;
+  }, [categories, dishSubcategories, productsWithStock]);
+
   const filtered = availableProducts
     .filter((p) => {
       const q = search.toLowerCase().trim();
@@ -1899,7 +1918,7 @@ export default function Sales() {
     })
     .filter((p) => {
       if (filterCategory === RECENT_CATEGORY) return recentProductIds.includes(p.id);
-      return filterCategory === 'Todas' || p.category === filterCategory;
+      return filterCategory === 'Todas' || p.category === filterCategory || p.subcategory === filterCategory;
     });
   if (filterCategory === RECENT_CATEGORY) {
     filtered.sort((a, b) => recentProductIds.indexOf(a.id) - recentProductIds.indexOf(b.id));
@@ -3179,7 +3198,7 @@ export default function Sales() {
           </div>
 
           <PillScroller activeKey={filterCategory} ariaLabel="categorías" className="flex gap-2 pb-1">
-            {['Todas', RECENT_CATEGORY, ...categories].map((cat) => (
+            {filterCategories.map((cat) => (
               <button
                 key={cat}
                 type="button"

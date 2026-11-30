@@ -66,6 +66,7 @@ const EMPTY_FORM = {
   minStock: '5',
   brand: '',
   category: 'Otros',
+  subcategory: '',
   description: '',
   imageData: '',
   supplierPrice: '',
@@ -82,6 +83,18 @@ const EMPTY_FORM = {
 };
 
 const RECENT_PURCHASE_DAYS = 14;
+
+const DISH_SUBCATEGORIES = [
+  'Milanesas',
+  'Carnes de Pollo',
+  'Lomo de Carne de Res',
+  'Hamburguesas',
+  'Pikeos',
+  'Jugos y Refrescos',
+  'Gaseosas',
+  'Drinks',
+  'Otros',
+];
 
 function getNearestExpiry(replenishments, productId) {
   const candidates = replenishments
@@ -591,6 +604,7 @@ export default function Inventory() {
       return {
         ...f,
         isDish: false,
+        subcategory: '',
         isAvailable: true,
         minStock: f.minStock === '0' ? '5' : f.minStock,
       };
@@ -676,6 +690,7 @@ export default function Inventory() {
       minStock: String(product.minStock || 5),
       brand: product.brand || '',
       category: product.category || 'Otros',
+      subcategory: product.subcategory || '',
       description: product.description || '',
       imageData: product.imageData || '',
       supplierPrice: product.supplierPrice ? String(Math.round(Number(product.supplierPrice))) : '',
@@ -1725,7 +1740,41 @@ export default function Inventory() {
                 )}
 
                 {/* Categoría */}
-                {(!practical || showAdvanced || usesLicorPricing) && !form.isDish && (
+                {form.isDish ? (
+                <div className="space-y-3">
+                  <div>
+                    <label className="text-xs font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block mb-1">
+                      Categoría
+                    </label>
+                    <div className="mg-input text-xs font-bold text-[var(--mg-text-secondary)] bg-[var(--mg-bg-elevated)]">
+                      Platos
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-xs font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block mb-1">
+                      Tipo de plato / bebida
+                    </label>
+                    <select
+                      value={DISH_SUBCATEGORIES.includes(form.subcategory) ? form.subcategory : ''}
+                      onChange={(e) => setField('subcategory', e.target.value)}
+                      className="mg-input text-xs font-bold"
+                    >
+                      <option value="">Seleccionar tipo...</option>
+                      {DISH_SUBCATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      value={form.subcategory}
+                      onChange={(e) => setField('subcategory', e.target.value)}
+                      placeholder="O escribe otro tipo (ej: Postres)"
+                      className="mg-input text-xs font-semibold mt-2"
+                      maxLength={60}
+                    />
+                  </div>
+                </div>
+                ) : ((!practical || showAdvanced || usesLicorPricing) && (
                 <div>
                   {isLicoreria ? (
                     <>
@@ -1798,7 +1847,7 @@ export default function Inventory() {
                     </>
                   )}
                 </div>
-                )}
+                ))}
 
                 {/* Precios */}
                 {usesLicorPricing ? (
