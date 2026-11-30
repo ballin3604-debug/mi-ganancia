@@ -2089,29 +2089,40 @@ export default function Inventory() {
                   />
                 ) : form.isDish ? (
                   <div className="space-y-3">
-                    <div>
-                      <label className="text-xs font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block mb-1">
-                        Precio de venta (Bs)
-                      </label>
-                      <input
-                        type="number"
-                        value={form.price}
-                        onChange={(e) => setDishBasePrice(clampNumberInput(e.target.value, { max: 999999 }))}
-                        onKeyDown={blockInvalidNumberKeys}
-                        placeholder={form.isAvailable !== false ? 'Opcional si usás porciones' : '0.00'}
-                        min="0"
-                        max="999999"
-                        step="0.01"
-                        inputMode="decimal"
-                        className="mg-input text-sm font-black text-[var(--mg-accent-text)]"
-                        aria-label="Precio de venta del plato"
-                      />
-                      {form.isAvailable !== false && (
-                        <p className="mt-1 text-[11px] font-semibold text-[var(--mg-text-muted)]">
-                          Si cargás porciones, podés dejarlo vacío y se usará la primera porción.
-                        </p>
+                    <AnimatePresence initial={false}>
+                      {!(form.isAvailable !== false && dishPortionRows.some((portion) => portion.id !== dishBaseRow?.id)) && (
+                        <motion.div
+                          key="dish-base-price"
+                          initial={{ opacity: 0, height: 0, y: -6 }}
+                          animate={{ opacity: 1, height: 'auto', y: 0 }}
+                          exit={{ opacity: 0, height: 0, y: -6 }}
+                          transition={{ duration: 0.2 }}
+                          className="overflow-hidden"
+                        >
+                          <label className="text-xs font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block mb-1">
+                            Precio de venta (Bs)
+                          </label>
+                          <input
+                            type="number"
+                            value={form.price}
+                            onChange={(e) => setDishBasePrice(clampNumberInput(e.target.value, { max: 999999 }))}
+                            onKeyDown={blockInvalidNumberKeys}
+                            placeholder={form.isAvailable !== false ? 'Opcional si usás porciones' : '0.00'}
+                            min="0"
+                            max="999999"
+                            step="0.01"
+                            inputMode="decimal"
+                            className="mg-input text-sm font-black text-[var(--mg-accent-text)]"
+                            aria-label="Precio de venta del plato"
+                          />
+                          {form.isAvailable !== false && (
+                            <p className="mt-1 text-[11px] font-semibold text-[var(--mg-text-muted)]">
+                              Si cargás porciones, podés dejarlo vacío y se usará la primera porción.
+                            </p>
+                          )}
+                        </motion.div>
                       )}
-                    </div>
+                    </AnimatePresence>
 
                     {form.isAvailable !== false && (
                       <div className="space-y-2 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-3.5">
