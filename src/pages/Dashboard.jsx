@@ -585,9 +585,6 @@ export default function Dashboard() {
         businessName={business?.name || settings?.businessName || 'Mi restaurante'}
         branches={branches}
         branchId={homeBranch === 'all' ? null : homeBranch}
-        branchName={homeBranch === 'all'
-          ? 'Todas las sucursales'
-          : (branches.find((b) => b.id === homeBranch)?.name || 'Sucursal')}
       />
 
       {/* 3 — ALTERACIONES DE PRECIOS DE COMPRA */}
