@@ -631,6 +631,16 @@ export default function Inventory() {
     });
   }
 
+  function setDishBasePrice(value) {
+    setForm((current) => ({
+      ...current,
+      price: value,
+      presentations: (current.presentations || []).map((presentation) => (
+        presentation?.isBase ? { ...presentation, price: value, factor: 1 } : presentation
+      )),
+    }));
+  }
+
   async function handleImagePick(e) {
     const file = e.target.files?.[0];
     // Limpiar el input de inmediato: si la página se recarga al volver de la
@@ -922,37 +932,64 @@ export default function Inventory() {
         return;
       }
     } else if (form.isDish) {
-      const rows = (form.presentations || [])
-        .filter((row) => row && typeof row === 'object')
-        .filter((row) => String(row.name || '').trim() || (row.price !== '' && row.price !== null && row.price !== undefined));
-      if (rows.length === 0 || !rows.some((row) => Number(row.price) > 0)) {
-        alert('Ingresá el precio del plato o de su primera porción.');
+      const available = form.isAvailable !== false;
+      const allRows = (form.presentations || [])
+        .filter((row) => row && typeof row === 'object');
+      const baseRow = allRows.find((row) => row.isBase) || allRows[0] || {};
+      const baseName = String(baseRow.name || form.unitLabel || sectorConfig?.defaultUnit || 'Plato').trim() || 'Plato';
+      const basePrice = Number(form.price);
+      if (!(basePrice > 0)) {
+        alert('Ingresá el precio de venta del plato.');
         return;
       }
-      const baseRow = rows.find((row) => row.isBase) || rows[0];
-      const incomplete = rows.find((row) => !String(row.name || '').trim() || !(Number(row.price) > 0));
-      if (incomplete) {
-        alert('Completá el nombre y el precio de cada porción.');
-        return;
+      let orderedRows;
+      if (available) {
+        const rows = allRows.filter((row) => String(row.name || '').trim() || (row.price !== '' && row.price !== null && row.price !== undefined));
+        if (rows.length === 0) {
+          alert('Ingresá el precio del plato o de su primera porción.');
+          return;
+        }
+        const incomplete = rows.find((row) => !String(row.name || '').trim() || !(Number(row.price) > 0));
+        if (incomplete) {
+          alert('Completá el nombre y el precio de cada porción.');
+          return;
+        }
+        const effectiveBase = rows.find((row) => row.isBase) || rows[0];
+        orderedRows = [effectiveBase, ...rows.filter((row) => row !== effectiveBase)];
+      } else {
+        const seenNames = new Set([baseName.toLocaleLowerCase()]);
+        const extras = [];
+        allRows.filter((row) => !row.isBase).forEach((row) => {
+          const name = String(row.name || '').trim();
+          const price = Number(row.price);
+          const key = name.toLocaleLowerCase();
+          if (!name || !(price > 0) || seenNames.has(key)) return;
+          seenNames.add(key);
+          extras.push({ ...row, name, factor: 1, isBase: false });
+        });
+        orderedRows = [
+          { ...baseRow, id: baseRow.id || 'base-unit', name: baseName, factor: 1, price: basePrice, isBase: true },
+          ...extras,
+        ];
       }
       try {
         const presentations = validatePresentationDefinitions(
-          rows.map((row, index) => ({
+          orderedRows.map((row, index) => ({
             id: String(row.id || `dish-portion-${Date.now()}-${index}`),
             name: String(row.name).trim(),
             factor: 1,
             price: Number(row.price),
-            isBase: row === baseRow,
+            isBase: index === 0,
           })),
           {
-            baseName: String(baseRow.name).trim(),
-            basePrice: Number(baseRow.price),
+            baseName: String(orderedRows[0].name).trim(),
+            basePrice: Number(orderedRows[0].price),
           }
         );
         data = {
           ...form,
-          price: Number(baseRow.price),
-          unitLabel: String(baseRow.name).trim(),
+          price: Number(orderedRows[0].price),
+          unitLabel: String(orderedRows[0].name).trim(),
           presentations,
           barcode: '',
           brand: '',
@@ -2040,6 +2077,30 @@ export default function Inventory() {
                     category={form.category}
                   />
                 ) : form.isDish ? (
+                  form.isAvailable === false ? (
+                    <div>
+                      <label className="text-xs font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block mb-1">
+                        Precio Venta (Bs) *
+                      </label>
+                      <input
+                        type="number"
+                        value={form.price}
+                        onChange={(e) => setDishBasePrice(clampNumberInput(e.target.value, { max: 999999 }))}
+                        onKeyDown={blockInvalidNumberKeys}
+                        placeholder="0.00"
+                        min="0"
+                        max="999999"
+                        step="0.01"
+                        inputMode="decimal"
+                        className="mg-input text-sm font-black text-[var(--mg-accent-text)]"
+                        aria-label="Precio de venta del plato"
+                        required
+                      />
+                      <p className="mt-2 text-[11px] font-semibold text-[var(--mg-text-muted)]">
+                        Activá “Disponible para vender” para cargar porciones o tamaños.
+                      </p>
+                    </div>
+                  ) : (
                   <div className="space-y-3 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-3.5">
                     <div className="flex items-start gap-2.5">
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-accent-bg)] text-base">
@@ -2150,6 +2211,7 @@ export default function Inventory() {
                       </div>
                     )}
                   </div>
+                  )
                 ) : isNewPackageProduct ? (
                   <div className="space-y-3">
                     <div className="grid grid-cols-2 gap-3">

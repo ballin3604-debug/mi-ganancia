@@ -306,6 +306,49 @@ describe('Inventario', () => {
     expect(custom.value).toBe('Postres');
   });
 
+  it('restaurante: muestra porciones solo si está disponible para vender', async () => {
+    state.tipoNegocio = 'restaurante';
+    state.sectorConfig = {
+      defaultUnit: 'Plato',
+      unitLabels: ['Plato', 'Porción', 'Unidad'],
+      features: { dishes: true, stock: true, configurablePresentations: false },
+    };
+
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
+    fireEvent.click(await screen.findByRole('button', { name: /Plato/ }));
+
+    expect(screen.getByText('Porciones o tamaños')).toBeTruthy();
+
+    const available = screen.getByRole('switch', { name: 'Disponible para vender' });
+    fireEvent.click(available);
+
+    expect(screen.queryByText('Porciones o tamaños')).toBeNull();
+    const price = screen.getByLabelText('Precio de venta del plato');
+    fireEvent.change(price, { target: { value: '35' } });
+
+    fireEvent.click(available);
+    expect(screen.getByText('Porciones o tamaños')).toBeTruthy();
+    expect(screen.getByLabelText('Precio de la porción base').value).toBe('35');
+
+    fireEvent.click(available);
+    fireEvent.change(screen.getByPlaceholderText('Ej: Milanesa napolitana'), { target: { value: 'Hamburpizza' } });
+    fireEvent.change(screen.getByText('Stock actual (porciones) *').parentElement.querySelector('input'), { target: { value: '10' } });
+
+    fireEvent.click(document.querySelector('form button[type="submit"]'));
+    await waitFor(() => expect(addProduct).toHaveBeenCalled());
+    expect(addProduct).toHaveBeenCalledWith('b1', expect.objectContaining({
+      name: 'Hamburpizza',
+      isDish: true,
+      isAvailable: false,
+      price: 35,
+      stock: 10,
+      presentations: expect.arrayContaining([
+        expect.objectContaining({ name: 'Plato', factor: 1, price: 35, isBase: true }),
+      ]),
+    }));
+  });
+
   it('restaurante: guarda un producto suelto sin exigir paquete', async () => {
     state.tipoNegocio = 'restaurante';
     state.sectorConfig = {
