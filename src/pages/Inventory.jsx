@@ -393,6 +393,9 @@ export default function Inventory() {
     ? (form.presentations || []).filter((presentation) => presentation && typeof presentation === 'object')
     : [];
   const dishBaseRow = dishPortionRows.find((presentation) => presentation.isBase) || dishPortionRows[0];
+  const dishSubcategoryOptions = form.subcategory && !DISH_SUBCATEGORIES.includes(form.subcategory)
+    ? [form.subcategory, ...DISH_SUBCATEGORIES]
+    : DISH_SUBCATEGORIES;
 
   useEffect(() => {
     if (!showForm || !sectorConfig?.features?.configurablePresentations) return;
@@ -1931,7 +1934,7 @@ export default function Inventory() {
 
                 {/* Categoría */}
                 {form.isDish ? (
-                <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="text-xs font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block mb-1">
                       Categoría
@@ -1942,28 +1945,19 @@ export default function Inventory() {
                   </div>
                   <div>
                     <label className="text-xs font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block mb-1">
-                      Tipo de plato / bebida
+                      Subcategoría
                     </label>
                     <select
-                      value={DISH_SUBCATEGORIES.includes(form.subcategory) ? form.subcategory : ''}
+                      value={form.subcategory || ''}
                       onChange={(e) => setField('subcategory', e.target.value)}
                       className="mg-input text-xs font-bold"
-                      aria-label="Tipo de plato o bebida"
+                      aria-label="Subcategoría del plato"
                     >
                       <option value="">Seleccionar tipo...</option>
-                      {DISH_SUBCATEGORIES.map((cat) => (
+                      {dishSubcategoryOptions.map((cat) => (
                         <option key={cat} value={cat}>{cat}</option>
                       ))}
                     </select>
-                    <input
-                      type="text"
-                      value={DISH_SUBCATEGORIES.includes(form.subcategory) ? '' : form.subcategory}
-                      onChange={(e) => setField('subcategory', e.target.value)}
-                      placeholder="O escribe otro tipo (ej: Postres)"
-                      className="mg-input text-xs font-semibold mt-2"
-                      maxLength={60}
-                      aria-label="Otro tipo de plato o bebida"
-                    />
                   </div>
                 </div>
                 ) : ((!practical || showAdvanced || usesLicorPricing) && (

@@ -281,7 +281,7 @@ describe('Inventario', () => {
     }));
   });
 
-  it('restaurante: no repite el tipo de plato en el campo libre', async () => {
+  it('restaurante: muestra categoría y subcategoría en una fila sin campo libre', async () => {
     state.tipoNegocio = 'restaurante';
     state.sectorConfig = {
       defaultUnit: 'Plato',
@@ -293,17 +293,17 @@ describe('Inventario', () => {
     fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
     fireEvent.click(await screen.findByRole('button', { name: /Plato/ }));
 
-    const select = screen.getByLabelText('Tipo de plato o bebida');
-    const custom = screen.getByLabelText('Otro tipo de plato o bebida');
+    const select = screen.getByLabelText('Subcategoría del plato');
+    expect(screen.queryByLabelText('Otro tipo de plato o bebida')).toBeNull();
+    expect(screen.queryByPlaceholderText('O escribe otro tipo (ej: Postres)')).toBeNull();
+
+    const category = screen.getByText('Categoría').parentElement;
+    const subcategory = screen.getByText('Subcategoría').parentElement;
+    expect(category.parentElement).toBe(subcategory.parentElement);
+    expect(category.parentElement.className).toContain('grid-cols-2');
 
     fireEvent.change(select, { target: { value: 'Hamburguesas' } });
     expect(select.value).toBe('Hamburguesas');
-    expect(custom.value).toBe('');
-    expect(screen.getAllByDisplayValue('Hamburguesas')).toHaveLength(1);
-
-    fireEvent.change(custom, { target: { value: 'Postres' } });
-    expect(select.value).toBe('');
-    expect(custom.value).toBe('Postres');
   });
 
   it('restaurante: muestra porciones solo si está disponible para vender', async () => {
