@@ -1819,32 +1819,24 @@ export default function Inventory() {
                   />
                 </div>
 
-                {/* Plato o producto con stock (restaurante) */}
                 {sectorConfig?.features?.dishes && (
-                  <div>
-                    <label className="text-xs font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block mb-1">
-                      ¿Qué vas a vender?
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        aria-pressed={!!form.isDish}
-                        onClick={() => toggleDish(true)}
-                        className={`rounded-2xl border-2 p-3 text-left transition-all active:scale-[0.99] ${form.isDish ? 'border-[var(--mg-accent)] bg-[var(--mg-accent-bg)]' : 'border-[var(--mg-border)] bg-[var(--mg-bg-surface)]'}`}
-                      >
-                        <span className="block text-sm font-extrabold text-[var(--mg-text-primary)]">🍽️ Plato</span>
-                        <span className="block text-[11px] font-semibold text-[var(--mg-text-secondary)]">Se cocina al momento: no lleva stock.</span>
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={!form.isDish}
-                        onClick={() => toggleDish(false)}
-                        className={`rounded-2xl border-2 p-3 text-left transition-all active:scale-[0.99] ${!form.isDish ? 'border-[var(--mg-accent)] bg-[var(--mg-accent-bg)]' : 'border-[var(--mg-border)] bg-[var(--mg-bg-surface)]'}`}
-                      >
-                        <span className="block text-sm font-extrabold text-[var(--mg-text-primary)]">📦 Producto</span>
-                        <span className="block text-[11px] font-semibold text-[var(--mg-text-secondary)]">Se cuenta y descuenta del inventario.</span>
-                      </button>
-                    </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      aria-pressed={!!form.isDish}
+                      onClick={() => toggleDish(true)}
+                      className={`rounded-2xl border-2 px-4 py-5 text-center transition-all active:scale-[0.99] ${form.isDish ? 'border-[var(--mg-accent)] bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]' : 'border-[var(--mg-border)] bg-[var(--mg-bg-surface)] text-[var(--mg-text-primary)]'}`}
+                    >
+                      <span className="block text-lg font-black sm:text-xl">Platos</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={!form.isDish}
+                      onClick={() => toggleDish(false)}
+                      className={`rounded-2xl border-2 px-4 py-5 text-center transition-all active:scale-[0.99] ${!form.isDish ? 'border-[var(--mg-accent)] bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]' : 'border-[var(--mg-border)] bg-[var(--mg-bg-surface)] text-[var(--mg-text-primary)]'}`}
+                    >
+                      <span className="block text-lg font-black sm:text-xl">Productos</span>
+                    </button>
                   </div>
                 )}
 

@@ -148,7 +148,7 @@ describe('Inventario', () => {
 
     renderPage();
     fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
-    fireEvent.click(await screen.findByRole('button', { name: /Plato/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Platos/ }));
     fireEvent.change(screen.getByPlaceholderText('Ej: Milanesa napolitana'), { target: { value: 'Alitas Crispy' } });
 
     fireEvent.change(screen.getByLabelText('Precio de venta del plato'), { target: { value: '32' } });
@@ -265,7 +265,7 @@ describe('Inventario', () => {
 
     renderPage();
     fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
-    fireEvent.click(await screen.findByRole('button', { name: /Plato/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Platos/ }));
     fireEvent.change(screen.getByPlaceholderText('Ej: Milanesa napolitana'), { target: { value: 'Milanesa simple' } });
     fireEvent.change(screen.getByLabelText('Precio de venta del plato'), { target: { value: '25' } });
     fireEvent.change(screen.getByText('Stock actual (porciones) *').parentElement.querySelector('input'), { target: { value: '8' } });
@@ -290,7 +290,7 @@ describe('Inventario', () => {
 
     renderPage();
     fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
-    fireEvent.click(await screen.findByRole('button', { name: /Plato/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Platos/ }));
 
     const select = screen.getByLabelText('Subcategoría del plato');
     expect(screen.queryByLabelText('Otro tipo de plato o bebida')).toBeNull();
@@ -315,7 +315,7 @@ describe('Inventario', () => {
 
     renderPage();
     fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
-    fireEvent.click(await screen.findByRole('button', { name: /Plato/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Platos/ }));
 
     expect(screen.getByText('Porciones o tamaños (opcional)')).toBeTruthy();
 
