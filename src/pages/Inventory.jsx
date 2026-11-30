@@ -576,6 +576,7 @@ export default function Inventory() {
         return {
           ...f,
           isDish: true,
+          category: 'Platos',
           supplierPrice: '',
           sellPack: false,
           packLabel: '',
@@ -1724,7 +1725,7 @@ export default function Inventory() {
                 )}
 
                 {/* Categoría */}
-                {(!practical || showAdvanced || usesLicorPricing) && (
+                {(!practical || showAdvanced || usesLicorPricing) && !form.isDish && (
                 <div>
                   {isLicoreria ? (
                     <>
