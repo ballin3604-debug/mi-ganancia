@@ -281,6 +281,31 @@ describe('Inventario', () => {
     }));
   });
 
+  it('restaurante: no repite el tipo de plato en el campo libre', async () => {
+    state.tipoNegocio = 'restaurante';
+    state.sectorConfig = {
+      defaultUnit: 'Plato',
+      unitLabels: ['Plato', 'Porción', 'Unidad'],
+      features: { dishes: true, stock: true, configurablePresentations: false },
+    };
+
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
+    fireEvent.click(await screen.findByRole('button', { name: /Plato/ }));
+
+    const select = screen.getByLabelText('Tipo de plato o bebida');
+    const custom = screen.getByLabelText('Otro tipo de plato o bebida');
+
+    fireEvent.change(select, { target: { value: 'Hamburguesas' } });
+    expect(select.value).toBe('Hamburguesas');
+    expect(custom.value).toBe('');
+    expect(screen.getAllByDisplayValue('Hamburguesas')).toHaveLength(1);
+
+    fireEvent.change(custom, { target: { value: 'Postres' } });
+    expect(select.value).toBe('');
+    expect(custom.value).toBe('Postres');
+  });
+
   it('restaurante: guarda un producto suelto sin exigir paquete', async () => {
     state.tipoNegocio = 'restaurante';
     state.sectorConfig = {

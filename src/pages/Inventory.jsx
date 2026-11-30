@@ -1911,6 +1911,7 @@ export default function Inventory() {
                       value={DISH_SUBCATEGORIES.includes(form.subcategory) ? form.subcategory : ''}
                       onChange={(e) => setField('subcategory', e.target.value)}
                       className="mg-input text-xs font-bold"
+                      aria-label="Tipo de plato o bebida"
                     >
                       <option value="">Seleccionar tipo...</option>
                       {DISH_SUBCATEGORIES.map((cat) => (
@@ -1919,11 +1920,12 @@ export default function Inventory() {
                     </select>
                     <input
                       type="text"
-                      value={form.subcategory}
+                      value={DISH_SUBCATEGORIES.includes(form.subcategory) ? '' : form.subcategory}
                       onChange={(e) => setField('subcategory', e.target.value)}
                       placeholder="O escribe otro tipo (ej: Postres)"
                       className="mg-input text-xs font-semibold mt-2"
                       maxLength={60}
+                      aria-label="Otro tipo de plato o bebida"
                     />
                   </div>
                 </div>
