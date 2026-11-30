@@ -21,6 +21,7 @@ import { printReceipt } from '../components/Receipt';
 import { getPrintAgentConfig, printSaleTickets } from '../services/printAgent';
 import DataTable from '../components/DataTable';
 import ReportHeader from '../components/ReportHeader';
+import SalesReportSection from '../components/SalesReportSection';
 import { toLocalISODate } from '../utils/dateRanges';
 import { exportReportToPDF } from '../utils/pdfExport';
 import { getCartDraft, saveCartDraft, clearCartDraft } from '../services/cartDraft';
@@ -1140,94 +1141,6 @@ export default function Sales() {
     return [...set].sort((a, b) => a.localeCompare(b, 'es'));
   }, [salesReportRows]);
 
-  function renderSalesReportFilters() {
-    const branchSelector = renderBranchPills();
-    return (
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {branchSelector}
-        <label className="inline-flex min-h-[38px] max-w-full items-center gap-2 rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] py-1.5 pl-3.5 pr-2 shadow-[var(--mg-shadow-sm)]">
-          <AppIcon name="qr" size={14} color="var(--mg-accent-text)" />
-          <span className="shrink-0 text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Pago</span>
-          <select
-            value={reportPaymentFilter}
-            onChange={(event) => setReportPaymentFilter(event.target.value)}
-            aria-label="Filtrar reporte por método de pago"
-            className="max-w-[160px] cursor-pointer truncate bg-transparent text-xs font-black text-[var(--mg-text-primary)] focus:outline-none"
-          >
-            <option value="Todos">Todos</option>
-            <option value="cash">Efectivo</option>
-            <option value="qr">QR</option>
-            <option value="mixto">Mixto</option>
-            <option value="fiado">Fiado</option>
-          </select>
-        </label>
-        <label className="inline-flex min-h-[38px] max-w-full items-center gap-2 rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] py-1.5 pl-3.5 pr-2 shadow-[var(--mg-shadow-sm)]">
-          <AppIcon name="etiqueta" size={14} color="var(--mg-accent-text)" />
-          <span className="shrink-0 text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Categoría</span>
-          <select
-            value={reportCategoryFilter}
-            onChange={(event) => setReportCategoryFilter(event.target.value)}
-            aria-label="Filtrar reporte por categoría"
-            className="max-w-[180px] cursor-pointer truncate bg-transparent text-xs font-black text-[var(--mg-text-primary)] focus:outline-none"
-          >
-            <option value="Todas">Todas</option>
-            {reportCategoryFilter !== 'Todas' && !categoriesInReportRange.includes(reportCategoryFilter) ? (
-              <option value={reportCategoryFilter}>{reportCategoryFilter}</option>
-            ) : null}
-            {categoriesInReportRange.map((name) => <option key={name} value={name}>{name}</option>)}
-          </select>
-        </label>
-        <label className="inline-flex min-h-[38px] max-w-full items-center gap-2 rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] py-1.5 pl-3.5 pr-3 shadow-[var(--mg-shadow-sm)]">
-          <AppIcon name="search" size={14} color="var(--mg-accent-text)" />
-          <span className="shrink-0 text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Producto</span>
-          <input
-            type="search"
-            value={reportProductSearch}
-            onChange={(event) => setReportProductSearch(event.target.value)}
-            placeholder="Buscar producto..."
-            aria-label="Filtrar reporte por producto"
-            className="w-36 max-w-[180px] bg-transparent text-xs font-black text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-faint)] focus:outline-none sm:w-44"
-          />
-        </label>
-        {isRestaurantMode ? (
-          <label className="inline-flex min-h-[38px] max-w-full items-center gap-2 rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] py-1.5 pl-3.5 pr-2 shadow-[var(--mg-shadow-sm)]">
-            <AppIcon name="restaurante" size={14} color="var(--mg-accent-text)" />
-            <span className="shrink-0 text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Pedido</span>
-            <select
-              value={reportOrderFilter}
-              onChange={(event) => setReportOrderFilter(event.target.value)}
-              aria-label="Filtrar reporte por tipo de pedido"
-              className="max-w-[180px] cursor-pointer truncate bg-transparent text-xs font-black text-[var(--mg-text-primary)] focus:outline-none"
-            >
-              <option value="all">Ventas vigentes</option>
-              <option value="regular">Regulares</option>
-              <option value="edited">Editados</option>
-              <option value="cancelled">Cancelados</option>
-            </select>
-          </label>
-        ) : null}
-        {isOwner ? (
-          <label className="inline-flex min-h-[38px] max-w-full items-center gap-2 rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] py-1.5 pl-3.5 pr-2 shadow-[var(--mg-shadow-sm)]">
-            <AppIcon name="equipo" size={14} color="var(--mg-accent-text)" />
-            <span className="shrink-0 text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Cajero</span>
-            <select
-              value={reportCashier}
-              onChange={(event) => setReportCashier(event.target.value)}
-              aria-label="Filtrar reporte por cajero"
-              className="max-w-[180px] cursor-pointer truncate bg-transparent text-xs font-black text-[var(--mg-text-primary)] focus:outline-none"
-            >
-              <option value="Todos">Todos los cajeros</option>
-              {reportCashier !== 'Todos' && !sellersInRange.includes(reportCashier) ? (
-                <option value={reportCashier}>{reportCashier}</option>
-              ) : null}
-              {sellersInRange.map((name) => <option key={name} value={name}>{name}</option>)}
-            </select>
-          </label>
-        ) : null}
-      </div>
-    );
-  }
-
   const isCancelledOrderReport = reportOrderFilter === 'cancelled';
   const reportProductQuery = reportProductSearch.trim().toLowerCase();
   const cashierRows = useMemo(() => (
@@ -1448,7 +1361,7 @@ export default function Sales() {
   // Columnas de la vista "Por ticket": una fila por venta completa.
   const ticketColumns = [
     {
-      key: 'fecha', label: 'Fecha', align: 'center', width: 'w-28', sortable: true,
+      key: 'fecha', label: 'Fecha', align: 'left', width: 'w-24', sortable: true,
       sortValue: (r) => { const d = rowDate(r); return d instanceof Date && !Number.isNaN(d.getTime()) ? d.getTime() : 0; },
       render: (r) => {
         const d = rowDate(r);
@@ -1456,7 +1369,7 @@ export default function Sales() {
       },
     },
     {
-      key: 'hora', label: 'Hora', align: 'center', width: 'w-20', sortable: true,
+      key: 'hora', label: 'Hora', align: 'left', width: 'w-20', sortable: true,
       sortValue: (r) => { const d = rowDate(r); return d instanceof Date && !Number.isNaN(d.getTime()) ? d.getTime() : 0; },
       render: (r) => {
         const d = rowDate(r);
@@ -1465,7 +1378,7 @@ export default function Sales() {
       },
     },
     {
-      key: 'numeroVenta', label: 'Ticket', align: 'center', width: 'w-24', sortable: true,
+      key: 'numeroVenta', label: 'Ticket', align: 'left', width: 'w-24', sortable: true,
       sortValue: (r) => Number(r.saleNumber || 0),
       render: (r) => <span className="font-mono text-xs font-bold whitespace-nowrap">{`#${String(r.saleNumber).padStart(4, '0')}`}</span>,
     },
@@ -1546,6 +1459,7 @@ export default function Sales() {
         ];
     return (
       <DataTable
+        variant="clean"
         storageKey="mg-reporte-ventas-items-columns-v2"
         getRowKey={(r) => r.rowKey}
         emptyMessage={emptyMessage}
@@ -1574,6 +1488,7 @@ export default function Sales() {
     ];
     return (
       <DataTable
+        variant="clean"
         storageKey="mg-reporte-ventas-tickets-columns-v1"
         getRowKey={(r) => r.id}
         emptyMessage={emptyMessage}
@@ -3067,94 +2982,41 @@ export default function Sales() {
               </SectionCard>
             </div>
           ) : activeTab === 'reporte' ? (
-            <div className="flex-1 min-h-0 overflow-y-auto pb-24 lg:pb-6 space-y-4">
-              <ReportHeader
-                icon={<AppIcon name="carrito" size={21} />}
-                title={isCancelledOrderReport ? 'Pedidos Cancelados' : 'Reporte de Ventas'}
-                subtitle={isCancelledOrderReport
-                  ? 'Importes de pedidos anulados; no se contabilizan como ventas netas.'
-                  : 'Historial detallado de ventas vigentes por producto o por ticket.'}
-                startDate={reportStartDate}
-                endDate={reportEndDate}
-                onStartDateChange={setReportStartDate}
-                onEndDateChange={setReportEndDate}
-                onExport={canExport ? handleExportSales : undefined}
-                exportDisabled={cashierRows.length === 0}
-                branchSelector={renderSalesReportFilters()}
-              />
-
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div
-                  className="inline-flex rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-1 shadow-[var(--mg-shadow-sm)]"
-                  role="tablist"
-                  aria-label="Vista del reporte de ventas"
-                >
-                  {[
-                    { id: 'producto', label: 'Por producto', icon: 'paquete' },
-                    { id: 'ticket', label: 'Por ticket', icon: 'recibo' },
-                  ].map((option) => {
-                    const active = reportView === option.id;
-                    return (
-                      <button
-                        key={option.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => setReportView(option.id)}
-                        className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 text-[11px] font-black transition-all ${
-                          active
-                            ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-sm'
-                            : 'text-[var(--mg-text-secondary)] hover:text-[var(--mg-text-primary)]'
-                        }`}
-                      >
-                        <AppIcon name={option.icon} size={13} />
-                        {option.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                {reportView === 'ticket' ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--mg-success-text)]">
-                    {reportTickets.length} {reportTickets.length === 1 ? 'ticket' : 'tickets'}
-                    <b className="tabular-nums">· {formatBs(reportTicketsTotal)}</b>
-                  </span>
-                ) : null}
-              </div>
-
-              <div className={`grid grid-cols-2 gap-3 ${isCancelledOrderReport || !canSeeCosts ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
-                <MetricCard
-                  label={isCancelledOrderReport ? 'Monto cancelado' : 'Ventas netas'}
-                  value={formatBs(filteredCashierAmount)}
-                  hint={filteredCashierCountHint}
-                  icon="caja"
-                  tone={isCancelledOrderReport ? 'danger' : 'brand'}
-                />
-                <MetricCard
-                  label={isCancelledOrderReport ? 'Unidades canceladas' : 'Unidades vendidas'}
-                  value={filteredCashierUnits}
-                  hint={isCancelledOrderReport ? 'En pedidos anulados' : 'En el período'}
-                  icon="paquete"
-                  tone="action"
-                />
-                <MetricCard
-                  label={isCancelledOrderReport ? 'Promedio cancelado' : 'Ticket promedio'}
-                  value={formatBs(filteredCashierSales.length ? filteredCashierAmount / filteredCashierSales.length : 0)}
-                  hint={isCancelledOrderReport ? 'Por pedido anulado' : 'Por venta'}
-                  icon="recibo"
-                  tone="neutral"
-                />
-                {canSeeCosts && !isCancelledOrderReport ? (
-                  <MetricCard
-                    label="Ganancia"
-                    value={formatBs(filteredCashierProfit)}
-                    hint="Ventas menos costo"
-                    icon="ranking"
-                    tone="success"
-                  />
-                ) : null}
-              </div>
-
-              {reportView === 'ticket' ? renderTicketTable() : renderDetailTable(
+            <SalesReportSection
+              isCancelledOrderReport={isCancelledOrderReport}
+              reportView={reportView}
+              onReportViewChange={setReportView}
+              canExport={canExport}
+              onExport={handleExportSales}
+              exportDisabled={reportView === 'ticket' ? reportTickets.length === 0 : cashierRows.length === 0}
+              search={reportProductSearch}
+              onSearchChange={setReportProductSearch}
+              branches={branches}
+              branch={reportBranch}
+              onBranchChange={(id) => { setReportBranch(id); setReportCashier('Todos'); }}
+              payment={reportPaymentFilter}
+              onPaymentChange={setReportPaymentFilter}
+              category={reportCategoryFilter}
+              onCategoryChange={setReportCategoryFilter}
+              categories={categoriesInReportRange}
+              isRestaurantMode={isRestaurantMode}
+              orderFilter={reportOrderFilter}
+              onOrderFilterChange={setReportOrderFilter}
+              isOwner={isOwner}
+              cashier={reportCashier}
+              onCashierChange={setReportCashier}
+              sellers={sellersInRange}
+              startDate={reportStartDate}
+              endDate={reportEndDate}
+              onStartDateChange={setReportStartDate}
+              onEndDateChange={setReportEndDate}
+              canSeeCosts={canSeeCosts}
+              netSales={formatBs(filteredCashierAmount)}
+              netSalesHint={filteredCashierCountHint}
+              unitsSold={filteredCashierUnits}
+              averageTicket={formatBs(filteredCashierSales.length ? filteredCashierAmount / filteredCashierSales.length : 0)}
+              profit={formatBs(filteredCashierProfit)}
+              table={reportView === 'ticket' ? renderTicketTable() : renderDetailTable(
                 cashierRows,
                 isCancelledOrderReport
                   ? 'No se encontraron pedidos cancelados en el rango seleccionado.'
@@ -3165,7 +3027,7 @@ export default function Sales() {
                   ? 'Monto cancelado'
                   : reportCashier === 'Todos' ? 'Total del período' : `Total de ${reportCashier}`,
               )}
-            </div>
+            />
           ) : activeTab === 'auditoria' ? (
             <div className="flex-1 min-h-0 overflow-y-auto pb-24 lg:pb-6 space-y-4">
               <ReportHeader

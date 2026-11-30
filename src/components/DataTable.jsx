@@ -64,7 +64,9 @@ export default function DataTable({
   sort: controlledSort,
   onSortChange,
   initialSort = null,
+  variant = 'default',
 }) {
+  const isClean = variant === 'clean';
   const [columnState, setColumnState] = useState(() => loadColumnState(storageKey, columns));
   const visibleKeys = columnState.visible;
   const [showColumnPicker, setShowColumnPicker] = useState(false);
@@ -153,9 +155,12 @@ export default function DataTable({
   const startIdx = (safePage - 1) * pageSize;
   const pageRows = sortedRows.slice(startIdx, startIdx + pageSize);
 
+  const showPagination = rows.length > 0 && (!isClean || rows.length > pageSize);
+
   return (
     <div className="space-y-3">
       {/* Toolbar */}
+      {!isClean && (
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="relative">
           <button
@@ -224,40 +229,60 @@ export default function DataTable({
           </select>
         </div>
       </div>
+      )}
 
       {/* Tabla */}
-      <div className="overflow-x-auto rounded-[20px] shadow-sm border border-[var(--mg-border)] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-thumb]:bg-[var(--mg-border)] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-track]:bg-[var(--mg-bg-elevated)]">
+      <div className={`overflow-x-auto border border-[var(--mg-border)] ${
+        isClean
+          ? 'rounded-2xl bg-[var(--mg-bg-surface)] shadow-[var(--mg-shadow-sm)]'
+          : 'rounded-[20px] shadow-sm'
+      } [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-thumb]:bg-[var(--mg-border)] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-track]:bg-[var(--mg-bg-elevated)]`}>
         <table className="w-full text-sm border-collapse bg-[var(--mg-bg-surface)]">
           <thead>
-            <tr>
-              {visibleColumns.map((c) => (
+            <tr className={isClean ? 'border-b border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]/60' : ''}>
+              {visibleColumns.map((c) => {
+                const isSorted = sort?.key === c.key;
+                const alignClass = c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left';
+                const thClass = isClean
+                  ? `group px-4 py-3.5 text-xs font-bold text-[var(--mg-accent-text)] whitespace-nowrap select-none ${alignClass} ${c.width || ''} ${c.sortable ? 'cursor-pointer hover:text-[var(--mg-brand-text)] transition-colors' : ''}`
+                  : `bg-[var(--mg-bg-section)] text-[var(--mg-brand-text)] font-bold p-3.5 border border-[var(--mg-border)] whitespace-nowrap select-none ${alignClass} ${c.width || ''} ${c.sortable ? 'cursor-pointer hover:bg-[var(--mg-brand-bg)] transition-colors' : ''}`;
+                return (
                 <th
                   key={c.key}
                   onClick={() => toggleSort(c)}
-                  aria-sort={c.sortable && sort?.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
-                  className={`bg-[var(--mg-bg-section)] text-[var(--mg-brand-text)] font-bold p-3.5 border border-[var(--mg-border)] whitespace-nowrap select-none ${
-                    c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left'
-                  } ${c.width || ''} ${c.sortable ? 'cursor-pointer hover:bg-[var(--mg-brand-bg)] transition-colors' : ''}`}
+                  aria-sort={c.sortable && isSorted ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+                  className={thClass}
                 >
                   <span className={`inline-flex items-center gap-1 ${c.align === 'right' ? 'flex-row-reverse' : ''}`}>
                     {c.label}
                     {c.sortable && (
-                      <span className="text-[10px] opacity-50">
-                        {sort?.key === c.key ? (sort.dir === 'asc' ? '▲' : '▼') : '⇅'}
+                      <span className={`text-[10px] transition-opacity ${
+                        isClean
+                          ? (isSorted ? 'opacity-100' : 'opacity-0 group-hover:opacity-50')
+                          : 'opacity-50'
+                      }`}>
+                        {isSorted ? (sort.dir === 'asc' ? '▲' : '▼') : '⇅'}
                       </span>
                     )}
                   </span>
                 </th>
-              ))}
+                );
+              })}
             </tr>
           </thead>
-          <tbody>
+          <tbody className={isClean ? 'divide-y divide-[var(--mg-separator)]' : ''}>
             {pageRows.map((row, i) => (
-              <tr key={getRowKey ? getRowKey(row) : i} className="hover:bg-[var(--mg-accent-bg-soft)] transition-colors even:bg-[var(--mg-bg-elevated)]">
+              <tr
+                key={getRowKey ? getRowKey(row) : i}
+                className={isClean
+                  ? 'hover:bg-[var(--mg-accent-bg-soft)] transition-colors'
+                  : 'hover:bg-[var(--mg-accent-bg-soft)] transition-colors even:bg-[var(--mg-bg-elevated)]'
+                }
+              >
                 {visibleColumns.map((c) => (
                   <td
                     key={c.key}
-                    className={`p-3 border border-[var(--mg-border)] text-[var(--mg-text-primary)] align-middle tabular-nums ${
+                    className={`${isClean ? 'px-4 py-3 text-xs' : 'p-3 border border-[var(--mg-border)]'} text-[var(--mg-text-primary)] align-middle tabular-nums ${
                       c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left'
                     }`}
                   >
@@ -268,7 +293,13 @@ export default function DataTable({
             ))}
             {pageRows.length === 0 && (
               <tr>
-                <td colSpan={visibleColumns.length || 1} className="p-10 text-center text-[var(--mg-text-muted)] font-medium text-base bg-[var(--mg-bg-elevated)]">
+                <td
+                  colSpan={visibleColumns.length || 1}
+                  className={isClean
+                    ? 'px-6 py-14 text-center text-xs sm:text-sm font-medium text-[var(--mg-text-muted)]'
+                    : 'p-10 text-center text-[var(--mg-text-muted)] font-medium text-base bg-[var(--mg-bg-elevated)]'
+                  }
+                >
                   {emptyMessage}
                 </td>
               </tr>
@@ -282,13 +313,14 @@ export default function DataTable({
             if (matchedIdxs.length === 0) return null;
             const firstIdx = matchedIdxs[0];
             const label = footer.find((f) => f.label)?.label || 'Total del período';
+            const tdBase = isClean ? 'px-4 py-3 text-xs' : 'p-3 border border-[var(--mg-border)]';
             return (
               <tfoot>
-                <tr className="bg-[var(--mg-bg-section)]">
+                <tr className={isClean ? 'border-t border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]/60' : 'bg-[var(--mg-bg-section)]'}>
                   {firstIdx > 0 && (
                     <td
                       colSpan={firstIdx}
-                      className="p-3 border border-[var(--mg-border)] text-right text-[10px] font-extrabold uppercase tracking-widest text-[var(--mg-text-muted)]"
+                      className={`${tdBase} text-right text-[10px] font-extrabold uppercase tracking-widest text-[var(--mg-text-muted)]`}
                     >
                       {label}
                     </td>
@@ -296,7 +328,7 @@ export default function DataTable({
                   {visibleColumns.slice(firstIdx).map((c) => (
                     <td
                       key={c.key}
-                      className={`p-3 border border-[var(--mg-border)] font-black text-[var(--mg-text-primary)] ${
+                      className={`${tdBase} font-black text-[var(--mg-text-primary)] ${
                         c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left'
                       }`}
                     >
@@ -311,7 +343,7 @@ export default function DataTable({
       </div>
 
       {/* Paginación */}
-      {rows.length > 0 && (
+      {showPagination && (
         <div className="flex flex-col gap-2 text-xs sm:flex-row sm:items-center sm:justify-between">
           <span className="font-medium text-[var(--mg-text-muted)]">
             Mostrando {startIdx + 1}–{Math.min(startIdx + pageSize, rows.length)} de {rows.length}
