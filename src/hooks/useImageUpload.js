@@ -3,6 +3,7 @@ import { supabase, isSupabaseConfigured } from '../services/supabaseClient';
 /**
  * Resize & optimize images.
  * - Regular images (logos, products): 300px max, JPEG 0.72
+ * - Dishes (platos): 1200px max, JPEG 0.9 for high quality in sales
  * - QR codes: 600px max, PNG (lossless) — critical for scan accuracy
  */
 function resizeImage(file, maxSize, format, quality, { transparent = false } = {}) {
@@ -49,7 +50,7 @@ function resizeImage(file, maxSize, format, quality, { transparent = false } = {
 }
 
 export function useImageUpload() {
-  async function pickImage(file, maxSize = 300) {
+  async function pickImage(file, maxSize = 300, quality = 0.72) {
     if (!file) return null;
     if (!file.type.startsWith('image/')) {
       alert('Por favor selecciona una imagen.');
@@ -59,7 +60,7 @@ export function useImageUpload() {
       alert('La imagen es muy grande. Máximo 10MB.');
       return null;
     }
-    return resizeImage(file, maxSize, 'jpeg', 0.72);
+    return resizeImage(file, maxSize, 'jpeg', quality);
   }
 
   /**

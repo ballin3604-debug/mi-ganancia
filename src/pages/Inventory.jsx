@@ -555,7 +555,10 @@ export default function Inventory() {
     try { e.target.value = ''; } catch { /* ignore */ }
     if (!file) return;
     try {
-      const data = await pickImage(file);
+      // Los platos se muestran grandes en Ventas: mayor resolución/calidad.
+      const data = form.isDish
+        ? await pickImage(file, 1200, 0.9)
+        : await pickImage(file);
       if (data) setField('imageData', data);
     } catch (err) {
       console.error('Error al procesar imagen:', err);
