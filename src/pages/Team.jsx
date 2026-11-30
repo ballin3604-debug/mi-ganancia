@@ -1,235 +1,98 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext';
-import {
-  regenerateJoinCode,
-  regenerateOwnerCode,
-  createOwnerCode,
-  getBusinessMembers,
-  updateMemberRole,
-  createInviteCode,
-  listInvites,
-  revokeInvite,
-  setMemberStatus,
-  removeMember,
-  updateMemberPermissions,
-  updateMemberName,
-  updateMemberBranches,
-  updateMemberShift,
-  clearMemberShift,
-} from '../services/cashier';
-import { TeamSection } from '../components/settings/TeamSection';
-import CashSessionPanel from '../components/CashSessionPanel';
+import { useBranches } from '../context/BranchContext';
 import PageHeader from '../components/ui/PageHeader';
-import { usePlan } from '../hooks/usePlan';
+import { AppIcon } from '../components/icons';
+import {
+  createLocalCashier,
+  getLocalCashiers,
+  setLocalCashierActive,
+  subscribeLocalCashiers,
+  updateLocalCashier,
+} from '../services/localCashiers';
+
+function emptyForm() {
+  return { displayName: '', username: '', password: '', branchId: '' };
+}
 
 export default function Team() {
-  const { businessId, user, updateOwnRole } = useAuth();
+  const navigate = useNavigate();
+  const { businessId, user } = useAuth();
   const { business } = useBusiness();
-  const { planId, plan } = usePlan();
-
-  const [joinCode, setJoinCode] = useState(business?.joinCode || '');
-  const [ownerCode, setOwnerCode] = useState(business?.ownerCode || '');
-  const [codeLoading, setCodeLoading] = useState(false);
-  const [codeCopied, setCodeCopied] = useState(false);
-  const [ownerCopied, setOwnerCopied] = useState(false);
-  const [members, setMembers] = useState([]);
-  const [membersLoading, setMembersLoading] = useState(false);
-  const [invites, setInvites] = useState([]);
-  const [memberBusy, setMemberBusy] = useState(null);
-  const [roleUpdating, setRoleUpdating] = useState(null);
+  const { branches } = useBranches();
+  const [cashiers, setCashiers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState(emptyForm());
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
 
   useEffect(() => {
-    if (business?.joinCode) setJoinCode(business.joinCode);
-    if (business?.ownerCode) setOwnerCode(business.ownerCode);
-  }, [business]);
-
-  useEffect(() => {
-    if (!businessId) return;
-    setMembersLoading(true);
-    getBusinessMembers(businessId)
-      .then(setMembers)
-      .catch(console.error)
-      .finally(() => setMembersLoading(false));
-    listInvites(businessId).then(setInvites).catch(() => setInvites([]));
+    if (!businessId) return undefined;
+    setLoading(true);
+    getLocalCashiers(businessId).then(setCashiers).catch(console.error).finally(() => setLoading(false));
+    return subscribeLocalCashiers(businessId, (rows) => { setCashiers(rows); setLoading(false); });
   }, [businessId]);
 
-  async function handleCopyCode() {
-    try {
-      await navigator.clipboard.writeText(joinCode);
-      setCodeCopied(true);
-      setTimeout(() => setCodeCopied(false), 2000);
-    } catch {
-      alert(`Código: ${joinCode}`);
-    }
+  function startCreate() {
+    setEditingId(null);
+    setForm(emptyForm());
+    setError('');
+    setMessage('');
   }
 
-  async function handleCopyOwnerCode() {
-    try {
-      await navigator.clipboard.writeText(ownerCode);
-      setOwnerCopied(true);
-      setTimeout(() => setOwnerCopied(false), 2000);
-    } catch {
-      alert(`Código dueño: ${ownerCode}`);
-    }
+  function startEdit(cashier) {
+    setEditingId(cashier.id);
+    setForm({
+      displayName: cashier.displayName || '',
+      username: cashier.username || '',
+      password: '',
+      branchId: Array.isArray(cashier.branchIds) && cashier.branchIds[0] ? cashier.branchIds[0] : '',
+    });
+    setError('');
+    setMessage('');
   }
 
-  async function handleRegenerateCode() {
-    setCodeLoading(true);
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (saving) return;
+    setError('');
+    setMessage('');
+    setSaving(true);
     try {
-      const newCode = await regenerateJoinCode(businessId, business?.name || '', joinCode);
-      setJoinCode(newCode);
-    } catch (err) {
-      console.error(err);
-      alert('Error al generar código. Intentá de nuevo.');
-    } finally {
-      setCodeLoading(false);
-    }
-  }
-
-  async function handleOwnerCode() {
-    setCodeLoading(true);
-    try {
-      const newCode = ownerCode
-        ? await regenerateOwnerCode(businessId, business?.name || '', ownerCode)
-        : await createOwnerCode(businessId, business?.name || '');
-      setOwnerCode(newCode);
-    } catch (err) {
-      console.error(err);
-      alert('Error al generar código. Intentá de nuevo.');
-    } finally {
-      setCodeLoading(false);
-    }
-  }
-
-  async function handleToggleRole(member) {
-    const newRole = member.role === 'owner' ? 'cashier' : 'owner';
-    setRoleUpdating(member.id);
-    try {
-      await updateMemberRole(members, member.id, newRole);
-      setMembers((prev) => prev.map((m) => (m.id === member.id ? { ...m, role: newRole } : m)));
-      if (member.id === user?.uid) {
-        updateOwnRole(newRole);
+      const payload = {
+        displayName: form.displayName,
+        username: form.username,
+        branchIds: form.branchId ? [form.branchId] : null,
+      };
+      if (editingId) {
+        if (form.password) payload.password = form.password;
+        await updateLocalCashier(businessId, editingId, payload, user?.uid);
+        setMessage('Cajero actualizado.');
+      } else {
+        payload.password = form.password;
+        await createLocalCashier(businessId, payload, user?.uid);
+        setMessage('Cajero creado. Ya puede entrar en Modo Terminal desde una PC.');
+        setForm(emptyForm());
       }
+      setEditingId(null);
+      if (editingId) setForm(emptyForm());
     } catch (err) {
-      alert(err.message || 'Error al actualizar rol.');
+      setError(err?.message || 'No se pudo guardar el cajero.');
     } finally {
-      setRoleUpdating(null);
+      setSaving(false);
     }
   }
 
-  async function handleInvite(email, role) {
-    setMemberBusy('invite');
+  async function handleToggleActive(cashier) {
+    setError('');
     try {
-      const invite = await createInviteCode(businessId, business?.name || '', email, role || 'cashier');
-      setInvites((prev) => [...prev.filter((i) => i.code !== invite.code), { code: invite.code, email: invite.email, role: invite.role, expiresAt: invite.expiresAt }]);
-      return invite;
+      await setLocalCashierActive(businessId, cashier.id, !cashier.active, user?.uid);
     } catch (err) {
-      alert(err.message || 'No se pudo crear la invitación.');
-      return null;
-    } finally {
-      setMemberBusy(null);
-    }
-  }
-
-  async function handleResendInvite(invite) {
-    setMemberBusy('invite');
-    try {
-      try { await revokeInvite(invite.code); } catch { /* sigue igual */ }
-      const fresh = await createInviteCode(businessId, business?.name || '', invite.email, invite.role || 'cashier');
-      setInvites((prev) => [...prev.filter((i) => i.code !== invite.code), { code: fresh.code, email: fresh.email, role: fresh.role, expiresAt: fresh.expiresAt }]);
-    } catch (err) {
-      alert(err.message || 'No se pudo reenviar.');
-    } finally {
-      setMemberBusy(null);
-    }
-  }
-
-  async function handleRevokeInvite(code) {
-    try {
-      await revokeInvite(code);
-      setInvites((prev) => prev.filter((i) => i.code !== code));
-    } catch (err) {
-      alert(err.message || 'No se pudo revocar la invitación.');
-    }
-  }
-
-  async function handleToggleStatus(member) {
-    const next = member.status === 'suspended' ? 'active' : 'suspended';
-    setMemberBusy(member.id);
-    try {
-      await setMemberStatus(member.id, next);
-      setMembers((prev) => prev.map((m) => (m.id === member.id ? { ...m, status: next } : m)));
-    } catch (err) {
-      alert(err.message || 'No se pudo cambiar el estado.');
-    } finally {
-      setMemberBusy(null);
-    }
-  }
-
-  async function handleRemoveMember(member) {
-    setMemberBusy(member.id);
-    try {
-      await removeMember(member.id);
-      setMembers((prev) => prev.filter((m) => m.id !== member.id));
-    } catch (err) {
-      alert(err.message || 'No se pudo eliminar. Prueba suspendiéndolo.');
-    } finally {
-      setMemberBusy(null);
-    }
-  }
-
-  async function handleSavePermissions(member, perms, branchIds) {
-    setMemberBusy(member.id);
-    try {
-      const saved = await updateMemberPermissions(member.id, perms);
-      let savedBranches = member.branchIds ?? null;
-      if (member.role === 'cashier' && branchIds !== undefined) {
-        savedBranches = await updateMemberBranches(member.id, branchIds);
-      }
-      setMembers((prev) => prev.map((m) => (m.id === member.id ? { ...m, customPermissions: saved, branchIds: savedBranches } : m)));
-    } catch (err) {
-      alert(err.message || 'No se pudo guardar.');
-      throw err;
-    } finally {
-      setMemberBusy(null);
-    }
-  }
-
-  async function handleRenameMember(member, name) {
-    setMemberBusy(member.id);
-    try {
-      const clean = await updateMemberName(member.id, name);
-      setMembers((prev) => prev.map((m) => (m.id === member.id ? { ...m, displayName: clean } : m)));
-    } catch (err) {
-      alert(err.message || 'No se pudo guardar.');
-      throw err;
-    } finally {
-      setMemberBusy(null);
-    }
-  }
-
-  async function handleSaveShift(member, shift) {
-    setMemberBusy(member.id);
-    try {
-      const saved = await updateMemberShift(member.id, shift);
-      setMembers((prev) => prev.map((m) => (m.id === member.id ? { ...m, shift: saved } : m)));
-    } catch (err) {
-      throw err;
-    } finally {
-      setMemberBusy(null);
-    }
-  }
-
-  async function handleClearShift(member) {
-    setMemberBusy(member.id);
-    try {
-      await clearMemberShift(member.id);
-      setMembers((prev) => prev.map((m) => (m.id === member.id ? { ...m, shift: null } : m)));
-    } catch (err) {
-      throw err;
-    } finally {
-      setMemberBusy(null);
+      setError(err?.message || 'No se pudo cambiar el estado.');
     }
   }
 
@@ -238,41 +101,110 @@ export default function Team() {
       <PageHeader
         icon="equipo"
         eyebrow="Administración"
-        title="Equipo y accesos"
-        subtitle="Cajeros, accesos, invitaciones y permisos del negocio."
+        title="Equipo y Terminal"
+        subtitle={`Crea cajeros locales para ${business?.name || 'tu negocio'}. Entran desde PC con usuario y contraseña.`}
       />
-      <CashSessionPanel members={members} />
-      <TeamSection
-        members={members}
-        membersLoading={membersLoading}
-        roleUpdating={roleUpdating}
-        memberBusy={memberBusy}
-        user={user}
-        joinCode={joinCode}
-        ownerCode={ownerCode}
-        codeLoading={codeLoading}
-        codeCopied={codeCopied}
-        ownerCopied={ownerCopied}
-        onCopyCode={handleCopyCode}
-        onCopyOwnerCode={handleCopyOwnerCode}
-        onRegenerateCode={handleRegenerateCode}
-        onRegenerateOwnerCode={handleOwnerCode}
-        onToggleRole={handleToggleRole}
-        invites={invites}
-        onInvite={handleInvite}
-        onRevokeInvite={handleRevokeInvite}
-        onResendInvite={handleResendInvite}
-        onToggleStatus={handleToggleStatus}
-        onRemoveMember={handleRemoveMember}
-        onSavePermissions={handleSavePermissions}
-        onRenameMember={handleRenameMember}
-        onSaveShift={handleSaveShift}
-        onClearShift={handleClearShift}
-        businessName={business?.name || ''}
-        planId={planId}
-        planName={plan.name}
-        maxMembers={plan.maxUsers}
-      />
+
+      <section className="rounded-3xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 sm:p-5 shadow-[var(--mg-shadow-sm)]">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[var(--mg-accent-text)]">Modo Terminal</p>
+            <h2 className="mt-1 text-base font-black text-[var(--mg-text-primary)]">Caja local en PC</h2>
+            <p className="mt-1 text-xs font-semibold text-[var(--mg-text-muted)] max-w-2xl">
+              El dueño inicia sesión en la PC, abre Modo Terminal y el cajero ingresa con su usuario y contraseña. La entrada se registra al iniciar sesión y la salida al realizar el arqueo.
+            </p>
+          </div>
+          <button type="button" onClick={() => navigate('/terminal')} className="min-h-[44px] rounded-xl bg-[var(--mg-brand)] px-4 text-sm font-black text-[var(--mg-brand-contrast)]">
+            Abrir Modo Terminal
+          </button>
+        </div>
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <section className="rounded-3xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] shadow-[var(--mg-shadow-sm)] overflow-hidden">
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--mg-separator)] px-4 py-4 sm:px-5">
+            <div>
+              <h2 className="text-sm font-black text-[var(--mg-text-primary)]">Cajeros locales</h2>
+              <p className="text-[11px] font-medium text-[var(--mg-text-muted)]">{cashiers.length} registrado{cashiers.length === 1 ? '' : 's'}</p>
+            </div>
+            <button type="button" onClick={startCreate} className="min-h-[36px] rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-3 text-[11px] font-black text-[var(--mg-text-secondary)]">Nuevo cajero</button>
+          </div>
+
+          {loading ? (
+            <div className="p-5 text-sm font-semibold text-[var(--mg-text-muted)]">Cargando cajeros…</div>
+          ) : cashiers.length === 0 ? (
+            <div className="p-8 text-center">
+              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]"><AppIcon name="equipo" size={22} /></span>
+              <p className="mt-3 text-sm font-black text-[var(--mg-text-primary)]">Sin cajeros locales</p>
+              <p className="mt-1 text-xs font-semibold text-[var(--mg-text-muted)]">Crea el primer cajero para usar el Modo Terminal en PC.</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-[var(--mg-separator)]">
+              {cashiers.map((c) => (
+                <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-black text-[var(--mg-text-primary)] truncate">{c.displayName}</p>
+                      <span className={`rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wide ${c.active ? 'bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]' : 'bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]'}`}>
+                        {c.active ? 'Activo' : 'Inactivo'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] font-semibold text-[var(--mg-text-muted)]">@{c.username}{c.lastLoginAt ? ` · Última entrada: ${new Date(c.lastLoginAt).toLocaleString('es-BO')}` : ''}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => startEdit(c)} className="min-h-[34px] rounded-lg border border-[var(--mg-border)] px-3 text-[10px] font-black text-[var(--mg-text-secondary)]">Editar</button>
+                    <button type="button" onClick={() => handleToggleActive(c)} className={`min-h-[34px] rounded-lg px-3 text-[10px] font-black ${c.active ? 'bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]' : 'bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]'}`}>
+                      {c.active ? 'Desactivar' : 'Activar'}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-3xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 sm:p-5 shadow-[var(--mg-shadow-sm)]">
+          <h2 className="text-sm font-black text-[var(--mg-text-primary)]">{editingId ? 'Editar cajero' : 'Nuevo cajero local'}</h2>
+          <p className="mt-1 text-[11px] font-semibold text-[var(--mg-text-muted)]">
+            {editingId ? 'Deja la contraseña vacía si no quieres cambiarla.' : 'El cajero usará este usuario y contraseña en la PC.'}
+          </p>
+          <form onSubmit={handleSubmit} className="mt-4 space-y-3">
+            <label className="block">
+              <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Nombre</span>
+              <input value={form.displayName} onChange={(e) => setForm((p) => ({ ...p, displayName: e.target.value }))} className="mg-input min-h-[42px] !rounded-xl text-sm font-bold" placeholder="Ej. Ana Pérez" />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Usuario</span>
+              <input value={form.username} onChange={(e) => setForm((p) => ({ ...p, username: e.target.value }))} className="mg-input min-h-[42px] !rounded-xl text-sm font-bold" placeholder="ej. ana.caja" autoComplete="off" />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">{editingId ? 'Nueva contraseña (opcional)' : 'Contraseña'}</span>
+              <input type="password" value={form.password} onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))} className="mg-input min-h-[42px] !rounded-xl text-sm font-bold" placeholder={editingId ? 'Dejar vacío para no cambiar' : 'Mínimo 4 caracteres'} autoComplete="new-password" />
+            </label>
+            {branches.length > 0 ? (
+              <label className="block">
+                <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Sucursal (opcional)</span>
+                <select value={form.branchId} onChange={(e) => setForm((p) => ({ ...p, branchId: e.target.value }))} className="mg-input min-h-[42px] !rounded-xl text-sm font-bold">
+                  <option value="">Todas / no asignada</option>
+                  {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              </label>
+            ) : null}
+
+            {error ? <p role="alert" className="text-xs font-bold text-[var(--mg-danger)]">{error}</p> : null}
+            {message ? <p role="status" className="text-xs font-bold text-[var(--mg-success-text)]">{message}</p> : null}
+
+            <div className="flex gap-2">
+              {editingId ? (
+                <button type="button" onClick={startCreate} className="min-h-[42px] flex-1 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-xs font-black text-[var(--mg-text-secondary)]">Cancelar</button>
+              ) : null}
+              <button type="submit" disabled={saving} className="min-h-[42px] flex-1 rounded-xl bg-[var(--mg-brand)] text-xs font-black text-[var(--mg-brand-contrast)] disabled:opacity-50">
+                {saving ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Crear cajero'}
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
     </div>
   );
 }

@@ -19,6 +19,7 @@ import ReceiptView from './pages/ReceiptView';
 import PendingApproval from './pages/PendingApproval';
 import Branches from './pages/Branches';
 import Team from './pages/Team';
+import Terminal from './pages/Terminal';
 import Customers from './pages/Customers';
 import Debts from './pages/Debts';
 import LoadingSpinner from './components/LoadingSpinner';
@@ -242,6 +243,7 @@ export default function App() {
               <Route path="configuracion" element={<Settings />} />
               <Route path="sucursales" element={<Branches />} />
               <Route path="equipo" element={<Team />} />
+              <Route path="terminal" element={<Terminal />} />
               <Route path="equipo/arqueo" element={<CashRegister />} />
               <Route path="equipo/arqueo/historial" element={<CashHistory />} />
               <Route path="clientes" element={<Customers />} />
@@ -285,6 +287,7 @@ export default function App() {
             <Route path="configuracion" element={<Settings />} />
             <Route path="sucursales" element={<Branches />} />
             <Route path="equipo" element={<Team />} />
+            <Route path="terminal" element={<Terminal />} />
             <Route path="equipo/arqueo" element={<CashRegister />} />
             <Route path="equipo/arqueo/historial" element={<CashHistory />} />
             <Route path="clientes" element={<Customers />} />

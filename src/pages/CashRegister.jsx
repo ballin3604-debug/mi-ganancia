@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useBranches } from '../context/BranchContext';
+import { useTerminal } from '../context/TerminalContext';
 import { getAllExpenses, subscribeToExpenses } from '../services/expenses';
 import { getSales, subscribeToSales } from '../services/sales';
 import {
@@ -99,6 +100,7 @@ function BreakdownRow({ label, value, tone = 'neutral', strong = false }) {
 export default function CashRegister() {
   const { businessId, user, sellerName } = useAuth();
   const { branches, activeBranch, activeBranchId, selectBranch } = useBranches();
+  const { terminalSession, clearTerminalMode } = useTerminal();
   const navigate = useNavigate();
   const [sales, setSales] = useState([]);
   const [expenses, setExpenses] = useState([]);
@@ -180,6 +182,11 @@ export default function CashRegister() {
       : difference > 0
         ? `Se registró un sobrante de ${formatBs(difference)}.`
         : `Se registró un faltante de ${formatBs(Math.abs(difference))}.`;
+    if (terminalSession?.cashSessionId && arqueo?.cash_session_id === terminalSession.cashSessionId) {
+      clearTerminalMode();
+      setFlash({ text: `Arqueo guardado. ${status} Salida del cajero registrada.`, sync: 'Se sincronizará al recuperar conexión si estás sin internet.' });
+      return;
+    }
     setFlash({ text: `Arqueo guardado. ${status}`, sync: 'Se sincronizará al recuperar conexión si estás sin internet.' });
   }
 
@@ -367,6 +374,8 @@ export default function CashRegister() {
         branch={activeBranch}
         isMainBranch={isMainBranch}
         cashSessionId={activeCashSession?.id || null}
+        cashierId={activeCashSession?.cashier_id || null}
+        localCashierId={activeCashSession?.local_cashier_id || null}
         cashierName={activeCashSession?.cashier_name || ''}
         sales={sales}
         expenses={expenses}

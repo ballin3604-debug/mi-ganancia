@@ -121,7 +121,9 @@ function notifyCashSessions(businessId) {
 }
 
 export async function openCashSession(businessId, userId, userName, data) {
-  if (!businessId || !userId || !data?.branchId || !data?.cashierId) {
+  const localCashierId = data?.localCashierId || null;
+  const cashierId = data?.cashierId || null;
+  if (!businessId || !userId || !data?.branchId || (!cashierId && !localCashierId)) {
     throw new Error('Selecciona la sucursal y el cajero para abrir la caja.');
   }
   const openingCash = Number(data.openingCash);
@@ -130,7 +132,7 @@ export async function openCashSession(businessId, userId, userName, data) {
   }
 
   const shift = data.shift ? normalizeShift(data.shift) : null;
-  if (data.shift) {
+  if (data.shift && !localCashierId) {
     if (!isShiftConfigured(shift)) {
       throw new Error('El cajero no tiene un turno válido asignado. Asigna su horario en Equipo.');
     }
@@ -149,11 +151,14 @@ export async function openCashSession(businessId, userId, userName, data) {
     id: generateUUID(),
     business_id: businessId,
     branch_id: data.branchId,
-    cashier_id: data.cashierId,
+    cashier_id: cashierId,
+    local_cashier_id: localCashierId,
     cashier_name: String(data.cashierName || 'Cajero').slice(0, 100),
     opening_cash: roundMoney(openingCash),
     status: 'open',
     opened_at: openedAt,
+    check_in_at: data.checkInAt || openedAt,
+    check_out_at: null,
     opened_by: userId,
     opened_by_name: String(userName || 'Dueño').slice(0, 100),
     shift_label: shift?.label || null,
@@ -216,6 +221,7 @@ export async function createCashArqueo(businessId, userId, userName, data) {
     branch_id: data.branchId,
     cash_session_id: data.cashSessionId || null,
     cashier_id: data.cashierId || null,
+    local_cashier_id: data.localCashierId || null,
     cashier_name: String(data.cashierName || '').slice(0, 100),
     period_start: new Date(data.periodStart).toISOString(),
     closed_at: closedAt,
@@ -255,12 +261,14 @@ export async function createCashArqueo(businessId, userId, userName, data) {
         throw new Error('El fondo inicial no coincide con la apertura de caja. Actualiza la pantalla e inténtalo de nuevo.');
       }
       row.cashier_id = session.cashier_id;
+      row.local_cashier_id = session.local_cashier_id || row.local_cashier_id || null;
       row.cashier_name = session.cashier_name || '';
       row.period_start = new Date(session.opened_at).toISOString();
       row.shift_label = session.shift_label || null;
       row.shift_start = session.shift_start || null;
       row.shift_end = session.shift_end || null;
       payload.cashier_id = row.cashier_id;
+      payload.local_cashier_id = row.local_cashier_id;
       payload.cashier_name = row.cashier_name;
       payload.period_start = row.period_start;
       payload.shift_label = row.shift_label;
@@ -276,6 +284,7 @@ export async function createCashArqueo(businessId, userId, userName, data) {
         business_id: businessId,
         status: 'closed',
         closed_at: sessionClosedAt,
+        check_out_at: sessionClosedAt,
         closed_by: userId || null,
         closed_by_name: String(userName || 'Usuario').slice(0, 100),
         closed_arqueo_id: row.id,

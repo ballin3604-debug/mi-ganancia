@@ -1222,6 +1222,18 @@ async function processOperation(op, businessId) {
       }
       break;
     }
+    case 'UPSERT_LOCAL_CASHIER': {
+      const { error } = await assertSupabase()
+        .from('local_cashiers')
+        .upsert(payload, { onConflict: 'id' });
+      if (error) throw error;
+      try {
+        await db.local_cashiers.update(payload.id, { sync_status: 'confirmed' });
+      } catch (confirmErr) {
+        console.warn('syncEngine: no se pudo marcar el cajero local como confirmado:', confirmErr);
+      }
+      break;
+    }
     case 'UPDATE_EXPENSE': {
       const { id, ...updateData } = payload;
       let upd = await stripUnknownExpenseKeys(updateData);
@@ -1627,6 +1639,7 @@ export async function syncCacheFromServer(businessId) {
         case 'ADD_CASH_ARQUEO':
         case 'OPEN_CASH_SESSION':
         case 'CLOSE_CASH_SESSION':
+        case 'UPSERT_LOCAL_CASHIER':
           if (op.payload.id) pendingIds.add(op.payload.id);
           break;
       }
@@ -1857,6 +1870,21 @@ export async function syncCacheFromServer(businessId) {
         await safeSyncTable(db.cash_sessions, rows, (item) => pendingIds.has(item.id), belongsToBiz);
       } catch (err) {
         console.warn('syncEngine: no se pudieron sincronizar las sesiones de caja:', err);
+      }
+    }
+
+    if (db.local_cashiers) {
+      try {
+        const rows = await fetchAll((from, to) => assertSupabase()
+          .from('local_cashiers')
+          .select('*')
+          .eq('business_id', businessId)
+          .order('updated_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to));
+        await safeSyncTable(db.local_cashiers, rows, (item) => pendingIds.has(item.id), belongsToBiz);
+      } catch (err) {
+        console.warn('syncEngine: no se pudieron sincronizar los cajeros locales:', err);
       }
     }
 

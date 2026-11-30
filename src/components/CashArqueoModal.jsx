@@ -26,6 +26,8 @@ export default function CashArqueoModal({
   branch,
   isMainBranch,
   cashSessionId = null,
+  cashierId = null,
+  localCashierId = null,
   cashierName = '',
   sales,
   expenses,
@@ -114,6 +116,8 @@ export default function CashArqueoModal({
       const arqueo = await createCashArqueo(businessId, userId, userName, {
         branchId: branch.id,
         cashSessionId,
+        cashierId,
+        localCashierId,
         cashierName,
         periodStart,
         openingCash,

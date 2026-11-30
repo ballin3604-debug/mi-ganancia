@@ -366,6 +366,12 @@ db.version(18).stores({
   purchase_price_alerts: 'id, business_id, product_id, status, created_at, updated_at, [business_id+status]'
 });
 
+// Version 19: cajeros locales para Terminal de PC (usuario/contraseña local,
+// entrada/salida por sesión de caja). Se sincronizan bajo la sesión del dueño.
+db.version(19).stores({
+  local_cashiers: 'id, business_id, username_normalized, active, updated_at, [business_id+active], [business_id+username_normalized]'
+});
+
 export function generateUUID() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
     return crypto.randomUUID();
