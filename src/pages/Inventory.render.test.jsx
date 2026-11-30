@@ -113,6 +113,31 @@ describe('Inventario', () => {
     expect(screen.queryByText('Por reponer')).toBeNull();
   });
 
+  it('restaurante: guarda el primer producto suelto del catálogo', async () => {
+    state.tipoNegocio = 'restaurante';
+    state.sectorConfig = {
+      defaultUnit: 'Plato',
+      unitLabels: ['Plato', 'Porción', 'Unidad'],
+      features: { dishes: true, stock: true, configurablePresentations: false },
+    };
+
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
+
+    fireEvent.change(screen.getByPlaceholderText('Ej: Coca-Cola 2L'), { target: { value: 'Jugo natural' } });
+    fireEvent.change(screen.getByText('Precio Venta (Bs) *').parentElement.querySelector('input'), { target: { value: '12' } });
+    fireEvent.change(screen.getByText('¿Cuántas unidades tienes? *').parentElement.querySelector('input'), { target: { value: '6' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar producto' }));
+    await waitFor(() => expect(addProduct).toHaveBeenCalled());
+    expect(addProduct).toHaveBeenCalledWith('b1', expect.objectContaining({
+      name: 'Jugo natural',
+      price: 12,
+      stock: 6,
+      unitLabel: 'Unidad',
+    }));
+  });
+
   it('restaurante: guarda un plato con precios por porción', async () => {
     state.tipoNegocio = 'restaurante';
     state.sectorConfig = {
@@ -148,6 +173,191 @@ describe('Inventario', () => {
       expect.objectContaining({ name: '6 piezas', factor: 1, price: 32, isBase: true }),
       expect.objectContaining({ name: '8 piezas', factor: 1, price: 37, isBase: false }),
     ]));
+  });
+
+  it('tienda: permite crear un producto suelto si se elige', async () => {
+    state.products = [{
+      id: 'p-existente',
+      name: 'Producto existente',
+      category: 'Otros',
+      price: 10,
+      stock: 5,
+      minStock: 1,
+      brand: '',
+      barcode: null,
+      isDish: false,
+      unit: 'Unidad',
+      unitLabel: 'Unidad',
+      presentations: [],
+    }];
+
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
+    fireEvent.click(screen.getByRole('button', { name: /Suelto/ }));
+
+    fireEvent.change(screen.getByPlaceholderText('Ej: Coca-Cola 2L'), { target: { value: 'Caramelo' } });
+    fireEvent.change(screen.getByText('Precio Venta (Bs) *').parentElement.querySelector('input'), { target: { value: '1' } });
+    fireEvent.change(screen.getByText('Stock Actual *').parentElement.querySelector('input'), { target: { value: '50' } });
+
+    fireEvent.click(document.querySelector('form button[type="submit"]'));
+    await waitFor(() => expect(addProduct).toHaveBeenCalled());
+    expect(addProduct).toHaveBeenCalledWith('b1', expect.objectContaining({
+      name: 'Caramelo',
+      price: 1,
+      stock: 50,
+    }));
+  });
+
+  it('tienda: guarda un producto por paquete aunque ya existan productos', async () => {
+    state.products = [{
+      id: 'p-existente',
+      name: 'Producto existente',
+      category: 'Otros',
+      price: 10,
+      stock: 5,
+      minStock: 1,
+      brand: '',
+      barcode: null,
+      isDish: false,
+      unit: 'Unidad',
+      unitLabel: 'Unidad',
+      presentations: [],
+    }];
+
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
+
+    fireEvent.change(screen.getByPlaceholderText('Ej: Coca-Cola 2L'), { target: { value: 'Agua pack' } });
+    fireEvent.change(screen.getByText('Precio venta por paquete (Bs) *').parentElement.querySelector('input'), { target: { value: '48' } });
+    fireEvent.change(screen.getByText('Unidades por paquete *').parentElement.querySelector('input'), { target: { value: '12' } });
+    fireEvent.change(screen.getByText('Paquetes actuales *').parentElement.querySelector('input'), { target: { value: '2' } });
+
+    fireEvent.click(document.querySelector('form button[type="submit"]'));
+    await waitFor(() => expect(addProduct).toHaveBeenCalled());
+    expect(addProduct).toHaveBeenCalledWith('b1', expect.objectContaining({
+      name: 'Agua pack',
+      packPrice: '48',
+      packageSize: '12',
+      stock: 24,
+    }));
+  });
+
+  it('restaurante: guarda un plato aunque ya existan productos', async () => {
+    state.tipoNegocio = 'restaurante';
+    state.sectorConfig = {
+      defaultUnit: 'Plato',
+      unitLabels: ['Plato', 'Porción', 'Unidad'],
+      features: { dishes: true, stock: true, configurablePresentations: false },
+    };
+    state.products = [{
+      id: 'p-existente',
+      name: 'Producto existente',
+      category: 'Otros',
+      price: 10,
+      stock: 5,
+      minStock: 1,
+      brand: '',
+      barcode: null,
+      isDish: false,
+      unit: 'Unidad',
+      unitLabel: 'Unidad',
+      presentations: [],
+    }];
+
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
+    fireEvent.click(await screen.findByRole('button', { name: /Plato/ }));
+    fireEvent.change(screen.getByPlaceholderText('Ej: Milanesa napolitana'), { target: { value: 'Milanesa simple' } });
+    fireEvent.change(screen.getByLabelText('Precio de la porción base'), { target: { value: '25' } });
+    fireEvent.change(screen.getByText('Stock actual (porciones) *').parentElement.querySelector('input'), { target: { value: '8' } });
+
+    fireEvent.click(document.querySelector('form button[type="submit"]'));
+    await waitFor(() => expect(addProduct).toHaveBeenCalled());
+    expect(addProduct).toHaveBeenCalledWith('b1', expect.objectContaining({
+      name: 'Milanesa simple',
+      isDish: true,
+      price: 25,
+      stock: 8,
+    }));
+  });
+
+  it('restaurante: guarda un producto suelto sin exigir paquete', async () => {
+    state.tipoNegocio = 'restaurante';
+    state.sectorConfig = {
+      defaultUnit: 'Plato',
+      unitLabels: ['Plato', 'Porción', 'Unidad'],
+      features: { dishes: true, stock: true, configurablePresentations: false },
+    };
+    state.products = [{
+      id: 'p-existente',
+      name: 'Producto existente',
+      category: 'Otros',
+      price: 10,
+      stock: 5,
+      minStock: 1,
+      brand: '',
+      barcode: null,
+      isDish: false,
+      unit: 'Unidad',
+      unitLabel: 'Unidad',
+      presentations: [],
+    }];
+
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
+
+    fireEvent.change(screen.getByPlaceholderText('Ej: Coca-Cola 2L'), { target: { value: 'Gaseosa 500ml' } });
+    fireEvent.change(screen.getByText('Precio Venta (Bs) *').parentElement.querySelector('input'), { target: { value: '5' } });
+    fireEvent.change(screen.getByText('Stock Actual *').parentElement.querySelector('input'), { target: { value: '10' } });
+
+    fireEvent.click(document.querySelector('form button[type="submit"]'));
+    await waitFor(() => expect(addProduct).toHaveBeenCalled());
+    expect(addProduct).toHaveBeenCalledWith('b1', expect.objectContaining({
+      name: 'Gaseosa 500ml',
+      price: 5,
+      stock: 10,
+    }));
+  });
+
+  it('restaurante: permite crear un producto por paquete si se elige', async () => {
+    state.tipoNegocio = 'restaurante';
+    state.sectorConfig = {
+      defaultUnit: 'Plato',
+      unitLabels: ['Plato', 'Porción', 'Unidad'],
+      features: { dishes: true, stock: true, configurablePresentations: false },
+    };
+    state.products = [{
+      id: 'p-existente',
+      name: 'Producto existente',
+      category: 'Otros',
+      price: 10,
+      stock: 5,
+      minStock: 1,
+      brand: '',
+      barcode: null,
+      isDish: false,
+      unit: 'Unidad',
+      unitLabel: 'Unidad',
+      presentations: [],
+    }];
+
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
+    fireEvent.click(screen.getByRole('button', { name: /Por paquete/ }));
+
+    fireEvent.change(screen.getByPlaceholderText('Ej: Coca-Cola 2L'), { target: { value: 'Cerveza six-pack' } });
+    fireEvent.change(screen.getByText('Precio venta por paquete (Bs) *').parentElement.querySelector('input'), { target: { value: '60' } });
+    fireEvent.change(screen.getByText('Unidades por paquete *').parentElement.querySelector('input'), { target: { value: '6' } });
+    fireEvent.change(screen.getByText('Paquetes actuales *').parentElement.querySelector('input'), { target: { value: '2' } });
+
+    fireEvent.click(document.querySelector('form button[type="submit"]'));
+    await waitFor(() => expect(addProduct).toHaveBeenCalled());
+    expect(addProduct).toHaveBeenCalledWith('b1', expect.objectContaining({
+      name: 'Cerveza six-pack',
+      packPrice: '60',
+      packageSize: '6',
+      stock: 12,
+    }));
   });
 
   it('permite escribir 1 y no salta al máximo en unidades por paquete', async () => {
@@ -405,9 +615,7 @@ describe('Inventario', () => {
     fireEvent.change(screen.getByLabelText('Precio por chipa fría'), { target: { value: '42' } });
     fireEvent.change(screen.getByText('Stock Actual *').parentElement.querySelector('input'), { target: { value: '12' } });
 
-    const submit = screen.getAllByRole('button', { name: 'Nuevo Producto' })
-      .find((button) => button.type === 'submit');
-    fireEvent.click(submit);
+    fireEvent.click(document.querySelector('form button[type="submit"]'));
     await waitFor(() => expect(addProduct).toHaveBeenCalled());
     expect(addProduct).toHaveBeenCalledWith('b1', expect.objectContaining({
       name: 'Paceña',

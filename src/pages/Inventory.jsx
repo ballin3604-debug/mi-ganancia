@@ -405,7 +405,7 @@ export default function Inventory() {
       if (!current.isDish) return current;
       const rows = (current.presentations || []).filter((presentation) => presentation && typeof presentation === 'object');
       if (rows.some((presentation) => presentation.isBase)) return current;
-      const baseName = String(current.unitLabel || sectorConfig?.defaultUnit || 'Plato').trim() || 'Plato';
+      const baseName = String(sectorConfig?.defaultUnit || current.unitLabel || 'Plato').trim() || 'Plato';
       return {
         ...current,
         unitLabel: baseName,
@@ -659,8 +659,8 @@ export default function Inventory() {
         const currentPortions = f.isDish && Array.isArray(f.presentations) ? f.presentations : [];
         const baseName = String(
           currentPortions.find((presentation) => presentation?.isBase)?.name
-          || f.unitLabel
           || sectorConfig?.defaultUnit
+          || f.unitLabel
           || 'Plato'
         ).trim() || 'Plato';
         const basePrice = currentPortions.find((presentation) => presentation?.isBase)?.price ?? f.price ?? '';
@@ -691,6 +691,7 @@ export default function Inventory() {
         isDish: false,
         subcategory: '',
         isAvailable: true,
+        unitLabel: !f.unitLabel || f.unitLabel === sectorConfig?.defaultUnit ? 'Unidad' : f.unitLabel,
         presentations: [],
         minStock: f.minStock === '0' ? '5' : f.minStock,
       };
@@ -708,9 +709,9 @@ export default function Inventory() {
     const nextForm = {
       ...EMPTY_FORM,
       ...prefill,
-      sellPack: useLicor ? false : !prefill.isDish,
+      sellPack: useLicor || isRestaurantMode ? false : !prefill.isDish,
       packLabel: prefill.packLabel || 'Paquete',
-      unitLabel: prefill.unitLabel || sectorConfig?.defaultUnit || 'Unidad',
+      unitLabel: prefill.unitLabel || (isRestaurantMode ? 'Unidad' : sectorConfig?.defaultUnit) || 'Unidad',
     };
     if (useLicor) {
       Object.assign(nextForm, licorFormDefaults(
@@ -863,9 +864,13 @@ export default function Inventory() {
     const editingId = editingProductId || editingProduct?.id || null;
     const productBeingEdited = editingProduct || (editingId ? products.find((p) => p.id === editingId) : null) || null;
     const useLicorPricing = isLicoreria || (!form.isDish && isLicorPricingCategory(form.category));
-    const newPackageProduct = !useLicorPricing && !editingId && !form.isDish;
+    const newPackageProduct = !useLicorPricing && !editingId && !form.isDish
+      && (!!form.sellPack || !!sectorConfig?.features?.configurablePresentations);
     const packageSize = Number(form.packageSize || 0);
-    if (!form.name.trim()) return;
+    if (!form.name.trim()) {
+      alert('Escribí el nombre del producto.');
+      return;
+    }
     if (useLicorPricing) {
       if (!form.price || Number(form.price) <= 0) {
         alert('Ingresá el precio de venta de la unidad.');
@@ -878,11 +883,14 @@ export default function Inventory() {
       }
     } else if ((!form.price || Number(form.price) <= 0)
       && !getSellOptions(productBeingEdited).some((option) => option.factor > 1)) {
+      alert('Ingresá el precio de venta.');
       return;
     }
     if (form.stock === '' && !newPackageProduct) return;
     if (!useLicorPricing && !form.isDish && practical && stockMode === 'compra' && (!form.supplierPrice || Number(form.supplierPrice) <= 0)) {
-      alert('Dinos cuánto te costó cada paquete: así tu ganancia se calcula sola.');
+      alert(isNewPackageProduct
+        ? 'Dinos cuánto te costó cada paquete: así tu ganancia se calcula sola.'
+        : 'Dinos cuánto te costó cada unidad: así tu ganancia se calcula sola.');
       return;
     }
     if (!useLicorPricing && !newPackageProduct && !form.isDish && !sectorConfig?.features?.configurablePresentations && form.sellPack && (Number(form.packageSize || 0) < 2 || !form.packPrice)) {
@@ -994,9 +1002,9 @@ export default function Inventory() {
         ? { ...form }
         : { ...form, packLabel: '', packPrice: '', packPriceHot: '', packageSize: '' };
       if (newPackageProduct) {
-        data.price = Number(form.price || 0);
         data.sellPack = true;
       }
+      data.price = Number(form.price || 0);
       delete data.presentations;
     }
     delete data.sellPack;
@@ -1311,7 +1319,8 @@ export default function Inventory() {
     () => filtered.slice(0, visibleCount),
     [filtered, visibleCount]
   );
-  const isNewPackageProduct = !editingProductId && !form.isDish && !usesLicorPricing;
+  const isNewPackageProduct = !editingProductId && !form.isDish && !usesLicorPricing
+    && (!!form.sellPack || !!sectorConfig?.features?.configurablePresentations);
 
   // Scroll infinito: al llegar al final de la grilla se cargan más
   useEffect(() => {
@@ -1992,6 +2001,34 @@ export default function Inventory() {
                 </div>
                 ))}
 
+                {!editingProductId && !form.isDish && !usesLicorPricing && !sectorConfig?.features?.configurablePresentations && (
+                  <div>
+                    <label className="text-xs font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block mb-1">
+                      ¿Cómo lo vendes?
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        aria-pressed={!form.sellPack}
+                        onClick={() => setField('sellPack', false)}
+                        className={`rounded-2xl border-2 p-3 text-left transition-all active:scale-[0.99] ${!form.sellPack ? 'border-[var(--mg-accent)] bg-[var(--mg-accent-bg)]' : 'border-[var(--mg-border)] bg-[var(--mg-bg-surface)]'}`}
+                      >
+                        <span className="block text-sm font-extrabold text-[var(--mg-text-primary)]">Suelto</span>
+                        <span className="block text-[11px] font-semibold text-[var(--mg-text-secondary)]">Por unidad, sin paquete.</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={!!form.sellPack}
+                        onClick={() => setField('sellPack', true)}
+                        className={`rounded-2xl border-2 p-3 text-left transition-all active:scale-[0.99] ${form.sellPack ? 'border-[var(--mg-accent)] bg-[var(--mg-accent-bg)]' : 'border-[var(--mg-border)] bg-[var(--mg-bg-surface)]'}`}
+                      >
+                        <span className="block text-sm font-extrabold text-[var(--mg-text-primary)]">Por paquete</span>
+                        <span className="block text-[11px] font-semibold text-[var(--mg-text-secondary)]">Varias unidades juntas.</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {/* Precios */}
                 {usesLicorPricing ? (
                   <LicorPricingFields
@@ -2294,7 +2331,7 @@ export default function Inventory() {
                           <div className="grid grid-cols-2 gap-3">
                             <div>
                               <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">
-                                ¿Cuántos paquetes tienes? *
+                                {isNewPackageProduct ? '¿Cuántos paquetes tienes? *' : '¿Cuántas unidades tienes? *'}
                               </label>
                               <input
                                 type="number"
@@ -2311,7 +2348,7 @@ export default function Inventory() {
                             </div>
                             <div>
                               <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">
-                                Costo por paquete (opcional)
+                                {isNewPackageProduct ? 'Costo por paquete (opcional)' : 'Costo por unidad (opcional)'}
                               </label>
                               <input
                                 type="number"
@@ -2348,7 +2385,7 @@ export default function Inventory() {
                             <div className="grid grid-cols-2 gap-3">
                               <div>
                                 <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">
-                                  ¿Cuántos paquetes llegaron? *
+                                  {isNewPackageProduct ? '¿Cuántos paquetes llegaron? *' : '¿Cuántas unidades llegaron? *'}
                                 </label>
                                 <input
                                   type="number"
@@ -2365,7 +2402,7 @@ export default function Inventory() {
                               </div>
                               <div>
                                 <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">
-                                  ¿Cuánto te costó cada paquete? *
+                                  {isNewPackageProduct ? '¿Cuánto te costó cada paquete? *' : '¿Cuánto te costó cada unidad? *'}
                                 </label>
                                 <input
                                   type="number"
@@ -2381,9 +2418,11 @@ export default function Inventory() {
                                 />
                               </div>
                             </div>
-                            <p className="text-[11px] font-semibold text-[var(--mg-gold-text)]">
-                              El inventario se convierte automáticamente a unidades individuales.
-                            </p>
+                            {isNewPackageProduct && (
+                              <p className="text-[11px] font-semibold text-[var(--mg-gold-text)]">
+                                El inventario se convierte automáticamente a unidades individuales.
+                              </p>
+                            )}
                           </div>
                         )}
                       </div>
@@ -2707,7 +2746,7 @@ export default function Inventory() {
                   disabled={saving}
                   className="w-full bg-[var(--mg-brand)] hover:bg-[var(--mg-brand-hover)] text-[var(--mg-brand-contrast)] font-extrabold py-3.5 rounded-2xl text-xs shadow-[var(--mg-shadow-md)] transition-all active:scale-95 disabled:opacity-50 min-h-[44px]"
                 >
-                  {saving ? 'Guardando...' : editingProductId ? 'Guardar Cambios' : practical ? 'Guardar producto' : 'Nuevo Producto'}
+                  {saving ? 'Guardando...' : editingProductId ? 'Guardar Cambios' : 'Guardar producto'}
                 </motion.button>
 
                 {practical && !editingProductId && (
