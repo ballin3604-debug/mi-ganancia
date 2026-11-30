@@ -1,6 +1,7 @@
 import { assertSupabase, isSupabaseConfigured } from './supabaseClient';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config/environment';
 import { db, generateUUID } from './localDb';
+import { applyLocalDataReset } from './localReset';
 
 export function getDeviceId() {
   try {
@@ -1857,6 +1858,11 @@ export async function syncCacheFromServer(businessId) {
     if (settingsErr) {
       console.warn('syncEngine: no se pudo sincronizar business_settings:', settingsErr);
     } else if (settingsData) {
+      const resetToken = settingsData.sector_config?.dataResetAt || settingsData.sector_config?.data_reset_at;
+      if (resetToken && await applyLocalDataReset(businessId, resetToken)) {
+        if (typeof window !== 'undefined') window.location.reload();
+        return;
+      }
       const isSettingsPending = pendingOps.some(op => op.operation_type === 'SAVE_BUSINESS_SETTINGS');
       if (!isSettingsPending) {
         await db.business_settings.put({

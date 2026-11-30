@@ -182,7 +182,7 @@ export default function Layout() {
   // Logo del negocio: si subió uno en Ajustes, se muestra en toda la app.
   const businessLogo = settings?.logoData || '/logo-icon.png?v=2';
   const businessLogoAlt = business?.name ? `Logo de ${business.name}` : 'Logo Mi Ganancia';
-  // Restaurante: sin compras ni sucursales; sin reportes de inventario/compras.
+  // Restaurante: sin sucursales ni reportes de inventario; las compras sí están disponibles.
   const isRestaurantMode = !!sectorConfig?.features?.dishes;
   // Agencia de licorería: módulo de clientes y cuentas por cobrar.
   const hasReceivables = !!sectorConfig?.features?.receivables;
@@ -249,7 +249,7 @@ export default function Layout() {
   if (isCashier && OWNER_ONLY_PATHS.includes(location.pathname)) {
     return <Navigate to="/" replace />;
   }
-  if (isRestaurantMode && (location.pathname.startsWith('/compras') || location.pathname.startsWith('/sucursales'))) {
+  if (isRestaurantMode && location.pathname.startsWith('/sucursales')) {
     return <Navigate to="/" replace />;
   }
   if (!hasReceivables && (location.pathname.startsWith('/clientes') || location.pathname.startsWith('/cxc'))) {
@@ -257,7 +257,7 @@ export default function Layout() {
   }
 
   const visibleItems = NAV_ITEMS.filter((item) => !item.ownerOnly || !isCashier)
-    .filter((item) => !(isRestaurantMode && (item.key === 'purchases' || item.key === 'branches')))
+    .filter((item) => !(isRestaurantMode && item.key === 'branches'))
     .filter((item) => !item.agencyOnly || hasReceivables)
     .filter((item) => item.key !== 'branches' || can('branches'))
     .map((item) => (
@@ -269,7 +269,6 @@ export default function Layout() {
             if (child.agencyOnly && !hasReceivables) return false;
             if (isRestaurantMode && (
               child.key === 'inventory-report'
-              || child.key === 'reports-purchases'
               || child.key === 'reports-inventory'
             )) return false;
             return true;

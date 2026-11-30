@@ -573,7 +573,7 @@ export default function Dashboard() {
           egresosTotal={gastosHoy}
           gananciaNeta={gananciaHoy}
           margen={margenHoy}
-          showCompras={!isRestaurantMode}
+          showCompras
           showEgresos={isRestaurantMode}
           onNavigate={(path) => navigate(path)}
         />
@@ -616,7 +616,7 @@ export default function Dashboard() {
             <LowStockAlert
               items={lowStock}
               onNavigate={(path, opts) => navigate(path, opts)}
-              reorderPath={isRestaurantMode ? '/inventario' : '/compras?tab=proformas'}
+              reorderPath="/compras?tab=proformas"
             />
           )}
           {!isRestaurantMode && (

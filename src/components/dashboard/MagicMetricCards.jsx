@@ -118,7 +118,7 @@ export function MagicMetricCards({
         </div>
       </motion.div>
 
-      {/* 3. COMPRAS DE HOY: métrica secundaria (fuera en restaurante) */}
+      {/* 3. COMPRAS DE HOY: métrica secundaria */}
       {showCompras && (
       <motion.div
         variants={itemVariants}
