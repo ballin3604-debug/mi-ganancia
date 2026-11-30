@@ -151,11 +151,10 @@ describe('Inventario', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Plato/ }));
     fireEvent.change(screen.getByPlaceholderText('Ej: Milanesa napolitana'), { target: { value: 'Alitas Crispy' } });
 
-    fireEvent.change(screen.getByLabelText('Nombre de la porción base'), { target: { value: '6 piezas' } });
-    fireEvent.change(screen.getByLabelText('Precio de la porción base'), { target: { value: '32' } });
-    fireEvent.click(screen.getByRole('button', { name: '+ Agregar otra porción o tamaño' }));
-    fireEvent.change(screen.getByLabelText('Nombre de la porción 2'), { target: { value: '8 piezas' } });
-    fireEvent.change(screen.getByLabelText('Precio de la porción 2'), { target: { value: '37' } });
+    fireEvent.change(screen.getByLabelText('Precio de venta del plato'), { target: { value: '32' } });
+    fireEvent.click(screen.getByRole('button', { name: '+ Agregar porción o tamaño' }));
+    fireEvent.change(screen.getByLabelText('Nombre de la porción extra 1'), { target: { value: '8 piezas' } });
+    fireEvent.change(screen.getByLabelText('Precio de la porción extra 1'), { target: { value: '37' } });
     fireEvent.change(screen.getByText('Stock actual (porciones) *').parentElement.querySelector('input'), { target: { value: '10' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Guardar producto' }));
@@ -165,12 +164,12 @@ describe('Inventario', () => {
       name: 'Alitas Crispy',
       isDish: true,
       price: 32,
-      unitLabel: '6 piezas',
+      unitLabel: 'Plato',
       stock: 10,
     }));
     expect(saved.presentations).toHaveLength(2);
     expect(saved.presentations).toEqual(expect.arrayContaining([
-      expect.objectContaining({ name: '6 piezas', factor: 1, price: 32, isBase: true }),
+      expect.objectContaining({ name: 'Plato', factor: 1, price: 32, isBase: true }),
       expect.objectContaining({ name: '8 piezas', factor: 1, price: 37, isBase: false }),
     ]));
   });
@@ -268,7 +267,7 @@ describe('Inventario', () => {
     fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
     fireEvent.click(await screen.findByRole('button', { name: /Plato/ }));
     fireEvent.change(screen.getByPlaceholderText('Ej: Milanesa napolitana'), { target: { value: 'Milanesa simple' } });
-    fireEvent.change(screen.getByLabelText('Precio de la porción base'), { target: { value: '25' } });
+    fireEvent.change(screen.getByLabelText('Precio de venta del plato'), { target: { value: '25' } });
     fireEvent.change(screen.getByText('Stock actual (porciones) *').parentElement.querySelector('input'), { target: { value: '8' } });
 
     fireEvent.click(document.querySelector('form button[type="submit"]'));
@@ -318,18 +317,18 @@ describe('Inventario', () => {
     fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
     fireEvent.click(await screen.findByRole('button', { name: /Plato/ }));
 
-    expect(screen.getByText('Porciones o tamaños')).toBeTruthy();
+    expect(screen.getByText('Porciones o tamaños (opcional)')).toBeTruthy();
 
     const available = screen.getByRole('switch', { name: 'Disponible para vender' });
     fireEvent.click(available);
 
-    expect(screen.queryByText('Porciones o tamaños')).toBeNull();
+    expect(screen.queryByText('Porciones o tamaños (opcional)')).toBeNull();
     const price = screen.getByLabelText('Precio de venta del plato');
     fireEvent.change(price, { target: { value: '35' } });
 
     fireEvent.click(available);
-    expect(screen.getByText('Porciones o tamaños')).toBeTruthy();
-    expect(screen.getByLabelText('Precio de la porción base').value).toBe('35');
+    expect(screen.getByText('Porciones o tamaños (opcional)')).toBeTruthy();
+    expect(screen.getByLabelText('Precio de venta del plato').value).toBe('35');
 
     fireEvent.click(available);
     fireEvent.change(screen.getByPlaceholderText('Ej: Milanesa napolitana'), { target: { value: 'Hamburpizza' } });

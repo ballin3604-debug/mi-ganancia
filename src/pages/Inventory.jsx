@@ -945,36 +945,30 @@ export default function Inventory() {
         alert('Ingresá el precio de venta del plato.');
         return;
       }
-      let orderedRows;
-      if (available) {
-        const rows = allRows.filter((row) => String(row.name || '').trim() || (row.price !== '' && row.price !== null && row.price !== undefined));
-        if (rows.length === 0) {
-          alert('Ingresá el precio del plato o de su primera porción.');
-          return;
-        }
-        const incomplete = rows.find((row) => !String(row.name || '').trim() || !(Number(row.price) > 0));
-        if (incomplete) {
-          alert('Completá el nombre y el precio de cada porción.');
-          return;
-        }
-        const effectiveBase = rows.find((row) => row.isBase) || rows[0];
-        orderedRows = [effectiveBase, ...rows.filter((row) => row !== effectiveBase)];
-      } else {
-        const seenNames = new Set([baseName.toLocaleLowerCase()]);
-        const extras = [];
-        allRows.filter((row) => !row.isBase).forEach((row) => {
-          const name = String(row.name || '').trim();
+      const seenNames = new Set([baseName.toLocaleLowerCase()]);
+      const extras = [];
+      const extraRows = allRows.filter((row) => !row.isBase);
+      for (const row of extraRows) {
+        const name = String(row.name || '').trim();
+        const hasName = !!name;
+        const hasPrice = row.price !== '' && row.price !== null && row.price !== undefined && String(row.price) !== '';
+        if (!hasName && !hasPrice) continue;
+        if (!available) {
           const price = Number(row.price);
-          const key = name.toLocaleLowerCase();
-          if (!name || !(price > 0) || seenNames.has(key)) return;
-          seenNames.add(key);
-          extras.push({ ...row, name, factor: 1, isBase: false });
-        });
-        orderedRows = [
-          { ...baseRow, id: baseRow.id || 'base-unit', name: baseName, factor: 1, price: basePrice, isBase: true },
-          ...extras,
-        ];
+          if (!hasName || !(price > 0)) continue;
+        } else if (!hasName || !(Number(row.price) > 0)) {
+          alert('Completá el nombre y el precio de cada porción extra, o dejá la fila vacía.');
+          return;
+        }
+        const key = name.toLocaleLowerCase();
+        if (seenNames.has(key)) continue;
+        seenNames.add(key);
+        extras.push({ ...row, name, factor: 1, isBase: false });
       }
+      const orderedRows = [
+        { ...baseRow, id: baseRow.id || 'base-unit', name: baseName, factor: 1, price: basePrice, isBase: true },
+        ...extras,
+      ];
       try {
         const presentations = validatePresentationDefinitions(
           orderedRows.map((row, index) => ({
@@ -985,14 +979,14 @@ export default function Inventory() {
             isBase: index === 0,
           })),
           {
-            baseName: String(orderedRows[0].name).trim(),
-            basePrice: Number(orderedRows[0].price),
+            baseName,
+            basePrice,
           }
         );
         data = {
           ...form,
-          price: Number(orderedRows[0].price),
-          unitLabel: String(orderedRows[0].name).trim(),
+          price: basePrice,
+          unitLabel: baseName,
           presentations,
           barcode: '',
           brand: '',
@@ -1001,7 +995,7 @@ export default function Inventory() {
           packPrice: '',
           packPriceHot: '',
           packageSize: '',
-          isAvailable: form.isAvailable !== false,
+          isAvailable: available,
         };
       } catch (err) {
         alert(err.message || 'Revisá las porciones del plato.');
@@ -2071,10 +2065,10 @@ export default function Inventory() {
                     category={form.category}
                   />
                 ) : form.isDish ? (
-                  form.isAvailable === false ? (
+                  <div className="space-y-3">
                     <div>
                       <label className="text-xs font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block mb-1">
-                        Precio Venta (Bs) *
+                        Precio de venta (Bs) *
                       </label>
                       <input
                         type="number"
@@ -2090,122 +2084,92 @@ export default function Inventory() {
                         aria-label="Precio de venta del plato"
                         required
                       />
-                      <p className="mt-2 text-[11px] font-semibold text-[var(--mg-text-muted)]">
-                        Activá “Disponible para vender” para cargar porciones o tamaños.
-                      </p>
-                    </div>
-                  ) : (
-                  <div className="space-y-3 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-3.5">
-                    <div className="flex items-start gap-2.5">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-accent-bg)] text-base">
-                        🍽️
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-xs font-extrabold text-[var(--mg-text-primary)]">Porciones o tamaños</p>
-                        <p className="text-[11px] font-semibold leading-snug text-[var(--mg-text-muted)]">
-                          Cobrá distinto según la cantidad. Cada venta descuenta 1 porción del stock.
-                        </p>
-                      </div>
                     </div>
 
-                    <div className="space-y-2">
-                      {dishPortionRows.map((portion, index) => {
-                        const isBase = dishBaseRow
-                          ? portion.id === dishBaseRow.id
-                          : index === 0;
-                        return (
-                          <div
-                            key={portion.id || index}
-                            className={`rounded-2xl border p-2.5 ${
-                              isBase
-                                ? 'border-[var(--mg-accent)] bg-[var(--mg-accent-bg)]'
-                                : 'border-[var(--mg-border)] bg-[var(--mg-bg-surface)]'
-                            }`}
-                          >
-                            <div className="mb-2 flex items-center justify-between gap-2">
-                              <span className={`text-[10px] font-extrabold uppercase tracking-wider ${
-                                isBase ? 'text-[var(--mg-accent-text)]' : 'text-[var(--mg-text-muted)]'
-                              }`}>
-                                {isBase ? 'Precio base · se muestra en la carta' : `Porción ${index + 1}`}
-                              </span>
-                              {!isBase && (
-                                <button
-                                  type="button"
-                                  onClick={() => removeDishPortion(portion.id)}
-                                  className="text-[11px] font-bold text-[var(--mg-danger)]"
-                                >
-                                  Quitar
-                                </button>
-                              )}
-                            </div>
-                            <div className="grid grid-cols-[1fr_7rem] gap-2">
-                              <div>
-                                <label className="mb-1 block text-[10px] font-bold text-[var(--mg-text-muted)]">
-                                  Nombre
-                                </label>
-                                <input
-                                  type="text"
-                                  value={portion.name || ''}
-                                  onChange={(e) => updateDishPortion(portion.id, { name: e.target.value })}
-                                  placeholder={isBase ? 'Ej: Plato' : 'Ej: 12 piezas'}
-                                  maxLength={40}
-                                  className="mg-input text-xs font-bold"
-                                  aria-label={isBase ? 'Nombre de la porción base' : `Nombre de la porción ${index + 1}`}
-                                />
-                              </div>
-                              <div>
-                                <label className="mb-1 block text-[10px] font-bold text-[var(--mg-text-muted)]">
-                                  Precio (Bs)
-                                </label>
-                                <input
-                                  type="number"
-                                  value={portion.price === undefined || portion.price === null ? '' : portion.price}
-                                  onChange={(e) => updateDishPortion(portion.id, { price: clampNumberInput(e.target.value, { max: 999999 }) })}
-                                  onKeyDown={blockInvalidNumberKeys}
-                                  placeholder="0.00"
-                                  min="0"
-                                  max="999999"
-                                  step="0.01"
-                                  inputMode="decimal"
-                                  className="mg-input text-sm font-black text-[var(--mg-accent-text)]"
-                                  aria-label={isBase ? 'Precio de la porción base' : `Precio de la porción ${index + 1}`}
-                                />
-                              </div>
-                            </div>
+                    {form.isAvailable !== false && (
+                      <div className="space-y-2 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-3.5">
+                        <div className="flex items-start gap-2.5">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-accent-bg)] text-base">
+                            🍽️
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-xs font-extrabold text-[var(--mg-text-primary)]">Porciones o tamaños (opcional)</p>
+                            <p className="text-[11px] font-semibold leading-snug text-[var(--mg-text-muted)]">
+                              Si vendés más de un tamaño, agregalo acá. Si no, dejalo vacío.
+                            </p>
                           </div>
-                        );
-                      })}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={addDishPortion}
-                      className="w-full rounded-xl border border-dashed border-[var(--mg-brand-border)] bg-[var(--mg-bg-surface)] px-3 py-2.5 text-xs font-extrabold text-[var(--mg-brand-text)]"
-                    >
-                      + Agregar otra porción o tamaño
-                    </button>
-
-                    {dishPortionRows.filter((portion) => Number(portion.price) > 0).length > 1 && (
-                      <div className="rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-3 py-2">
-                        <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">
-                          En Ventas se verá
-                        </p>
-                        <div className="mt-1 flex flex-wrap gap-1.5">
-                          {dishPortionRows
-                            .filter((portion) => Number(portion.price) > 0)
-                            .map((portion, index) => (
-                              <span
-                                key={portion.id || index}
-                                className="rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-2 py-1 text-[10px] font-bold text-[var(--mg-text-secondary)]"
-                              >
-                                {String(portion.name || '').trim() || 'Porción'} · Bs {Number(portion.price).toFixed(2)}
-                              </span>
-                            ))}
                         </div>
+
+                        {dishPortionRows.filter((portion) => portion.id !== dishBaseRow?.id).length > 0 && (
+                          <div className="space-y-2">
+                            {dishPortionRows
+                              .filter((portion) => portion.id !== dishBaseRow?.id)
+                              .map((portion, index) => (
+                                <div
+                                  key={portion.id || index}
+                                  className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-2.5"
+                                >
+                                  <div className="mb-2 flex items-center justify-between gap-2">
+                                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">
+                                      Porción extra {index + 1}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => removeDishPortion(portion.id)}
+                                      className="text-[11px] font-bold text-[var(--mg-danger)]"
+                                    >
+                                      Quitar
+                                    </button>
+                                  </div>
+                                  <div className="grid grid-cols-[1fr_7rem] gap-2">
+                                    <div>
+                                      <label className="mb-1 block text-[10px] font-bold text-[var(--mg-text-muted)]">
+                                        Nombre
+                                      </label>
+                                      <input
+                                        type="text"
+                                        value={portion.name || ''}
+                                        onChange={(e) => updateDishPortion(portion.id, { name: e.target.value })}
+                                        placeholder="Ej: 12 piezas"
+                                        maxLength={40}
+                                        className="mg-input text-xs font-bold"
+                                        aria-label={`Nombre de la porción extra ${index + 1}`}
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="mb-1 block text-[10px] font-bold text-[var(--mg-text-muted)]">
+                                        Precio (Bs)
+                                      </label>
+                                      <input
+                                        type="number"
+                                        value={portion.price === undefined || portion.price === null ? '' : portion.price}
+                                        onChange={(e) => updateDishPortion(portion.id, { price: clampNumberInput(e.target.value, { max: 999999 }) })}
+                                        onKeyDown={blockInvalidNumberKeys}
+                                        placeholder="0.00"
+                                        min="0"
+                                        max="999999"
+                                        step="0.01"
+                                        inputMode="decimal"
+                                        className="mg-input text-sm font-black text-[var(--mg-accent-text)]"
+                                        aria-label={`Precio de la porción extra ${index + 1}`}
+                                      />
+                                    </div>
+                                  </div>
+                                </div>
+                              ))}
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={addDishPortion}
+                          className="w-full rounded-xl border border-dashed border-[var(--mg-brand-border)] bg-[var(--mg-bg-surface)] px-3 py-2.5 text-xs font-extrabold text-[var(--mg-brand-text)]"
+                        >
+                          + Agregar porción o tamaño
+                        </button>
                       </div>
                     )}
                   </div>
-                  )
                 ) : isNewPackageProduct ? (
                   <div className="space-y-3">
                     <div className="grid grid-cols-2 gap-3">
