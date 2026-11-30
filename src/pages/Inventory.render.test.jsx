@@ -319,7 +319,7 @@ describe('Inventario', () => {
     }));
   });
 
-  it('restaurante: permite crear un producto por paquete si se elige', async () => {
+  it('restaurante: no muestra la opción por paquete y guarda productos sueltos', async () => {
     state.tipoNegocio = 'restaurante';
     state.sectorConfig = {
       defaultUnit: 'Plato',
@@ -343,20 +343,20 @@ describe('Inventario', () => {
 
     renderPage();
     fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
-    fireEvent.click(screen.getByRole('button', { name: /Por paquete/ }));
 
-    fireEvent.change(screen.getByPlaceholderText('Ej: Coca-Cola 2L'), { target: { value: 'Cerveza six-pack' } });
-    fireEvent.change(screen.getByText('Precio venta por paquete (Bs) *').parentElement.querySelector('input'), { target: { value: '60' } });
-    fireEvent.change(screen.getByText('Unidades por paquete *').parentElement.querySelector('input'), { target: { value: '6' } });
-    fireEvent.change(screen.getByText('Paquetes actuales *').parentElement.querySelector('input'), { target: { value: '2' } });
+    expect(screen.queryByText('¿Cómo lo vendes?')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Por paquete/ })).toBeNull();
+
+    fireEvent.change(screen.getByPlaceholderText('Ej: Coca-Cola 2L'), { target: { value: 'Gaseosa lata' } });
+    fireEvent.change(screen.getByText('Precio Venta (Bs) *').parentElement.querySelector('input'), { target: { value: '8' } });
+    fireEvent.change(screen.getByText('Stock Actual *').parentElement.querySelector('input'), { target: { value: '24' } });
 
     fireEvent.click(document.querySelector('form button[type="submit"]'));
     await waitFor(() => expect(addProduct).toHaveBeenCalled());
     expect(addProduct).toHaveBeenCalledWith('b1', expect.objectContaining({
-      name: 'Cerveza six-pack',
-      packPrice: '60',
-      packageSize: '6',
-      stock: 12,
+      name: 'Gaseosa lata',
+      price: 8,
+      stock: 24,
     }));
   });
 

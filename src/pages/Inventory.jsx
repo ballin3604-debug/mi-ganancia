@@ -691,6 +691,7 @@ export default function Inventory() {
         isDish: false,
         subcategory: '',
         isAvailable: true,
+        sellPack: isRestaurantMode ? false : f.sellPack,
         unitLabel: !f.unitLabel || f.unitLabel === sectorConfig?.defaultUnit ? 'Unidad' : f.unitLabel,
         presentations: [],
         minStock: f.minStock === '0' ? '5' : f.minStock,
@@ -864,7 +865,7 @@ export default function Inventory() {
     const editingId = editingProductId || editingProduct?.id || null;
     const productBeingEdited = editingProduct || (editingId ? products.find((p) => p.id === editingId) : null) || null;
     const useLicorPricing = isLicoreria || (!form.isDish && isLicorPricingCategory(form.category));
-    const newPackageProduct = !useLicorPricing && !editingId && !form.isDish
+    const newPackageProduct = !isRestaurantMode && !useLicorPricing && !editingId && !form.isDish
       && (!!form.sellPack || !!sectorConfig?.features?.configurablePresentations);
     const packageSize = Number(form.packageSize || 0);
     if (!form.name.trim()) {
@@ -1319,7 +1320,7 @@ export default function Inventory() {
     () => filtered.slice(0, visibleCount),
     [filtered, visibleCount]
   );
-  const isNewPackageProduct = !editingProductId && !form.isDish && !usesLicorPricing
+  const isNewPackageProduct = !isRestaurantMode && !editingProductId && !form.isDish && !usesLicorPricing
     && (!!form.sellPack || !!sectorConfig?.features?.configurablePresentations);
 
   // Scroll infinito: al llegar al final de la grilla se cargan más
@@ -2001,7 +2002,7 @@ export default function Inventory() {
                 </div>
                 ))}
 
-                {!editingProductId && !form.isDish && !usesLicorPricing && !sectorConfig?.features?.configurablePresentations && (
+                {!isRestaurantMode && !editingProductId && !form.isDish && !usesLicorPricing && !sectorConfig?.features?.configurablePresentations && (
                   <div>
                     <label className="text-xs font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block mb-1">
                       ¿Cómo lo vendes?
