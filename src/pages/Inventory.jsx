@@ -2080,29 +2080,39 @@ export default function Inventory() {
                                 </button>
                               )}
                             </div>
-                            <div className="grid grid-cols-[1fr_6.5rem] gap-2">
-                              <input
-                                type="text"
-                                value={portion.name || ''}
-                                onChange={(e) => updateDishPortion(portion.id, { name: e.target.value })}
-                                placeholder={isBase ? 'Ej: Plato' : 'Ej: 12 piezas'}
-                                maxLength={40}
-                                className="mg-input text-xs font-bold"
-                                aria-label={isBase ? 'Nombre de la porción base' : `Nombre de la porción ${index + 1}`}
-                              />
-                              <input
-                                type="number"
-                                value={portion.price === undefined || portion.price === null ? '' : portion.price}
-                                onChange={(e) => updateDishPortion(portion.id, { price: clampNumberInput(e.target.value, { max: 999999 }) })}
-                                onKeyDown={blockInvalidNumberKeys}
-                                placeholder="Bs"
-                                min="0"
-                                max="999999"
-                                step="0.01"
-                                inputMode="decimal"
-                                className="mg-input text-sm font-black text-[var(--mg-accent-text)]"
-                                aria-label={isBase ? 'Precio de la porción base' : `Precio de la porción ${index + 1}`}
-                              />
+                            <div className="grid grid-cols-[1fr_7rem] gap-2">
+                              <div>
+                                <label className="mb-1 block text-[10px] font-bold text-[var(--mg-text-muted)]">
+                                  Nombre
+                                </label>
+                                <input
+                                  type="text"
+                                  value={portion.name || ''}
+                                  onChange={(e) => updateDishPortion(portion.id, { name: e.target.value })}
+                                  placeholder={isBase ? 'Ej: Plato' : 'Ej: 12 piezas'}
+                                  maxLength={40}
+                                  className="mg-input text-xs font-bold"
+                                  aria-label={isBase ? 'Nombre de la porción base' : `Nombre de la porción ${index + 1}`}
+                                />
+                              </div>
+                              <div>
+                                <label className="mb-1 block text-[10px] font-bold text-[var(--mg-text-muted)]">
+                                  Precio (Bs)
+                                </label>
+                                <input
+                                  type="number"
+                                  value={portion.price === undefined || portion.price === null ? '' : portion.price}
+                                  onChange={(e) => updateDishPortion(portion.id, { price: clampNumberInput(e.target.value, { max: 999999 }) })}
+                                  onKeyDown={blockInvalidNumberKeys}
+                                  placeholder="0.00"
+                                  min="0"
+                                  max="999999"
+                                  step="0.01"
+                                  inputMode="decimal"
+                                  className="mg-input text-sm font-black text-[var(--mg-accent-text)]"
+                                  aria-label={isBase ? 'Precio de la porción base' : `Precio de la porción ${index + 1}`}
+                                />
+                              </div>
                             </div>
                           </div>
                         );
