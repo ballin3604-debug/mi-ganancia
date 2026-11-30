@@ -174,6 +174,37 @@ describe('Inventario', () => {
     ]));
   });
 
+  it('restaurante: guarda un plato usando solo precios de porciones', async () => {
+    state.tipoNegocio = 'restaurante';
+    state.sectorConfig = {
+      defaultUnit: 'Plato',
+      unitLabels: ['Plato', 'Porción', 'Unidad'],
+      features: { dishes: true, stock: true, configurablePresentations: false },
+    };
+
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
+    fireEvent.click(await screen.findByRole('button', { name: /Platos/ }));
+    fireEvent.change(screen.getByPlaceholderText('Ej: Milanesa napolitana'), { target: { value: 'Alitas' } });
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Agregar porción o tamaño' }));
+    fireEvent.change(screen.getByLabelText('Nombre de la porción extra 1'), { target: { value: '6 piezas' } });
+    fireEvent.change(screen.getByLabelText('Precio de la porción extra 1'), { target: { value: '32' } });
+    fireEvent.click(screen.getByRole('button', { name: '+ Agregar porción o tamaño' }));
+    fireEvent.change(screen.getByLabelText('Nombre de la porción extra 2'), { target: { value: '8 piezas' } });
+    fireEvent.change(screen.getByLabelText('Precio de la porción extra 2'), { target: { value: '37' } });
+    fireEvent.change(screen.getByText('Stock actual (porciones) *').parentElement.querySelector('input'), { target: { value: '10' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar producto' }));
+    await waitFor(() => expect(addProduct).toHaveBeenCalled());
+    const saved = vi.mocked(addProduct).mock.calls[0][1];
+    expect(saved.price).toBe(32);
+    expect(saved.presentations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: '6 piezas', factor: 1, price: 32, isBase: true }),
+      expect.objectContaining({ name: '8 piezas', factor: 1, price: 37, isBase: false }),
+    ]));
+  });
+
   it('tienda: permite crear un producto suelto si se elige', async () => {
     state.products = [{
       id: 'p-existente',

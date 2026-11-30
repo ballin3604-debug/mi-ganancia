@@ -895,7 +895,7 @@ export default function Inventory() {
         alert('Indica cuántas unidades trae el paquete y su precio de venta.');
         return;
       }
-    } else if ((!form.price || Number(form.price) <= 0)
+    } else if (!form.isDish && (!form.price || Number(form.price) <= 0)
       && !getSellOptions(productBeingEdited).some((option) => option.factor > 1)) {
       alert('Ingresá el precio de venta.');
       return;
@@ -939,15 +939,11 @@ export default function Inventory() {
       const allRows = (form.presentations || [])
         .filter((row) => row && typeof row === 'object');
       const baseRow = allRows.find((row) => row.isBase) || allRows[0] || {};
-      const baseName = String(baseRow.name || form.unitLabel || sectorConfig?.defaultUnit || 'Plato').trim() || 'Plato';
-      const basePrice = Number(form.price);
-      if (!(basePrice > 0)) {
-        alert('Ingresá el precio de venta del plato.');
-        return;
-      }
-      const seenNames = new Set([baseName.toLocaleLowerCase()]);
-      const extras = [];
+      let baseName = String(baseRow.name || form.unitLabel || sectorConfig?.defaultUnit || 'Plato').trim() || 'Plato';
+      let basePrice = Number(form.price);
       const extraRows = allRows.filter((row) => !row.isBase);
+      const extras = [];
+      const seenNames = new Set();
       for (const row of extraRows) {
         const name = String(row.name || '').trim();
         const hasName = !!name;
@@ -965,9 +961,26 @@ export default function Inventory() {
         seenNames.add(key);
         extras.push({ ...row, name, factor: 1, isBase: false });
       }
+      if (!(basePrice > 0)) {
+        if (available && extras.length > 0) {
+          basePrice = Number(extras[0].price);
+          baseName = String(extras[0].name || baseName).trim() || baseName;
+          extras.shift();
+        } else {
+          alert('Ingresá el precio de venta del plato o agregá una porción con precio.');
+          return;
+        }
+      }
+      const finalSeen = new Set([baseName.toLocaleLowerCase()]);
+      const finalExtras = extras.filter((row) => {
+        const key = row.name.toLocaleLowerCase();
+        if (finalSeen.has(key)) return false;
+        finalSeen.add(key);
+        return true;
+      });
       const orderedRows = [
         { ...baseRow, id: baseRow.id || 'base-unit', name: baseName, factor: 1, price: basePrice, isBase: true },
-        ...extras,
+        ...finalExtras,
       ];
       try {
         const presentations = validatePresentationDefinitions(
@@ -2060,22 +2073,26 @@ export default function Inventory() {
                   <div className="space-y-3">
                     <div>
                       <label className="text-xs font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block mb-1">
-                        Precio de venta (Bs) *
+                        Precio de venta (Bs)
                       </label>
                       <input
                         type="number"
                         value={form.price}
                         onChange={(e) => setDishBasePrice(clampNumberInput(e.target.value, { max: 999999 }))}
                         onKeyDown={blockInvalidNumberKeys}
-                        placeholder="0.00"
+                        placeholder={form.isAvailable !== false ? 'Opcional si usás porciones' : '0.00'}
                         min="0"
                         max="999999"
                         step="0.01"
                         inputMode="decimal"
                         className="mg-input text-sm font-black text-[var(--mg-accent-text)]"
                         aria-label="Precio de venta del plato"
-                        required
                       />
+                      {form.isAvailable !== false && (
+                        <p className="mt-1 text-[11px] font-semibold text-[var(--mg-text-muted)]">
+                          Si cargás porciones, podés dejarlo vacío y se usará la primera porción.
+                        </p>
+                      )}
                     </div>
 
                     {form.isAvailable !== false && (
