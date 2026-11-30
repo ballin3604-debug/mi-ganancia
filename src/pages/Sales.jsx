@@ -3092,7 +3092,7 @@ export default function Sales() {
                 }`}
               >
                 {cat === 'Todas'
-                  ? (isRestaurantMode ? 'Todo el menú' : 'Todas')
+                  ? 'Todas'
                   : cat === RECENT_CATEGORY
                     ? (isRestaurantMode ? 'Más pedidos' : cat)
                     : cat}

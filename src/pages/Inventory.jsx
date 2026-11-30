@@ -310,13 +310,7 @@ export default function Inventory() {
   useEffect(() => {
     saveCategoryFilter('inventory', businessId, user?.uid, filterCategory);
   }, [businessId, user?.uid, filterCategory]);
-  // Si la categoría guardada ya no existe (renombrada o eliminada),
-  // se vuelve a "Todas" cuando termina de cargar el catálogo.
-  useEffect(() => {
-    if (filterCategory === 'Todas') return;
-    if (!categories.length) return;
-    if (!categories.includes(filterCategory)) setFilterCategory('Todas');
-  }, [categories, filterCategory]);
+  // La validación de categoría seleccionada se hace después de calcular allCategories.
   const [filterExpiry, setFilterExpiry] = useState(() => { // 'todos' | 'porVencer' | 'vencidos'
     const f = searchParams.get('filtro');
     return f === 'vencidos' || f === 'porVencer' ? f : 'todos';
@@ -1238,29 +1232,53 @@ export default function Inventory() {
     }
   }
 
-  const allCategories = useMemo(() => ['Todas', ...categories], [categories]);
+  const allCategories = useMemo(() => {
+    const cleanCats = categories.filter((cat) => String(cat || '').trim());
+    const subs = [];
+    const seen = new Set(cleanCats.map((cat) => cat.toLowerCase()));
+    products.forEach((p) => {
+      const sub = String(p.subcategory || '').trim();
+      if (!sub) return;
+      const key = sub.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      subs.push(sub);
+    });
+    const merged = isRestaurantMode
+      ? cleanCats.filter((cat) => cat !== 'Platos').concat(subs)
+      : [...cleanCats, ...subs];
+    return ['Todas', ...merged];
+  }, [categories, products, isRestaurantMode]);
 
   const licorCategoryOptions = useMemo(() => {
-    const extras = categories.filter((cat) => !LICOR_CATEGORIES.includes(cat));
+    const extras = categories.filter((cat) => String(cat || '').trim() && !LICOR_CATEGORIES.includes(cat));
     return [...LICOR_CATEGORIES, ...extras];
   }, [categories]);
 
   const categorySuggestions = useMemo(() => {
-    const existing = new Set(categories.map((c) => c.toLowerCase()));
+    const existing = new Set(categories.map((c) => String(c || '').toLowerCase()).filter(Boolean));
     return getDefaultCategories(tipoNegocio).filter(
       (c) => c !== 'Otros' && !existing.has(c.toLowerCase())
     );
   }, [categories, tipoNegocio]);
 
-  // Product counts per category for the header pill badges
+  // Product counts per category/subcategory for the header pill badges
   const categoryCounts = useMemo(() => {
     const counts = { Todas: products.length };
     products.forEach((p) => {
-      const cat = p.category || 'Otros';
-      counts[cat] = (counts[cat] || 0) + 1;
+      const cat = String(p.category || 'Otros').trim();
+      const sub = String(p.subcategory || '').trim();
+      if (cat) counts[cat] = (counts[cat] || 0) + 1;
+      if (sub) counts[sub] = (counts[sub] || 0) + 1;
     });
     return counts;
   }, [products]);
+
+  useEffect(() => {
+    if (filterCategory === 'Todas') return;
+    if (allCategories.length <= 1) return;
+    if (!allCategories.includes(filterCategory)) setFilterCategory('Todas');
+  }, [allCategories, filterCategory]);
 
   // Mapa producto → vencimiento más próximo en UNA sola pasada.
   // (Antes se filtraba todo el historial por cada producto: O(P×R). Con
@@ -1342,7 +1360,7 @@ export default function Inventory() {
           (p.brand || '').toLowerCase().includes(q) ||
           (p.barcode || '').toLowerCase().includes(q)
       )
-      .filter((p) => filterCategory === 'Todas' || p.category === filterCategory)
+      .filter((p) => filterCategory === 'Todas' || p.category === filterCategory || (p.subcategory || '') === filterCategory)
       .filter((p) => {
         if (filterExpiry === 'todos' || !showExpiryFilters) return true;
         const exp = productExpiry[p.id];
@@ -1453,7 +1471,7 @@ export default function Inventory() {
         onOpenCatManager={() => setShowCatManager(true)}
         onOpenScanner={showBarcode && scannerEnabled ? () => openScanner('search') : undefined}
         searchPlaceholder={isRestaurantMode ? 'Buscar plato o producto...' : undefined}
-        allLabel={isRestaurantMode ? 'Todo el menú' : undefined}
+        allLabel={undefined}
         showRecentFilter={!isRestaurantMode}
         showStock={showStock}
         expiryCounts={expiryCounts}
@@ -2926,7 +2944,7 @@ export default function Inventory() {
 
                 {/* Lista de categorías */}
                 <div className="space-y-2">
-                  {categories.map((cat) => (
+                  {categories.filter((cat) => String(cat || '').trim()).map((cat) => (
                     <div key={cat} className="bg-[var(--mg-bg-elevated)] rounded-xl px-3.5 py-2.5 border border-[var(--mg-border)]">
                       {editingCat === cat ? (
                         <form onSubmit={handleRenameCategory} className="flex items-center gap-2">
