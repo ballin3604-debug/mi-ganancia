@@ -769,7 +769,7 @@ export default function Inventory() {
       name: product.name,
       barcode: product.isDish ? '' : (product.barcode || ''),
       unitLabel: product.unitLabel || (sectorConfig?.features?.configurablePresentations ? sectorConfig.defaultUnit : '') || '',
-      sellPack: !!hasPack,
+      sellPack: isRestaurantMode ? false : !!hasPack,
       packLabel: product.packLabel || '',
       packPrice: product.packPrice !== '' && product.packPrice !== null && product.packPrice !== undefined ? String(product.packPrice) : '',
       packPriceHot: product.packPriceHot !== '' && product.packPriceHot !== null && product.packPriceHot !== undefined ? String(product.packPriceHot) : '',
@@ -999,7 +999,7 @@ export default function Inventory() {
         return;
       }
     } else {
-      data = form.sellPack
+      data = form.sellPack && !isRestaurantMode
         ? { ...form }
         : { ...form, packLabel: '', packPrice: '', packPriceHot: '', packageSize: '' };
       if (newPackageProduct) {
@@ -1474,7 +1474,7 @@ export default function Inventory() {
               const packageOption = sellOptions.find((option) => option.factor > 1);
               const packSize = Number(packageOption?.factor || prod.packageSize || 0);
               const packLabel = packageOption?.label || (prod.packLabel || 'Paquete').trim() || 'Paquete';
-              const hasPack = !!packageOption;
+              const hasPack = !isRestaurantMode && !!packageOption;
               const availablePackages = getAvailablePackages(prod.stock, packSize);
               return (
                 <Fragment key={prod.id}>
@@ -2578,7 +2578,7 @@ export default function Inventory() {
                       {sectorConfig.unitLabels.map((label) => <option key={label} value={label} />)}
                     </datalist>
                   </div>
-                ) : isNewPackageProduct ? null : (
+                ) : isNewPackageProduct || isRestaurantMode ? null : (
                 <div className="bg-[var(--mg-bg-elevated)] border border-[var(--mg-border)] rounded-2xl p-3.5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <label className="flex items-center gap-2.5 cursor-pointer select-none">

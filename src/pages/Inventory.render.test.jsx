@@ -360,6 +360,48 @@ describe('Inventario', () => {
     }));
   });
 
+  it('restaurante: al editar un producto no muestra la venta por paquete', async () => {
+    state.tipoNegocio = 'restaurante';
+    state.sectorConfig = {
+      defaultUnit: 'Plato',
+      unitLabels: ['Plato', 'Porción', 'Unidad'],
+      features: { dishes: true, stock: true, configurablePresentations: false },
+    };
+    state.products = [{
+      id: 'p-pack',
+      name: 'Gaseosa con paquete viejo',
+      category: 'Bebidas',
+      price: 5,
+      stock: 12,
+      minStock: 5,
+      brand: '',
+      barcode: null,
+      isDish: false,
+      unit: 'Unidad',
+      unitLabel: 'Unidad',
+      packageSize: 6,
+      packPrice: 30,
+      presentations: [],
+    }];
+
+    renderPage();
+    await waitFor(() => expect(screen.getAllByText('Gaseosa con paquete viejo').length).toBeGreaterThan(0));
+    fireEvent.click(screen.getAllByText('Gaseosa con paquete viejo')[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar Producto' }));
+
+    expect(screen.queryByText('📦 También se vende por paquete')).toBeNull();
+    expect(screen.queryByText('Paquete se llama')).toBeNull();
+    expect(screen.queryByText('¿Cuántas unidades trae el paquete? *')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar Cambios' }));
+    await waitFor(() => expect(updateProduct).toHaveBeenCalled());
+    expect(updateProduct).toHaveBeenCalledWith('p-pack', expect.objectContaining({
+      name: 'Gaseosa con paquete viejo',
+      packPrice: '',
+      packageSize: '',
+    }));
+  });
+
   it('permite escribir 1 y no salta al máximo en unidades por paquete', async () => {
     renderPage();
     fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
