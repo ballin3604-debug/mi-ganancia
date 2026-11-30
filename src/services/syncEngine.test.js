@@ -9,6 +9,8 @@ import {
   isAuthError,
   isPermanentError,
   isRetryableError,
+  reconcileDeletes,
+  safeSyncTable,
 } from './syncEngine';
 
 // Prevent syncEngine from trying to talk to Supabase during these tests.
@@ -173,5 +175,53 @@ describe('syncEngine environment guard', () => {
         configurable: true,
       });
     }
+  });
+});
+
+describe('syncEngine: no borra datos locales pendientes durante reconciliación', () => {
+  beforeEach(async () => {
+    await db.delete();
+    await db.open();
+  });
+
+  it('reconcileDeletes conserva productos agregados localmente aunque el snapshot pendingIds esté viejo', async () => {
+    const businessId = generateUUID();
+    const existingId = generateUUID();
+    const newLocalId = generateUUID();
+
+    await db.products.bulkPut([
+      { id: existingId, business_id: businessId, name: 'Existente', updated_at: '2026-01-01T00:00:00.000Z' },
+      { id: newLocalId, business_id: businessId, name: 'Nuevo local', updated_at: '2026-01-02T00:00:00.000Z' },
+    ]);
+    await db.pending_operations.add(buildOutboxOp('ADD_PRODUCT', { id: newLocalId, business_id: businessId, name: 'Nuevo local' }, businessId));
+
+    const stalePendingIds = new Set([existingId]);
+    await reconcileDeletes(db.products, businessId, [{ id: existingId }], (item) => stalePendingIds.has(item.id));
+
+    const ids = (await db.products.where('business_id').equals(businessId).toArray()).map((p) => p.id).sort();
+    expect(ids).toEqual([existingId, newLocalId].sort());
+  });
+
+  it('safeSyncTable conserva registros locales pendientes aunque el snapshot pendingIds esté viejo', async () => {
+    const businessId = generateUUID();
+    const serverId = generateUUID();
+    const newLocalId = generateUUID();
+
+    await db.clientes.bulkPut([
+      { id: serverId, business_id: businessId, name: 'Servidor' },
+      { id: newLocalId, business_id: businessId, name: 'Nuevo local' },
+    ]);
+    await db.pending_operations.add(buildOutboxOp('ADD_CUSTOMER', { id: newLocalId, business_id: businessId, name: 'Nuevo local' }, businessId));
+
+    const stalePendingIds = new Set();
+    await safeSyncTable(
+      db.clientes,
+      [{ id: serverId, business_id: businessId, name: 'Servidor' }],
+      (item) => stalePendingIds.has(item.id),
+      (item) => item.business_id === businessId,
+    );
+
+    const ids = (await db.clientes.where('business_id').equals(businessId).toArray()).map((r) => r.id).sort();
+    expect(ids).toEqual([serverId, newLocalId].sort());
   });
 });

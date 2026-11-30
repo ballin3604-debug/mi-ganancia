@@ -1388,7 +1388,12 @@ async function processOperation(op, businessId) {
 // looks "missing from the server" and gets wiped, silently collapsing local
 // history down to whatever the last fetch window covered. It also guards
 // against deleting another business's cached rows on a shared device.
-async function safeSyncTable(table, serverData, isPendingFn, isEligibleFn = () => true) {
+export async function safeSyncTable(table, serverData, isPendingFn, isEligibleFn = () => true) {
+  // Snapshot en vivo: el pendingIds armado al inicio del sync puede quedar
+  // viejo si el usuario agregó datos mientras el sync estaba en curso.
+  const livePendingIds = await getLivePendingRecordIds();
+  const isPending = (item) => isPendingFn(item) || livePendingIds.has(item.id);
+
   await db.transaction('rw', table, async () => {
     const localRecords = await table.toArray();
     const serverKeys = new Set(serverData.map((item) => item.id));
@@ -1412,14 +1417,14 @@ async function safeSyncTable(table, serverData, isPendingFn, isEligibleFn = () =
 
     // Delete local records that are not on the server and are not pending sync
     const recordsToDelete = localRecords.filter(
-      (item) => isEligibleFn(item) && !serverKeys.has(item.id) && !isPendingFn(item)
+      (item) => isEligibleFn(item) && !serverKeys.has(item.id) && !isPending(item)
     );
     if (recordsToDelete.length > 0) {
       await table.bulkDelete(recordsToDelete.map((r) => r.id));
     }
 
     // Upsert server records that are not pending sync
-    const recordsToPut = serverData.filter((item) => !isPendingFn(item));
+    const recordsToPut = serverData.filter((item) => !isPending(item));
     if (recordsToPut.length > 0) {
       await table.bulkPut(recordsToPut);
     }
@@ -1447,22 +1452,46 @@ async function fetchAll(buildQuery) {
 // Upsert SIN borrado (modo incremental: lo que no vino, NO se toca).
 async function upsertRows(table, rows, isPendingFn = () => false) {
   if (!rows || rows.length === 0) return;
-  const toPut = rows.filter((r) => !isPendingFn(r));
+  const livePendingIds = await getLivePendingRecordIds();
+  const toPut = rows.filter((r) => !isPendingFn(r) && !livePendingIds.has(r.id));
   if (toPut.length > 0) await table.bulkPut(toPut);
+}
+
+export async function getLivePendingRecordIds() {
+  const ops = await db.pending_operations.toArray();
+  const ids = new Set();
+  for (const op of ops) {
+    const p = op?.payload;
+    if (!p) continue;
+    if (p.id) ids.add(p.id);
+    if (p.client_generated_id) ids.add(p.client_generated_id);
+    // Protege productos referenciados por ops que aún no llegaron al servidor.
+    if (p.product_id) ids.add(p.product_id);
+    if (Array.isArray(p.p_items)) p.p_items.forEach((it) => it?.product_id && ids.add(it.product_id));
+    if (Array.isArray(p.items)) p.items.forEach((it) => it?.product_id && ids.add(it.product_id));
+    if (Array.isArray(p.affected_product_ids)) p.affected_product_ids.forEach((id) => id && ids.add(id));
+  }
+  return ids;
 }
 
 // Reconciliación de borrados: recibe SOLO ids del servidor y elimina locales
 // que ya no existen. Red de seguridad: si el servidor devolvió 0 filas pero
 // hay datos locales, no borra nada (posible error de red/RLS transitorio).
-async function reconcileDeletes(table, businessId, serverRows, isPendingFn = () => false) {
+export async function reconcileDeletes(table, businessId, serverRows, isPendingFn = () => false) {
   if (!serverRows) return;
   const local = await table.where('business_id').equals(businessId).toArray();
   if (serverRows.length === 0 && local.length > 0) {
     console.warn('[SyncEngine] Reconciliación omitida: el servidor devolvió 0 registros pero había datos locales. Se preservó la caché.');
     return;
   }
+  // Snapshot en vivo: entre el inicio del sync y este punto el usuario pudo
+  // agregar productos/registros (tienen pending op pero el pendingIds inicial
+  // no los incluye). Sin esto, la reconciliación los borra como "no en servidor".
+  const livePendingIds = await getLivePendingRecordIds();
   const serverIds = new Set(serverRows.map((r) => r.id));
-  const toDelete = local.filter((r) => !serverIds.has(r.id) && !isPendingFn(r));
+  const toDelete = local.filter((r) => (
+    !serverIds.has(r.id) && !isPendingFn(r) && !livePendingIds.has(r.id)
+  ));
   if (toDelete.length > 0) await table.bulkDelete(toDelete.map((r) => r.id));
 }
 
