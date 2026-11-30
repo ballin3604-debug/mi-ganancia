@@ -1,12 +1,23 @@
-// Corta el valor al min/max dado. Se usa en el onChange de inputs numéricos
-// controlados — el atributo HTML `max` por sí solo NO impide que el valor
-// llegue al estado ni al servidor, solo lo marca ":invalid" visualmente.
+// Limita el valor mientras se escribe sin romper el tipeo normal: no fuerza el
+// mínimo (escribir "1" puede ser el comienzo de "12") y, si se pasa del máximo,
+// recorta el último dígito en vez de saltar al máximo (escribir "11111" en un
+// campo de 4 dígitos deja "1111", no "9999"). Se usa en inputs numéricos
+// controlados porque el atributo HTML `max` no impide que el valor llegue al
+// estado ni al servidor, solo lo marca ":invalid" visualmente.
 export function clampNumberInput(value, { min = 0, max = Infinity } = {}) {
   if (value === '') return '';
-  const n = Number(value);
+  const raw = String(value);
+  if (!/^-?\d*[.,]?\d*$/.test(raw)) return '';
+  const n = Number(raw.replace(',', '.'));
   if (Number.isNaN(n)) return '';
-  if (n < min) return String(min);
-  if (n > max) return String(max);
+  if (n < 0 && min >= 0) return '';
+  if (Number.isFinite(max) && n > max) {
+    let trimmed = raw;
+    while (trimmed.length > 0 && Number(trimmed.replace(',', '.')) > max) {
+      trimmed = trimmed.slice(0, -1);
+    }
+    return trimmed;
+  }
   return value;
 }
 
@@ -18,7 +29,13 @@ export function clampIntegerInput(value, { min = 0, max = Infinity } = {}) {
   if (Number.isNaN(n)) return '';
   const rounded = Math.round(n);
   if (rounded < min) return String(min);
-  if (rounded > max) return String(max);
+  if (rounded > max) {
+    let trimmed = String(rounded);
+    while (trimmed.length > 0 && Number(trimmed) > max) {
+      trimmed = trimmed.slice(0, -1);
+    }
+    return trimmed;
+  }
   return String(rounded);
 }
 

@@ -113,6 +113,19 @@ describe('Inventario', () => {
     expect(screen.queryByText('Por reponer')).toBeNull();
   });
 
+  it('permite escribir 1 y no salta al máximo en unidades por paquete', async () => {
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
+
+    const input = screen.getByText('Unidades por paquete *').parentElement.querySelector('input');
+    fireEvent.change(input, { target: { value: '1' } });
+    expect(input.value).toBe('1');
+    fireEvent.change(input, { target: { value: '111' } });
+    expect(input.value).toBe('111');
+    fireEvent.change(input, { target: { value: '11111' } });
+    expect(input.value).toBe('1111');
+  });
+
   it('permite crear con cero paquetes y lo convierte a unidades al guardar', async () => {
     renderPage();
     fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
