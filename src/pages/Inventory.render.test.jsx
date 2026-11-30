@@ -126,6 +126,37 @@ describe('Inventario', () => {
     expect(input.value).toBe('1111');
   });
 
+  it('editar producto: permite escribir 1 y no salta al máximo en unidades del paquete', async () => {
+    state.products = [{
+      id: 'p-pack',
+      name: 'Agua Pack',
+      category: 'Bebidas',
+      price: 2,
+      stock: 12,
+      minStock: 5,
+      brand: '',
+      barcode: null,
+      isDish: false,
+      unit: 'Unidad',
+      unitLabel: 'Unidad',
+      packageSize: 6,
+      packPrice: 10,
+    }];
+
+    renderPage();
+    await waitFor(() => expect(screen.getAllByText('Agua Pack').length).toBeGreaterThan(0));
+    fireEvent.click(screen.getAllByText('Agua Pack')[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar Producto' }));
+
+    const input = screen.getByText('¿Cuántas unidades trae el paquete? *').parentElement.querySelector('input');
+    fireEvent.change(input, { target: { value: '1' } });
+    expect(input.value).toBe('1');
+    fireEvent.change(input, { target: { value: '111' } });
+    expect(input.value).toBe('111');
+    fireEvent.change(input, { target: { value: '11111' } });
+    expect(input.value).toBe('1111');
+  });
+
   it('permite crear con cero paquetes y lo convierte a unidades al guardar', async () => {
     renderPage();
     fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
