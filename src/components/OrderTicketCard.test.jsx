@@ -81,4 +81,39 @@ describe('OrderTicketCard', () => {
     expect(onModify).toHaveBeenCalledTimes(1);
     expect(onReceipt).toHaveBeenCalledTimes(1);
   });
+
+  it('oculta cancelar y modificar cuando modificationLocked es true pero conserva Ver recibo', () => {
+    const onReceipt = vi.fn();
+
+    render(
+      <OrderTicketCard
+        sale={{
+          id: 's4',
+          clientName: 'S/N',
+          paymentMethod: 'cash',
+          seller_name: 'Alan Rodríguez',
+          total: 124,
+          item_count: 3,
+          createdAt: new Date(Date.now() - 60 * 60000).toISOString(),
+        }}
+        number={2}
+        selected
+        modificationLocked
+        items={[
+          { id: 'i1', quantity: 1, productName: 'AMERICANA', price: 40, subtotal: 40 },
+        ]}
+        paymentMeta={{ label: 'Efectivo', icon: 'cash' }}
+        onSelect={() => {}}
+        onCancel={() => {}}
+        onModify={() => {}}
+        onReceipt={onReceipt}
+      />
+    );
+
+    expect(screen.queryByRole('button', { name: /Cancelar pedido/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Modificar \/ quitar/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/Plazo de 30 min vencido/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Ver recibo/i }));
+    expect(onReceipt).toHaveBeenCalledTimes(1);
+  });
 });

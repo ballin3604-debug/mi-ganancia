@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { db, generateUUID } from './localDb';
 import {
   registerSale, getSaleById, getSaleItems,
-  updateSale, cancelSale, getSaleChangesAll,
+  updateSale, cancelSale, updateSalePaymentMethod, getSaleChangesAll,
 } from './sales';
 import { getPendingOperations } from './syncEngine';
 
@@ -305,5 +305,46 @@ describe('sales offline flow', () => {
     const cancelOp = pending.find((entry) => entry.operation_type === 'CANCEL_SALE');
     expect(cancelOp).toBeDefined();
     expect(cancelOp.payload.restock).toBe(false);
+  });
+
+  it('bloquea al cajero editar, cancelar o cambiar pago pasados 30 minutos pero permite al dueño', async () => {
+    const businessId = generateUUID();
+    const cashierId = generateUUID();
+    const ownerId = generateUUID();
+    await db.profiles.bulkAdd([
+      { id: cashierId, business_id: businessId, role: 'cashier' },
+      { id: ownerId, business_id: businessId, role: 'owner' },
+    ]);
+    const product = makeProduct({ business_id: businessId });
+    await db.products.add(product);
+
+    const saleId = await registerSale(
+      businessId, cashierId, [makeCartItem(product, 2)], '', '', 'cash', 'Cajera', {}
+    );
+    const [item] = await getSaleItems(businessId, saleId);
+
+    const expiredAt = new Date(Date.now() - 31 * 60 * 1000).toISOString();
+    await db.sales.update(saleId, { created_at: expiredAt });
+
+    await expect(
+      updateSale(businessId, cashierId, saleId, [{ ...item, quantity: 3 }], { userRole: 'cashier' })
+    ).rejects.toThrow(/30 minutos/);
+
+    await expect(
+      cancelSale(businessId, cashierId, saleId, { userRole: 'cashier' })
+    ).rejects.toThrow(/30 minutos/);
+
+    await expect(
+      updateSalePaymentMethod(businessId, cashierId, saleId, 'qr', {}, { userRole: 'cashier' })
+    ).rejects.toThrow(/30 minutos/);
+
+    await updateSalePaymentMethod(businessId, ownerId, saleId, 'qr', {}, { userRole: 'owner' });
+    expect((await getSaleById(businessId, saleId)).paymentMethod).toBe('qr');
+
+    await updateSale(businessId, ownerId, saleId, [{ ...item, quantity: 3 }], { userRole: 'owner' });
+    expect((await getSaleById(businessId, saleId)).total).toBe(30);
+
+    await cancelSale(businessId, ownerId, saleId, { userRole: 'owner' });
+    expect((await getSaleById(businessId, saleId)).status).toBe('cancelled');
   });
 });

@@ -54,6 +54,7 @@ export default function OrderEditModal({
   saving = false,
   error = '',
   initialCancel = false,
+  modificationLocked = false,
   onClose,
   onSave,
   onCancelOrder,
@@ -191,6 +192,10 @@ export default function OrderEditModal({
 
   function handleSave() {
     setLocalError('');
+    if (modificationLocked) {
+      setLocalError('Pasaron más de 30 minutos desde el pedido. Solo el dueño puede modificarlo.');
+      return;
+    }
     if (lines.length === 0) {
       setLocalError('El pedido necesita al menos un producto. Si quieres anularlo, usa “Cancelar pedido”.');
       return;
@@ -200,6 +205,10 @@ export default function OrderEditModal({
 
   function handleCancel() {
     setLocalError('');
+    if (modificationLocked) {
+      setLocalError('Pasaron más de 30 minutos desde el pedido. Solo el dueño puede cancelarlo.');
+      return;
+    }
     onCancelOrder(cancelReason.trim(), restock);
   }
 
@@ -208,7 +217,10 @@ export default function OrderEditModal({
     ? saleDate.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })
     : '';
   const orderLabel = saleNumber ? `#${String(saleNumber).padStart(4, '0')}` : '';
-  const errorMessage = localError || error;
+  const lockedMessage = modificationLocked
+    ? 'Pasaron más de 30 minutos desde el pedido. Solo el dueño puede modificarlo o cancelarlo.'
+    : '';
+  const errorMessage = localError || error || lockedMessage;
 
   return (
     <div
@@ -389,7 +401,7 @@ export default function OrderEditModal({
                 <button
                   type="button"
                   onClick={handleCancel}
-                  disabled={saving || loading}
+                  disabled={saving || loading || modificationLocked}
                   className="flex flex-[1.4] items-center justify-center gap-1.5 rounded-2xl bg-[var(--mg-danger)] py-3 text-xs font-black text-white shadow-md active:scale-95 disabled:opacity-50"
                 >
                   {saving ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <AppIcon name="cancelar" size={14} color="#fff" />}
@@ -551,7 +563,8 @@ export default function OrderEditModal({
                 <button
                   type="button"
                   onClick={() => setCancelMode(true)}
-                  className="flex min-h-[36px] items-center gap-1 rounded-xl border border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] px-2.5 py-1.5 text-[11px] font-black text-[var(--mg-danger)] active:scale-95"
+                  disabled={saving || modificationLocked}
+                  className="flex min-h-[36px] items-center gap-1 rounded-xl border border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] px-2.5 py-1.5 text-[11px] font-black text-[var(--mg-danger)] active:scale-95 disabled:opacity-50"
                 >
                   <AppIcon name="cancelar" size={13} /> Cancelar pedido
                 </button>
@@ -568,7 +581,7 @@ export default function OrderEditModal({
                 <button
                   type="button"
                   onClick={handleSave}
-                  disabled={saving || loading || lines.length === 0}
+                  disabled={saving || loading || lines.length === 0 || modificationLocked}
                   className="flex flex-[1.4] items-center justify-center gap-1.5 rounded-2xl bg-[var(--mg-brand)] py-3 text-xs font-black text-[var(--mg-brand-contrast)] shadow-md active:scale-95 disabled:opacity-50"
                 >
                   {saving ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <AppIcon name="guardar" size={14} />}

@@ -46,6 +46,7 @@ import OrderEditModal from '../components/OrderEditModal';
 import { OrderChangeBadge, getOrderChangeMeta } from '../components/OrderChangeBadge';
 import { ConfirmModal } from '../components/settings/ConfirmModal';
 import PaymentChangeModal from '../components/PaymentChangeModal';
+import { canModifySaleByRole } from '../utils/saleWindow';
 
 function formatBs(amount) {
   return `Bs ${Number(amount || 0).toFixed(2)}`;
@@ -196,6 +197,7 @@ export default function Sales() {
   const [noticeModal, setNoticeModal] = useState(null);
   const [paymentChangeSale, setPaymentChangeSale] = useState(null);
   const [savingPaymentChange, setSavingPaymentChange] = useState(false);
+  const [nowTick, setNowTick] = useState(() => Date.now());
   const [paymentRequiredHint, setPaymentRequiredHint] = useState(false);
   const [cartOpen, setCartOpen] = useState(true);
   // En escritorio el panel del carrito vive a la derecha; en móvil se abre
@@ -369,6 +371,15 @@ export default function Sales() {
       window.removeEventListener('pagehide', flush);
     };
   }, [businessId, user?.uid]);
+
+  useEffect(() => {
+    if (activeTab !== 'pedidos' && activeTab !== 'auditoria' && !editingOrder && !paymentChangeSale) {
+      return undefined;
+    }
+    setNowTick(Date.now());
+    const timer = window.setInterval(() => setNowTick(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, [activeTab, editingOrder, paymentChangeSale]);
 
   useEffect(() => {
     if (!businessId) return;
@@ -1318,6 +1329,13 @@ export default function Sales() {
   }, [products, stockMap, editingBranchId, hasBranchRows]);
 
   async function openOrderEditor(sale, { cancel = false } = {}) {
+    if (!canModifySaleByRole(sale, role)) {
+      setOrderFlash({
+        tone: 'danger',
+        text: 'Pasaron más de 30 minutos desde el pedido. Solo el dueño puede modificarlo o cancelarlo.',
+      });
+      return;
+    }
     setOrderFlash(null);
     setEditError('');
     setEditCancelMode(!!cancel);
@@ -1345,10 +1363,14 @@ export default function Sales() {
 
   async function handleSaveOrder(lines, reason) {
     if (!editingOrder) return;
+    if (!canModifySaleByRole(editingOrder, role)) {
+      setEditError('Pasaron más de 30 minutos desde el pedido. Solo el dueño puede modificarlo.');
+      return;
+    }
     setEditSaving(true);
     setEditError('');
     try {
-      const result = await updateSale(businessId, user?.uid, editingOrder.id, lines, { reason });
+      const result = await updateSale(businessId, user?.uid, editingOrder.id, lines, { reason, userRole: role });
       const number = saleNumberById[editingOrder.id];
       setOrderFlash({
         tone: 'success',
@@ -1366,10 +1388,14 @@ export default function Sales() {
 
   async function handleCancelOrder(reason, restock = true) {
     if (!editingOrder) return;
+    if (!canModifySaleByRole(editingOrder, role)) {
+      setEditError('Pasaron más de 30 minutos desde el pedido. Solo el dueño puede cancelarlo.');
+      return;
+    }
     setEditSaving(true);
     setEditError('');
     try {
-      await cancelSale(businessId, user?.uid, editingOrder.id, { reason, restock });
+      await cancelSale(businessId, user?.uid, editingOrder.id, { reason, restock, userRole: role });
       const number = saleNumberById[editingOrder.id];
       setOrderFlash({
         tone: 'danger',
@@ -1392,11 +1418,30 @@ export default function Sales() {
   function handleChangeAuditPayment(ticket) {
     const sale = ticket?.raw;
     if (!sale || !businessId) return;
+    if (!canModifySaleByRole(sale, role)) {
+      setNoticeModal({
+        title: 'Plazo vencido',
+        message: 'Pasaron más de 30 minutos desde la venta. Solo el dueño puede cambiar el método de pago.',
+        tone: 'warning',
+        icon: 'reloj',
+      });
+      return;
+    }
     setPaymentChangeSale(sale);
   }
 
   async function handleConfirmPaymentChange(method, amounts) {
     if (!paymentChangeSale || !businessId || savingPaymentChange) return;
+    if (!canModifySaleByRole(paymentChangeSale, role)) {
+      setPaymentChangeSale(null);
+      setNoticeModal({
+        title: 'Plazo vencido',
+        message: 'Pasaron más de 30 minutos desde la venta. Solo el dueño puede cambiar el método de pago.',
+        tone: 'warning',
+        icon: 'reloj',
+      });
+      return;
+    }
     const current = paymentChangeSale.paymentMethod || 'cash';
     if (method === current && method !== 'mixto') {
       setPaymentChangeSale(null);
@@ -1404,7 +1449,7 @@ export default function Sales() {
     }
     setSavingPaymentChange(true);
     try {
-      await updateSalePaymentMethod(businessId, user?.uid, paymentChangeSale.id, method, amounts);
+      await updateSalePaymentMethod(businessId, user?.uid, paymentChangeSale.id, method, amounts, { userRole: role });
       setPaymentChangeSale(null);
     } catch (err) {
       console.error(err);
@@ -2612,6 +2657,7 @@ export default function Sales() {
                           items={itemsBySaleId[sale.id] || []}
                           changesCount={changesBySaleId[sale.id] || 0}
                           selected={selectedOrderId === sale.id}
+                          modificationLocked={!canModifySaleByRole(sale, role, nowTick)}
                           paymentMeta={METHOD_META[sale.paymentMethod] || METHOD_META.cash}
                           onSelect={() => setSelectedOrderId((current) => current === sale.id ? null : sale.id)}
                           onCancel={() => openOrderEditor(sale, { cancel: true })}
@@ -2783,6 +2829,7 @@ export default function Sales() {
                   state: { saleNumber: saleNumberById[t.raw.id] },
                 })}
                 onChangePayment={handleChangeAuditPayment}
+                canChangePayment={(t) => canModifySaleByRole(t.raw || t, role, nowTick)}
                 onReprint={handleReprintTicket}
               />
             </div>
@@ -3054,6 +3101,7 @@ export default function Sales() {
           saving={editSaving}
           error={editError}
           initialCancel={editCancelMode}
+          modificationLocked={!canModifySaleByRole(editingOrder, role, nowTick)}
           onClose={closeOrderEditor}
           onSave={handleSaveOrder}
           onCancelOrder={handleCancelOrder}

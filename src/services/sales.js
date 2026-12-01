@@ -4,6 +4,7 @@ import { forceProductRefresh } from './products';
 import { notifyIncomeChanges } from './expenses';
 import { notifyBranchStock } from './branchStock';
 import { calculateBaseQuantity, validateSellSelection } from '../utils/presentations';
+import { canModifySaleByRole } from '../utils/saleWindow';
 
 function mapSale(s) {
   if (!s) return s;
@@ -395,6 +396,24 @@ function buildOrderChange({
   };
 }
 
+async function resolveActorRole(userId, businessId, fallbackRole) {
+  if (userId) {
+    const profile = await db.profiles.get(userId);
+    if (profile && profile.business_id === businessId) {
+      return profile.role === 'cashier' ? 'cashier' : 'owner';
+    }
+  }
+  if (fallbackRole === 'owner' || fallbackRole === 'cashier') return fallbackRole;
+  return 'cashier';
+}
+
+async function assertSaleEditWindow(sale, userId, businessId, options, message) {
+  const actorRole = await resolveActorRole(userId, businessId, options?.userRole);
+  if (!canModifySaleByRole(sale, actorRole)) {
+    throw new Error(message);
+  }
+}
+
 export async function updateSale(businessId, userId, saleId, lines, options = {}) {
   if (!businessId || !saleId || !Array.isArray(lines) || lines.length === 0) {
     throw new Error('El pedido necesita al menos un producto.');
@@ -408,7 +427,7 @@ export async function updateSale(businessId, userId, saleId, lines, options = {}
   }
 
   let result;
-  await db.transaction('rw', db.sales, db.sale_items, db.products, db.branch_stock, db.pending_operations, db.sale_changes, async () => {
+  await db.transaction('rw', db.sales, db.sale_items, db.products, db.branch_stock, db.pending_operations, db.sale_changes, db.profiles, async () => {
     const sale = await db.sales.get(saleId);
     if (!sale || sale.business_id !== businessId) {
       throw new Error('El pedido ya no está disponible en este negocio.');
@@ -416,6 +435,13 @@ export async function updateSale(businessId, userId, saleId, lines, options = {}
     if (sale.status === 'cancelled') {
       throw new Error('Este pedido ya fue cancelado.');
     }
+    await assertSaleEditWindow(
+      sale,
+      userId,
+      businessId,
+      options,
+      'Pasaron más de 30 minutos desde el pedido; solo el dueño puede modificarlo.'
+    );
 
     const existing = await db.sale_items.where('sale_id').equals(saleId).toArray();
     const existingById = new Map(existing.map((item) => [item.id, item]));
@@ -618,7 +644,7 @@ export async function cancelSale(businessId, userId, saleId, options = {}) {
   const restock = options.restock !== false;
   const now = new Date().toISOString();
   let result;
-  await db.transaction('rw', db.sales, db.sale_items, db.products, db.branch_stock, db.pending_operations, db.sale_changes, async () => {
+  await db.transaction('rw', db.sales, db.sale_items, db.products, db.branch_stock, db.pending_operations, db.sale_changes, db.profiles, async () => {
     const sale = await db.sales.get(saleId);
     if (!sale || sale.business_id !== businessId) {
       throw new Error('El pedido ya no está disponible en este negocio.');
@@ -626,6 +652,13 @@ export async function cancelSale(businessId, userId, saleId, options = {}) {
     if (sale.status === 'cancelled') {
       throw new Error('Este pedido ya fue cancelado.');
     }
+    await assertSaleEditWindow(
+      sale,
+      userId,
+      businessId,
+      options,
+      'Pasaron más de 30 minutos desde el pedido; solo el dueño puede cancelarlo.'
+    );
 
     const items = await db.sale_items.where('sale_id').equals(saleId).toArray();
     const baseByProduct = new Map();
@@ -711,7 +744,7 @@ export async function cancelSale(businessId, userId, saleId, options = {}) {
   return result;
 }
 
-export async function updateSalePaymentMethod(businessId, userId, saleId, paymentMethod, amounts = {}) {
+export async function updateSalePaymentMethod(businessId, userId, saleId, paymentMethod, amounts = {}, options = {}) {
   if (!businessId || !saleId) {
     throw new Error('No se indicó qué venta actualizar.');
   }
@@ -722,7 +755,7 @@ export async function updateSalePaymentMethod(businessId, userId, saleId, paymen
 
   const now = new Date().toISOString();
   let result;
-  await db.transaction('rw', db.sales, db.pending_operations, async () => {
+  await db.transaction('rw', db.sales, db.pending_operations, db.profiles, async () => {
     const sale = await db.sales.get(saleId);
     if (!sale || sale.business_id !== businessId) {
       throw new Error('La venta no está disponible en este negocio.');
@@ -730,6 +763,13 @@ export async function updateSalePaymentMethod(businessId, userId, saleId, paymen
     if (sale.status === 'cancelled') {
       throw new Error('No se puede cambiar el pago de una venta cancelada.');
     }
+    await assertSaleEditWindow(
+      sale,
+      userId,
+      businessId,
+      options,
+      'Pasaron más de 30 minutos desde la venta; solo el dueño puede cambiar el método de pago.'
+    );
 
     const total = Number(sale.total || 0);
     const montoEfectivo = method === 'mixto'

@@ -7,6 +7,7 @@ import { formatBs } from '../utils/currency';
 import { printReceipt } from '../components/Receipt';
 import { getPrintAgentConfig, printSaleTickets } from '../services/printAgent';
 import { AppIcon } from '../components/icons';
+import { canModifySaleByRole } from '../utils/saleWindow';
 
 function getPaymentMethodShort(method) {
   if (method === 'qr') return 'QR';
@@ -21,13 +22,19 @@ export default function ReceiptView() {
   const { saleId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const { businessId, user } = useAuth();
+  const { businessId, user, role } = useAuth();
   const { business, settings, sectorConfig, tipoNegocio } = useBusiness();
   const [sale, setSale] = useState(null);
   const [items, setItems] = useState([]);
   const [saleNumber, setSaleNumber] = useState(null);
   const [loading, setLoading] = useState(true);
   const [updatingPayment, setUpdatingPayment] = useState(false);
+  const [nowTick, setNowTick] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowTick(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (!businessId || !saleId) { setLoading(false); return; }
@@ -160,6 +167,10 @@ export default function ReceiptView() {
 
   async function handleChangePayment(nextMethod) {
     if (!businessId || !sale?.id || updatingPayment) return;
+    if (!canModifySaleByRole(sale, role)) {
+      alert('Pasaron más de 30 minutos desde la venta; solo el dueño puede cambiar el método de pago.');
+      return;
+    }
     if (sale.paymentMethod === nextMethod) return;
     let amounts = {};
     if (nextMethod === 'mixto') {
@@ -171,7 +182,7 @@ export default function ReceiptView() {
     }
     setUpdatingPayment(true);
     try {
-      await updateSalePaymentMethod(businessId, user?.uid, sale.id, nextMethod, amounts);
+      await updateSalePaymentMethod(businessId, user?.uid, sale.id, nextMethod, amounts, { userRole: role });
       const refreshed = await getSaleById(businessId, sale.id);
       if (refreshed) setSale(refreshed);
     } catch (err) {
@@ -183,6 +194,7 @@ export default function ReceiptView() {
 
   const showQr = (settings?.show_qr ?? settings?.showQrOnTicket ?? true) && !!settings?.qrData;
   const totalQty = items.reduce((sum, it) => sum + Number(it.quantity || 0), 0);
+  const canChangePayment = canModifySaleByRole(sale, role, nowTick);
 
   return (
     <div className="mx-auto pb-28 space-y-3 sm:p-6 sm:max-w-[380px]">
@@ -312,33 +324,42 @@ export default function ReceiptView() {
       {!isSaleCancelled(sale) && (
         <div className="mx-4 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 sm:mx-0">
           <p className="text-xs font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Cambiar método de pago</p>
-          <p className="mt-1 text-[11px] font-semibold text-[var(--mg-text-secondary)]">
-            Si el cajero se equivocó, corrige el método aquí.
-          </p>
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            {[
-              { id: 'cash', label: 'Efectivo' },
-              { id: 'qr', label: 'QR' },
-              { id: 'mixto', label: 'Mixto' },
-            ].map((option) => {
-              const active = sale.paymentMethod === option.id;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  disabled={updatingPayment}
-                  onClick={() => handleChangePayment(option.id)}
-                  className={`min-h-[42px] rounded-xl border px-2 py-2 text-xs font-extrabold transition-all ${
-                    active
-                      ? 'border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]'
-                      : 'border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)] hover:border-[var(--mg-border-hover)]'
-                  } ${updatingPayment ? 'opacity-60' : ''}`}
-                >
-                  {updatingPayment && active ? '...' : option.label}
-                </button>
-              );
-            })}
-          </div>
+          {canChangePayment ? (
+            <>
+              <p className="mt-1 text-[11px] font-semibold text-[var(--mg-text-secondary)]">
+                Si el cajero se equivocó, corrige el método aquí.
+              </p>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                {[
+                  { id: 'cash', label: 'Efectivo' },
+                  { id: 'qr', label: 'QR' },
+                  { id: 'mixto', label: 'Mixto' },
+                ].map((option) => {
+                  const active = sale.paymentMethod === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      disabled={updatingPayment}
+                      onClick={() => handleChangePayment(option.id)}
+                      className={`min-h-[42px] rounded-xl border px-2 py-2 text-xs font-extrabold transition-all ${
+                        active
+                          ? 'border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]'
+                          : 'border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)] hover:border-[var(--mg-border-hover)]'
+                      } ${updatingPayment ? 'opacity-60' : ''}`}
+                    >
+                      {updatingPayment && active ? '...' : option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-[var(--mg-text-muted)]">
+              <AppIcon name="reloj" size={13} />
+              Pasaron más de 30 minutos desde la venta. Solo el dueño puede cambiar el método de pago.
+            </p>
+          )}
         </div>
       )}
     </div>

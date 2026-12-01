@@ -8,7 +8,7 @@ import EmptyState from './ui/EmptyState';
 // Auditoría de ventas: lista completa de tickets agrupada por cajero,
 // sin filtros. A la izquierda N° de ticket + fecha y hora,
 // a la derecha el monto con icono de billete.
-export function AuditSalesList({ sales, businessName = '', onSelectSale, onChangePayment, onReprint, showHeader = true }) {
+export function AuditSalesList({ sales, businessName = '', onSelectSale, onChangePayment, canChangePayment, onReprint, showHeader = true }) {
   const groups = useMemo(() => {
     const map = new Map();
     (sales || []).forEach((s) => {
@@ -109,7 +109,7 @@ export function AuditSalesList({ sales, businessName = '', onSelectSale, onChang
                           <AppIcon name="qr" size={14} />
                         </span>
                       )}
-                      {onChangePayment && (
+                      {onChangePayment && (!canChangePayment || canChangePayment(sale)) && (
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); onChangePayment(sale); }}

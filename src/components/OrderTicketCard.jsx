@@ -21,6 +21,7 @@ export default function OrderTicketCard({
   items = [],
   changesCount = 0,
   selected = false,
+  modificationLocked = false,
   paymentMeta,
   onSelect,
   onCancel,
@@ -170,8 +171,13 @@ export default function OrderTicketCard({
                 <AppIcon name="alerta" size={10} /> Stock no devuelto
               </span>
             ) : null}
+            {!cancelled && modificationLocked ? (
+              <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-2 py-1 text-[10px] font-bold text-[var(--mg-text-muted)]">
+                <AppIcon name="reloj" size={11} /> Plazo de 30 min vencido · Solo dueño
+              </span>
+            ) : null}
             <div className="ml-auto flex flex-wrap items-center gap-2">
-              {!cancelled ? (
+              {!cancelled && !modificationLocked ? (
                 <>
                   <button
                     type="button"
