@@ -25,28 +25,38 @@ function CardImage({ imageData, name, large = false }) {
   );
 }
 
-export function StockLabel({ stock, minStock, isDish, isAvailable = true, size = 'sm' }) {
-  const pill = size === 'md'
-    ? 'mt-2 px-2.5 py-1 text-xs'
-    : 'mt-1.5 px-2 py-0.5 text-[10px]';
+export function StockLabel({ stock, minStock, isDish, isAvailable = true, size = 'sm', overlay = false }) {
+  const pill = overlay
+    ? 'px-2.5 py-1 text-xs backdrop-blur-md shadow-sm'
+    : size === 'md'
+      ? 'mt-2 px-2.5 py-1 text-xs'
+      : 'mt-1.5 px-2 py-0.5 text-[10px]';
   const isOut = Number(stock || 0) <= 0;
-  if (isAvailable === false || isOut) {
-    return (
-      <span className={`inline-flex items-center rounded-full border font-black bg-[var(--mg-danger-bg)] text-[var(--mg-danger)] border-[var(--mg-danger-border)] ${pill}`}>
-        {isDish ? '🍽️ Agotado' : 'Sin stock'}
-      </span>
-    );
-  }
-
   const isLow = !isOut && Number(stock) <= (minStock || 5);
 
-  const styles = isLow
-    ? 'bg-[var(--mg-warning-bg)] text-[var(--mg-warning)] border-[var(--mg-gold-border)]'
-    : 'bg-[var(--mg-success-bg)] text-[var(--mg-success-text)] border-[var(--mg-success-border)]';
+  let styles = 'bg-[var(--mg-success-bg)] text-[var(--mg-success-text)] border-[var(--mg-success-border)]';
+  if (isAvailable === false || isOut) {
+    styles = 'bg-[var(--mg-danger-bg)] text-[var(--mg-danger)] border-[var(--mg-danger-border)]';
+  } else if (isLow) {
+    styles = 'bg-[var(--mg-warning-bg)] text-[var(--mg-warning)] border-[var(--mg-gold-border)]';
+  }
+
+  const text = isAvailable === false || isOut
+    ? (isDish ? (overlay ? 'Agotado' : '🍽️ Agotado') : 'Sin stock')
+    : `Stock ${stock}`;
+
+  const badge = (
+    <span className={`inline-flex items-center gap-1.5 rounded-full border ${overlay ? 'font-semibold' : 'font-black'} ${pill} ${styles}`}>
+      {overlay && <span className="h-2 w-2 shrink-0 rounded-full bg-current opacity-85" aria-hidden="true" />}
+      {text}
+    </span>
+  );
+
+  if (!overlay) return badge;
 
   return (
-    <span className={`inline-flex items-center rounded-full border font-black ${pill} ${styles}`}>
-      {`Stock ${stock}`}
+    <span className="inline-flex rounded-full bg-[var(--mg-bg-surface)]/80">
+      {badge}
     </span>
   );
 }
@@ -55,11 +65,14 @@ export default function ProductCatalogCard({
   product,
   priceLabel,
   metaLabel,
+  topLeftBadge = null,
+  topRightBadge = null,
   selected,
   disabled,
   onSelect,
   actionArea,
   size = 'compact',
+  inlineAction = false,
   animateLayout = false,
 }) {
   const large = size === 'large';
@@ -81,15 +94,27 @@ export default function ProductCatalogCard({
         disabled={disabled}
         className="w-full text-left flex flex-col disabled:cursor-not-allowed"
       >
-        <div className="aspect-[4/3] w-full overflow-hidden bg-[var(--mg-bg-elevated)] border-b border-[var(--mg-separator)] flex items-center justify-center p-2">
+        <div className="relative aspect-[4/3] w-full overflow-hidden bg-[var(--mg-bg-elevated)] border-b border-[var(--mg-separator)] flex items-center justify-center p-2">
           <CardImage imageData={product.imageData} name={product.name} large={large} />
+          {topLeftBadge && (
+            <div className="pointer-events-none absolute left-2.5 top-2.5 z-10">
+              {topLeftBadge}
+            </div>
+          )}
+          {topRightBadge && (
+            <div className="pointer-events-none absolute right-2.5 top-2.5 z-10">
+              {topRightBadge}
+            </div>
+          )}
         </div>
 
-        <div className={large ? 'p-4 pr-16' : 'p-3 pr-11'}>
+        <div className={inlineAction ? 'px-4 pt-3.5 pb-1' : large ? 'p-4 pr-16' : 'p-3 pr-11'}>
           <p className={
-            large
-              ? 'min-h-[3.25rem] text-lg font-semibold leading-snug tracking-tight text-[var(--mg-text-primary)] line-clamp-2 transition-colors group-hover:text-[var(--mg-brand-text)]'
-              : 'min-h-[2.5rem] font-extrabold text-sm leading-snug tracking-tight text-[var(--mg-text-primary)] line-clamp-2 transition-colors group-hover:text-[var(--mg-brand-text)]'
+            inlineAction
+              ? 'text-base sm:text-[17px] font-black leading-snug tracking-tight text-[var(--mg-text-primary)] line-clamp-2 transition-colors group-hover:text-[var(--mg-brand-text)]'
+              : large
+                ? 'min-h-[3.25rem] text-lg font-semibold leading-snug tracking-tight text-[var(--mg-text-primary)] line-clamp-2 transition-colors group-hover:text-[var(--mg-brand-text)]'
+                : 'min-h-[2.5rem] font-extrabold text-sm leading-snug tracking-tight text-[var(--mg-text-primary)] line-clamp-2 transition-colors group-hover:text-[var(--mg-brand-text)]'
           }>
             {product.name}
           </p>
@@ -102,15 +127,36 @@ export default function ProductCatalogCard({
             </p>
           )}
 
-          <p className={`mt-1.5 tracking-tight text-[var(--mg-text-primary)] ${
-            large ? 'text-lg font-bold' : 'text-sm font-black'
-          }`}>{priceLabel}</p>
-          {metaLabel}
+          {!inlineAction && (
+            <>
+              <p className={`mt-1.5 tracking-tight text-[var(--mg-text-primary)] ${
+                large ? 'text-lg font-bold' : 'text-sm font-black'
+              }`}>{priceLabel}</p>
+              {metaLabel}
+            </>
+          )}
         </div>
       </button>
 
-      {actionArea && (
-        <div className={large ? 'absolute bottom-3.5 right-3.5' : 'absolute bottom-2.5 right-2.5'}>{actionArea}</div>
+      {inlineAction ? (
+        <div className="mt-auto flex items-center justify-between gap-2 px-4 pb-3.5 pt-1.5">
+          <button
+            type="button"
+            onClick={onSelect}
+            disabled={disabled}
+            className="min-w-0 flex-1 text-left disabled:cursor-not-allowed"
+          >
+            <p className="truncate text-base sm:text-[17px] font-black tracking-tight tabular-nums text-[var(--mg-text-primary)]">
+              {priceLabel}
+            </p>
+            {metaLabel}
+          </button>
+          {actionArea && <div className="shrink-0">{actionArea}</div>}
+        </div>
+      ) : (
+        actionArea && (
+          <div className={large ? 'absolute bottom-3.5 right-3.5' : 'absolute bottom-2.5 right-2.5'}>{actionArea}</div>
+        )
       )}
     </motion.div>
   );

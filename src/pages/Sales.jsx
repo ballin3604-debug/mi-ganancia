@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext';
 import { getProducts, subscribeToProducts } from '../services/products';
-import ProductCatalogCard from '../components/ProductCatalogCard';
+import ProductCatalogCard, { StockLabel } from '../components/ProductCatalogCard';
 import ProductAvailabilityMeta from '../components/ProductAvailabilityMeta';
 import ProductListRow, { RowAddButton } from '../components/ProductListRow';
 import PillScroller from '../components/PillScroller';
@@ -31,7 +31,7 @@ import { useBranchStocks } from '../hooks/useBranchStocks';
 import BarcodeScanner from '../components/BarcodeScanner';
 import PresentationPicker from '../components/PresentationPicker';
 import { useBranches } from '../context/BranchContext';
-import { getSellOptions, defaultSellOption, presShortLabel } from '../utils/presentations';
+import { getSellOptions, defaultSellOption, presShortLabel, getAvailablePackages } from '../utils/presentations';
 import { readCategoryFilter, saveCategoryFilter } from '../utils/categoryPreference';
 import { AppIcon, getCategoryIconName } from '../components/icons';
 import { BranchSelect } from '../components/BranchSelect';
@@ -499,7 +499,7 @@ export default function Sales() {
   const [registering, setRegistering] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(null);
   const [printNotice, setPrintNotice] = useState(null);
-  const [paymentMethod, setPaymentMethod] = useState('cash');
+  const [paymentMethod, setPaymentMethod] = useState('');
   const [customers, setCustomers] = useState([]);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [typedClientName, setTypedClientName] = useState('');
@@ -641,7 +641,7 @@ export default function Sales() {
         });
 
         setCart(restoredCart);
-        setPaymentMethod(draft.paymentMethod || 'cash');
+        setPaymentMethod(draft.paymentMethod || '');
         setTypedClientName(draft.typedClientName || '');
         setIsCustomClient(!!draft.isCustomClient);
         if (draft.selectedCustomerId) {
@@ -2231,7 +2231,7 @@ export default function Sales() {
     if (paymentMethod === 'fiado') {
       if (!hasReceivables) {
         alert('El fiado solo está disponible para agencias de licorería.');
-        setPaymentMethod('cash');
+        setPaymentMethod('');
         return;
       }
       const fiadoClient = (selectedCustomer?.name || typedClientName).trim();
@@ -3117,6 +3117,7 @@ export default function Sales() {
                   const packOpt = options.find((option) => option.factor > 1);
                   const unitOpt = options.find((option) => option.factor === 1);
                   const hasPack = !!packOpt;
+                  const availablePackages = hasPack ? getAvailablePackages(product.stock, packOpt.factor) : 0;
                   const usedBase = productUsedBase(product.id);
                   const maxed = usedBase >= product.stock;
                   const isPortionDish = isPortionMenu(product, options);
@@ -3147,7 +3148,7 @@ export default function Sales() {
                       disabled={maxed}
                       title="Elegir porción"
                       aria-label="Elegir porción"
-                      className="relative flex h-11 items-center justify-center rounded-xl bg-[var(--mg-brand)] px-3 text-[11px] font-black text-[var(--mg-brand-contrast)] shadow-sm transition-all hover:bg-[var(--mg-brand-hover)] active:scale-90 disabled:opacity-40"
+                      className="relative flex h-10 sm:h-9 items-center justify-center rounded-xl bg-[var(--mg-brand)] px-3.5 text-xs font-bold text-[var(--mg-brand-contrast)] shadow-sm transition-all hover:bg-[var(--mg-brand-hover)] active:scale-90 disabled:opacity-40"
                     >
                       Elegir
                       {portionCount > 0 && (
@@ -3202,18 +3203,38 @@ export default function Sales() {
                         <ProductCatalogCard
                           product={product}
                           priceLabel={priceLabel}
-                          metaLabel={<ProductAvailabilityMeta product={product} packageOption={packOpt} showStock={showStock} size="md" />}
+                          topLeftBadge={showStock ? (
+                            <StockLabel
+                              stock={product.stock}
+                              minStock={product.minStock}
+                              isDish={product.isDish}
+                              isAvailable={product.isAvailable}
+                              overlay
+                            />
+                          ) : null}
+                          topRightBadge={showStock && hasPack ? (
+                            <span className="inline-flex rounded-full bg-[var(--mg-bg-surface)]/80">
+                              <span
+                                title={`${packOpt.label || 'Paquete'} x${packOpt.factor} · ${availablePackages} disponibles`}
+                                aria-label={`${availablePackages} ${packOpt.label || 'Paquete'} de ${packOpt.factor} disponibles`}
+                                className="inline-flex items-center rounded-full border border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] px-2.5 py-1 text-xs font-semibold tabular-nums text-[var(--mg-accent-text)] backdrop-blur-md shadow-sm"
+                              >
+                                📦 {availablePackages}
+                              </span>
+                            </span>
+                          ) : null}
                           selected={usedBase > 0}
                           disabled={maxed}
                           onSelect={() => handleProductTap(product)}
                           size="large"
+                          inlineAction
                           animateLayout
                           actionArea={
                             isPortionDish || inCart > 0 ? actionArea : (
                               <button
                                 type="button"
                                 onClick={() => handleProductTap(product)}
-                                className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--mg-brand)] text-xl font-black leading-none text-[var(--mg-brand-contrast)] shadow-sm active:scale-90"
+                                className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--mg-brand)] text-xl font-black leading-none text-[var(--mg-brand-contrast)] shadow-sm active:scale-90"
                               >
                                 +
                               </button>
@@ -3459,7 +3480,7 @@ export default function Sales() {
           setTypedClientName('');
           setSelectedCustomer(null);
           setIsCustomClient(false);
-          setPaymentMethod('cash');
+          setPaymentMethod('');
           setCashReceived('');
           setMixedCash('');
           setMixedQr('');
