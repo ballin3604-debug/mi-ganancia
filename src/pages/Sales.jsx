@@ -9,6 +9,7 @@ import ProductListRow, { RowAddButton } from '../components/ProductListRow';
 import CartItemRow from '../components/CartItemRow';
 import CheckoutSuccessModal from '../components/CheckoutSuccessModal';
 import NoticeModal from '../components/NoticeModal';
+import OrderTicketCard from '../components/OrderTicketCard';
 import PillScroller from '../components/PillScroller';
 import { AuditSalesList } from '../components/AuditSalesList';
 import {
@@ -96,148 +97,8 @@ function isValidISODate(value) {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
-function relativeOrderTime(value) {
-  const date = value?.toDate ? value.toDate() : new Date(value);
-  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '';
-  const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
-  if (minutes < 1) return 'Ahora';
-  if (minutes < 60) return `Hace ${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `Hace ${hours} h`;
-  return date.toLocaleDateString('es-BO', { day: 'numeric', month: 'short' });
-}
-
 const CUSTOM_CLIENT_VALUE = '__custom__';
 const RECENT_CATEGORY = 'Recientes';
-
-function OrderTicketCard({ sale, number, items = [], changesCount = 0, selected = false, paymentMeta, onSelect, onCancel, onModify, onReceipt }) {
-  const cancelled = sale.status === 'cancelled' || sale.status === 'voided';
-  const units = sale.item_count ?? items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
-  const displayNumber = number ? `#${String(number).padStart(4, '0')}` : '#----';
-  const clientName = sale.clientName || sale.client_name || 'Sin cliente';
-
-  return (
-    <article className={`overflow-hidden rounded-2xl border bg-[var(--mg-bg-surface)] transition-all ${selected ? 'border-[var(--mg-accent-border)] shadow-[var(--mg-shadow-md)]' : 'border-[var(--mg-border)] shadow-[var(--mg-shadow-sm)] hover:border-[var(--mg-border-hover)]'}`}>
-      <div className="grid grid-cols-[76px_minmax(0,1fr)] sm:grid-cols-[104px_minmax(0,1fr)]">
-        <div className="mg-orders-tile relative flex min-h-[112px] flex-col items-center justify-center gap-1 px-1 text-center text-[var(--mg-brand-contrast)] sm:min-h-[132px]">
-          <span className={`absolute inset-y-0 left-0 w-1.5 ${cancelled ? 'bg-[var(--mg-danger)]' : 'bg-[var(--mg-success)]'}`} />
-          <span className="text-[20px] font-black leading-none tracking-tight tabular-nums sm:text-2xl">{displayNumber}</span>
-          <span className="text-[8px] font-black uppercase tracking-[0.16em] opacity-70 sm:text-[9px]">Pedido</span>
-        </div>
-
-        <button
-          type="button"
-          onClick={onSelect}
-          aria-expanded={selected}
-          className="min-w-0 p-3 text-left transition-colors hover:bg-[var(--mg-bg-elevated)] sm:p-4"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="truncate text-[13px] font-black text-[var(--mg-text-primary)] sm:text-sm">{clientName}</p>
-              <p className="mt-0.5 text-[10px] font-semibold text-[var(--mg-text-muted)]">
-                {paymentMeta.label}{sale.seller_name || sale.sellerName ? ` · ${sale.seller_name || sale.sellerName}` : ''}
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-col items-end gap-1">
-              <span className="text-[10px] font-bold text-[var(--mg-text-muted)]">{relativeOrderTime(sale.createdAt || sale.created_at)}</span>
-              <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[8px] font-black uppercase tracking-wide ${cancelled ? 'border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] text-[var(--mg-danger)]' : 'border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]'}`}>
-                <span className="h-1.5 w-1.5 rounded-full bg-current" /> {cancelled ? 'Cancelado' : 'En curso'}
-              </span>
-            </div>
-          </div>
-
-          <div className="mt-2 space-y-0.5 text-[11px] font-semibold text-[var(--mg-text-secondary)]">
-            {items.length === 0 ? (
-              <p className="text-[10px] text-[var(--mg-text-muted)]">Cargando productos…</p>
-            ) : items.slice(0, 3).map((item, index) => (
-              <p key={item.id || `${sale.id}-${index}`} className="truncate">
-                <span className="font-black text-[var(--mg-accent-text)]">{item.quantity}×</span> {item.productName}
-              </p>
-            ))}
-            {items.length > 3 ? <p className="text-[10px] text-[var(--mg-text-muted)]">+{items.length - 3} productos más</p> : null}
-          </div>
-
-          <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--mg-separator)] pt-2">
-            <span className="text-[10px] font-bold text-[var(--mg-text-muted)]">
-              {units} {Number(units) === 1 ? 'unidad' : 'unidades'}{changesCount > 0 ? ` · ${changesCount} ${changesCount === 1 ? 'ajuste' : 'ajustes'}` : ''}
-            </span>
-            <span className={`text-sm font-black tabular-nums ${cancelled ? 'text-[var(--mg-text-muted)] line-through' : 'text-[var(--mg-accent-text)]'}`}>
-              {formatBs(sale.total)}
-            </span>
-          </div>
-        </button>
-      </div>
-
-      {selected ? (
-        <div id={`order-details-${sale.id}`} className="border-t border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] p-3 sm:p-4">
-          {cancelled ? (
-            <div className="mb-3 rounded-xl border border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] px-3 py-2.5">
-              <p className="text-[11px] font-black text-[var(--mg-danger)]">Este pedido fue cancelado</p>
-              <p className="mt-0.5 text-[10px] font-semibold text-[var(--mg-text-secondary)]">
-                {sale.stockReturned === false ? 'El stock no se devolvió.' : 'Los productos volvieron al inventario.'}
-                {sale.cancellationReason ? ` Motivo: ${sale.cancellationReason}` : ''}
-              </p>
-            </div>
-          ) : null}
-
-          {items.length === 0 ? (
-            <div className="flex items-center justify-center gap-2 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-4 py-6 text-xs font-bold text-[var(--mg-text-muted)]">
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--mg-brand)] border-t-transparent" />
-              Cargando el detalle…
-            </div>
-          ) : (
-            <div className="overflow-hidden rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)]">
-              {items.map((item) => (
-                <div key={item.id} className="flex items-center justify-between gap-3 border-b border-[var(--mg-separator)] px-3 py-2.5 last:border-b-0">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-1 text-[10px] font-black text-[var(--mg-success-text)] tabular-nums">{item.quantity}×</span>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-[var(--mg-text-primary)]">{item.productName}</p>
-                      <p className="mt-0.5 truncate text-[10px] font-semibold text-[var(--mg-text-muted)]">
-                        {item.presentation ? `${item.presentation} · ` : ''}{formatBs(item.price)} c/u
-                      </p>
-                    </div>
-                  </div>
-                  <span className="shrink-0 text-xs font-black tabular-nums text-[var(--mg-text-primary)]">
-                    {formatBs(item.subtotal ?? Number(item.quantity || 0) * Number(item.price || 0))}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {changesCount > 0 ? (
-              <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-2 py-1 text-[10px] font-black text-[var(--mg-gold-text)]">
-                <AppIcon name="editar" size={10} /> {changesCount} {changesCount === 1 ? 'ajuste' : 'ajustes'}
-              </span>
-            ) : null}
-            {sale.stockReturned === false ? (
-              <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-2 py-1 text-[10px] font-black text-[var(--mg-gold-text)]">
-                <AppIcon name="alerta" size={10} /> Stock no devuelto
-              </span>
-            ) : null}
-            <div className="ml-auto flex flex-wrap items-center gap-2">
-              {!cancelled ? (
-                <>
-                  <button type="button" onClick={onCancel} className="mg-orders-btn-danger inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 text-[10px] font-black text-white transition-all hover:brightness-110">
-                    <AppIcon name="cancelar" size={13} /> Cancelar pedido
-                  </button>
-                  <button type="button" onClick={onModify} className="mg-orders-btn-gold inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 text-[10px] font-black text-white transition-all hover:brightness-110">
-                    <AppIcon name="editar" size={13} /> Modificar / quitar
-                  </button>
-                </>
-              ) : null}
-              <button type="button" onClick={onReceipt} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] px-3 text-[10px] font-black text-[var(--mg-accent-text)] transition-colors hover:bg-[var(--mg-accent)] hover:text-white">
-                <AppIcon name="recibo" size={13} /> Ver recibo
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-    </article>
-  );
-}
 
 export default function Sales() {
   const { businessId, user, sellerName, role, hasPermission } = useAuth();
@@ -2720,7 +2581,7 @@ export default function Sales() {
                   </div>
                 </div>
 
-                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 sm:p-4">
+                <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
                   {filteredTodayOrders.length === 0 ? (
                     <div className="flex min-h-[320px] flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--mg-border-hover)] bg-[var(--mg-bg-elevated)] px-4 py-8 text-center">
                       <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]">
@@ -2744,21 +2605,25 @@ export default function Sales() {
                         </button>
                       ) : null}
                     </div>
-                  ) : filteredTodayOrders.map((sale) => (
-                    <OrderTicketCard
-                      key={sale.id}
-                      sale={sale}
-                      number={saleNumberById[sale.id]}
-                      items={itemsBySaleId[sale.id] || []}
-                      changesCount={changesBySaleId[sale.id] || 0}
-                      selected={selectedOrderId === sale.id}
-                      paymentMeta={METHOD_META[sale.paymentMethod] || METHOD_META.cash}
-                      onSelect={() => setSelectedOrderId((current) => current === sale.id ? null : sale.id)}
-                      onCancel={() => openOrderEditor(sale, { cancel: true })}
-                      onModify={() => openOrderEditor(sale)}
-                      onReceipt={() => navigate(`/recibo/${sale.id}`, { state: { saleNumber: saleNumberById[sale.id] } })}
-                    />
-                  ))}
+                  ) : (
+                    <div className="grid grid-cols-1 items-start gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                      {filteredTodayOrders.map((sale) => (
+                        <OrderTicketCard
+                          key={sale.id}
+                          sale={sale}
+                          number={saleNumberById[sale.id]}
+                          items={itemsBySaleId[sale.id] || []}
+                          changesCount={changesBySaleId[sale.id] || 0}
+                          selected={selectedOrderId === sale.id}
+                          paymentMeta={METHOD_META[sale.paymentMethod] || METHOD_META.cash}
+                          onSelect={() => setSelectedOrderId((current) => current === sale.id ? null : sale.id)}
+                          onCancel={() => openOrderEditor(sale, { cancel: true })}
+                          onModify={() => openOrderEditor(sale)}
+                          onReceipt={() => navigate(`/recibo/${sale.id}`, { state: { saleNumber: saleNumberById[sale.id] } })}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
