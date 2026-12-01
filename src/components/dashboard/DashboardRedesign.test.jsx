@@ -216,4 +216,57 @@ describe('Rediseño del Inicio', () => {
     expect(screen.getByText('12:00')).toBeInTheDocument();
     expect(screen.getByText('08:30–14:30')).toBeInTheDocument();
   });
+
+  it('adapta cabecera, tarjetas y gráficos cuando se consulta un día anterior en el calendario', () => {
+    const onDateChange = vi.fn();
+    const onNavigate = vi.fn();
+
+    render(
+      <>
+        <DashboardHeader
+          today="martes, 25 de noviembre"
+          businessName="FOO BAR"
+          businessId="biz-1"
+          selectedDate="2026-11-25"
+          maxDate="2026-12-01"
+          isToday={false}
+          onDateChange={onDateChange}
+          onShowQr={() => {}}
+          onNavigate={onNavigate}
+        />
+        <MagicMetricCards
+          totalHoy={150}
+          paidSalesCount={2}
+          totalCash={100}
+          totalQr={50}
+          comprasTotal={40}
+          comprasCount={1}
+          egresosTotal={20}
+          gananciaNeta={90}
+          margen={60}
+          showCompras
+          showEgresos
+          isToday={false}
+          selectedDate="2026-11-25"
+          onNavigate={onNavigate}
+        />
+        <TopProductsCard data={[]} isToday={false} />
+        <DashboardCharts categorySalesChartData={[]} hourlyTrendData={[]} isToday={false} />
+      </>
+    );
+
+    expect(screen.getByText('Martes, 25 de noviembre · Resumen del día elegido')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Abrir calendario/i })).toBeInTheDocument();
+    expect(screen.getByText('Ventas del día')).toBeInTheDocument();
+    expect(screen.getByText('Ganancia del día')).toBeInTheDocument();
+    expect(screen.getByText('Compras del día')).toBeInTheDocument();
+    expect(screen.getByText('Egresos del día')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Ventas del día').closest('[role="button"]'));
+    expect(onNavigate).toHaveBeenCalledWith(expect.stringContaining('start=2026-11-25&end=2026-11-25'));
+
+    expect(screen.getByText('No hay productos vendidos en esta fecha.')).toBeInTheDocument();
+    expect(screen.getByText('Sin datos de categorías en esta fecha.')).toBeInTheDocument();
+    expect(screen.getByText('No hay ventas en esta fecha para mostrar la curva.')).toBeInTheDocument();
+  });
 });

@@ -61,14 +61,14 @@ function getOperationalSlice(data = []) {
   return data.slice(start, end + 1);
 }
 
-export function DonutChart({ data = [], size = 148 }) {
+export function DonutChart({ data = [], size = 148, isToday = true }) {
   const total = data.reduce((sum, item) => sum + Number(item.value || 0), 0);
 
   if (total === 0) {
     return (
       <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] py-8 text-center">
         <p className="text-xs font-medium text-[var(--mg-text-muted)]">
-          Sin datos de categorías hoy.
+          {isToday ? 'Sin datos de categorías hoy.' : 'Sin datos de categorías en esta fecha.'}
         </p>
       </div>
     );
@@ -161,7 +161,7 @@ export function DonutChart({ data = [], size = 148 }) {
   );
 }
 
-export function LineChart({ data = [] }) {
+export function LineChart({ data = [], isToday = true }) {
   const hasData = data.some((d) => Number(d.total || 0) > 0);
   const [hoveredIdx, setHoveredIdx] = useState(null);
   const svgRef = useRef(null);
@@ -200,7 +200,7 @@ export function LineChart({ data = [] }) {
     return (
       <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] py-8 text-center">
         <p className="text-xs font-medium text-[var(--mg-text-muted)]">
-          Aún no hay ventas hoy para mostrar la curva.
+          {isToday ? 'Aún no hay ventas hoy para mostrar la curva.' : 'No hay ventas en esta fecha para mostrar la curva.'}
         </p>
       </div>
     );
@@ -386,6 +386,7 @@ export function LineChart({ data = [] }) {
 export function DashboardCharts({
   categorySalesChartData = [],
   hourlyTrendData = [],
+  isToday = true,
 }) {
   return (
     <div className="grid grid-cols-1 gap-4 lg:col-span-2 lg:grid-cols-2">
@@ -396,7 +397,7 @@ export function DashboardCharts({
             <span>Ventas por categoría</span>
           </h4>
         </div>
-        <DonutChart data={categorySalesChartData} />
+        <DonutChart data={categorySalesChartData} isToday={isToday} />
       </div>
 
       <div className="flex h-full flex-col rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)]">
@@ -406,7 +407,7 @@ export function DashboardCharts({
             <span>Tendencia de ingresos por media hora</span>
           </h4>
         </div>
-        <LineChart data={hourlyTrendData} />
+        <LineChart data={hourlyTrendData} isToday={isToday} />
       </div>
     </div>
   );

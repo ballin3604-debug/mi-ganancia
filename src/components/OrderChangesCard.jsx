@@ -20,6 +20,7 @@ const STATUS_STYLES = {
 export default function OrderChangesCard({
   changes = [],
   orders = [],
+  title = 'Pedidos de hoy',
   onOpen,
   onFilter,
   className = '',
@@ -50,7 +51,7 @@ export default function OrderChangesCard({
           <div className="flex items-center gap-2">
             <span className="h-3.5 w-1 rounded-full bg-[var(--mg-brand)]" aria-hidden="true" />
             <h2 className="text-sm font-black tracking-tight text-[var(--mg-text-primary)]">
-              Pedidos de hoy
+              {title}
             </h2>
           </div>
           <p className="mt-0.5 text-[11px] font-medium text-[var(--mg-text-muted)]">

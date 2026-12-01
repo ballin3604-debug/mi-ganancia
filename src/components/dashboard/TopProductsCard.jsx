@@ -1,7 +1,7 @@
 import { formatBs } from '../../utils/currency';
 import { AppIcon } from '../icons';
 
-export function TopProductsCard({ data = [], maxBars = 5 }) {
+export function TopProductsCard({ data = [], maxBars = 5, isToday = true }) {
   const items = data.slice(0, maxBars);
   const maxVal = Math.max(...items.map((d) => d.value), 1);
 
@@ -16,7 +16,7 @@ export function TopProductsCard({ data = [], maxBars = 5 }) {
             <span className="truncate">Productos más vendidos</span>
           </h4>
           <p className="mt-1 text-[11px] font-medium text-[var(--mg-text-muted)]">
-            Unidades y dinero de hoy
+            {isToday ? 'Unidades y dinero de hoy' : 'Unidades y dinero del día'}
           </p>
         </div>
 
@@ -28,7 +28,7 @@ export function TopProductsCard({ data = [], maxBars = 5 }) {
       {items.length === 0 ? (
         <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] py-8 text-center">
           <p className="text-xs font-medium text-[var(--mg-text-muted)]">
-            Aún no hay productos vendidos hoy.
+            {isToday ? 'Aún no hay productos vendidos hoy.' : 'No hay productos vendidos en esta fecha.'}
           </p>
         </div>
       ) : (

@@ -1,5 +1,12 @@
 import { db, generateUUID } from './localDb';
-import { buildOutboxOp, refreshOutboxState } from './syncEngine';
+import { supabase, isSupabaseConfigured } from './supabaseClient';
+import {
+  attachSaleItemBusinessIds,
+  buildOutboxOp,
+  getLivePendingRecordIds,
+  refreshOutboxState,
+  safeSyncTable,
+} from './syncEngine';
 import { forceProductRefresh } from './products';
 import { notifyIncomeChanges } from './expenses';
 import { notifyBranchStock } from './branchStock';
@@ -846,6 +853,73 @@ export function subscribeToSales(businessId, callback) {
   return () => {
     allSalesListeners.delete(callback);
   };
+}
+
+async function fetchPaginated(buildQuery, pageSize = 1000) {
+  const rows = [];
+  let from = 0;
+  for (;;) {
+    const { data, error } = await buildQuery(from, from + pageSize - 1);
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+    rows.push(...data);
+    if (data.length < pageSize) break;
+    from += pageSize;
+    if (from > 500000) break;
+  }
+  return rows;
+}
+
+export async function syncSalesForDate(businessId, isoDate) {
+  if (!businessId || !isoDate || !isSupabaseConfigured || !supabase) return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  const start = new Date(`${isoDate}T00:00:00`);
+  const end = new Date(`${isoDate}T23:59:59.999`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return false;
+
+  const sales = await fetchPaginated((from, to) => supabase
+    .from('sales')
+    .select('*')
+    .eq('business_id', businessId)
+    .gte('created_at', start.toISOString())
+    .lte('created_at', end.toISOString())
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
+    .range(from, to));
+
+  const livePendingIds = await getLivePendingRecordIds();
+  const isDaySale = (item) => {
+    if (item.business_id !== businessId) return false;
+    const d = item.created_at ? new Date(item.created_at) : null;
+    return !!d && d >= start && d <= end;
+  };
+  await safeSyncTable(db.sales, sales, (item) => livePendingIds.has(item.id), isDaySale);
+
+  const saleIds = sales.map((s) => s.id).filter(Boolean);
+  if (saleIds.length > 0) {
+    const itemChunks = [];
+    for (let i = 0; i < saleIds.length; i += 150) {
+      const chunk = saleIds.slice(i, i + 150);
+      const chunkItems = await fetchPaginated((from, to) => supabase
+        .from('sale_items')
+        .select('*')
+        .in('sale_id', chunk)
+        .order('id', { ascending: true })
+        .range(from, to));
+      itemChunks.push(...chunkItems);
+    }
+    const scopedItems = attachSaleItemBusinessIds(sales, itemChunks);
+    const saleIdSet = new Set(saleIds);
+    await safeSyncTable(
+      db.sale_items,
+      scopedItems,
+      (item) => livePendingIds.has(item.sale_id),
+      (item) => saleIdSet.has(item.sale_id)
+    );
+  }
+
+  notifySaleChanges(businessId);
+  return true;
 }
 
 export async function getSaleItemsAll(businessId) {

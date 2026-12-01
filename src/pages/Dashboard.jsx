@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext';
-import { subscribeToTodaySales, subscribeToSaleChanges, getSaleItems, getSaleNumber } from '../services/sales';
+import { subscribeToSales, subscribeToSaleChanges, getSaleItems, getSaleNumber, syncSalesForDate } from '../services/sales';
+import { toLocalISODate } from '../utils/dateRanges';
 import { getProducts, subscribeToProducts, subscribeToReplenishments } from '../services/products';
 import { subscribeToExpenses, snoozeExpenseAlert, dismissExpenseAlert } from '../services/expenses';
 import { buildFixedExpenseAlerts } from '../services/expenseAlerts';
@@ -43,6 +44,12 @@ function SectionHeader({ title }) {
   );
 }
 
+function toSaleDate(value) {
+  if (!value) return null;
+  const date = typeof value?.toDate === 'function' ? value.toDate() : new Date(value);
+  return date instanceof Date && !Number.isNaN(date.getTime()) ? date : null;
+}
+
 export default function Dashboard() {
   const { businessId, user, role } = useAuth();
   const isOwner = role === 'owner';
@@ -56,7 +63,11 @@ export default function Dashboard() {
   // Todo el contenido del inicio siempre visible: sin anuncios de planes.
 
   // Estados
-  const [todaySales, setTodaySales] = useState([]);
+  const [todayISO, setTodayISO] = useState(() => toLocalISODate(new Date()));
+  const [selectedDate, setSelectedDate] = useState(() => toLocalISODate(new Date()));
+  const [loadingSelectedDay, setLoadingSelectedDay] = useState(false);
+  const [daySyncVersion, setDaySyncVersion] = useState(0);
+  const [allSales, setAllSales] = useState([]);
   const [orderChanges, setOrderChanges] = useState([]);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -69,12 +80,33 @@ export default function Dashboard() {
   const [expenses, setExpenses] = useState([]);
   const [alertBusyId, setAlertBusyId] = useState(null);
 
+  const effectiveSelectedDate = isOwner ? selectedDate : todayISO;
+  const isSelectedToday = effectiveSelectedDate === todayISO;
+
+  useEffect(() => {
+    const syncToday = () => {
+      const nextToday = toLocalISODate(new Date());
+      setTodayISO((prevToday) => {
+        if (prevToday !== nextToday) {
+          setSelectedDate((prevSel) => (prevSel === prevToday ? nextToday : prevSel));
+        }
+        return nextToday;
+      });
+    };
+    const timer = window.setInterval(syncToday, 60000);
+    document.addEventListener('visibilitychange', syncToday);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', syncToday);
+    };
+  }, []);
+
   // Carga de datos iniciales y suscripciones en tiempo real
   useEffect(() => {
     if (!businessId) return;
 
-    const unsubSales = subscribeToTodaySales(businessId, (sales) => {
-      setTodaySales(sales);
+    const unsubSales = subscribeToSales(businessId, (sales) => {
+      setAllSales(sales);
     });
     const unsubOrderChanges = subscribeToSaleChanges(businessId, setOrderChanges);
 
@@ -91,6 +123,26 @@ export default function Dashboard() {
       unsubOrderChanges();
     };
   }, [businessId]);
+
+  useEffect(() => {
+    if (!businessId || !isOwner || isSelectedToday) {
+      setLoadingSelectedDay(false);
+      return undefined;
+    }
+    let active = true;
+    setLoadingSelectedDay(true);
+    syncSalesForDate(businessId, effectiveSelectedDate)
+      .then((synced) => {
+        if (active && synced) setDaySyncVersion((v) => v + 1);
+      })
+      .catch((err) => {
+        console.warn('No se pudieron cargar ventas históricas del día:', err);
+      })
+      .finally(() => {
+        if (active) setLoadingSelectedDay(false);
+      });
+    return () => { active = false; };
+  }, [businessId, isOwner, isSelectedToday, effectiveSelectedDate]);
 
   // Productos en vivo: el resumen y las alertas de stock reaccionan
   // a ventas y ediciones sin recargar la pantalla.
@@ -112,10 +164,18 @@ export default function Dashboard() {
     };
   }, [businessId]);
 
+  const selectedDaySales = useMemo(
+    () => allSales.filter((s) => {
+      const d = toSaleDate(s.createdAt ?? s.created_at);
+      return d ? toLocalISODate(d) === effectiveSelectedDate : false;
+    }),
+    [allSales, effectiveSelectedDate]
+  );
+
   // Ventas vigentes: las canceladas no cuentan en totales, gráficos ni reportes.
   const activeTodaySales = useMemo(
-    () => todaySales.filter((s) => s.status !== 'cancelled'),
-    [todaySales]
+    () => selectedDaySales.filter((s) => s.status !== 'cancelled'),
+    [selectedDaySales]
   );
 
   // Ventas visibles según rol (dueño ve todas, cajero solo las suyas)
@@ -123,14 +183,12 @@ export default function Dashboard() {
     isOwner ? activeTodaySales : activeTodaySales.filter((s) => s.createdBy === user?.uid)
   ), [isOwner, activeTodaySales, user?.uid]);
 
-  const todayOrderChanges = useMemo(() => {
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    return orderChanges.filter((change) => {
-      const d = change.createdAt?.toDate ? change.createdAt.toDate() : new Date(change.createdAt);
-      return d >= start;
-    });
-  }, [orderChanges]);
+  const todayOrderChanges = useMemo(() => (
+    orderChanges.filter((change) => {
+      const d = toSaleDate(change.createdAt ?? change.created_at);
+      return d ? toLocalISODate(d) === effectiveSelectedDate : false;
+    })
+  ), [orderChanges, effectiveSelectedDate]);
 
   // Sede del Inicio: filtra todo el día (resumen, análisis, en vivo).
   const { branches } = useBranches();
@@ -148,10 +206,10 @@ export default function Dashboard() {
   // Pedidos visibles en Inicio: mismas ventas y sede que el resto del resumen.
   const homeOrderSales = useMemo(() => {
     if (!isRestaurantMode) return [];
-    return (isOwner ? todaySales : todaySales.filter((s) => s.createdBy === user?.uid))
+    return (isOwner ? selectedDaySales : selectedDaySales.filter((s) => s.createdBy === user?.uid))
       .filter((s) => !isOwner || homeBranch === 'all' || saleBranchId(s) === homeBranch);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isRestaurantMode, isOwner, todaySales, user?.uid, homeBranch, mainBranchId]);
+  }, [isRestaurantMode, isOwner, selectedDaySales, user?.uid, homeBranch, mainBranchId]);
 
   const homeOrderChanges = useMemo(() => {
     const ids = new Set(homeOrderSales.map((sale) => sale.id));
@@ -177,18 +235,24 @@ export default function Dashboard() {
   // Cargar los ítems de cada venta visible (gráficos)
   useEffect(() => {
     if (!businessId || daySales.length === 0) return;
+    let alive = true;
     daySales.forEach((sale) => {
-      if (salesItemsMap[sale.id]) return;
+      if (daySyncVersion === 0 && salesItemsMap[sale.id]) return;
       getSaleItems(businessId, sale.id)
         .then((items) => {
+          if (!alive) return;
           setSalesItemsMap((prev) => {
-            if (prev[sale.id]) return prev;
+            const existing = prev[sale.id];
+            if (existing && existing.length === items.length && (items.length === 0 || existing[0]?.id === items[0]?.id)) {
+              return prev;
+            }
             return { ...prev, [sale.id]: items };
           });
         })
         .catch(console.error);
     });
-  }, [daySales, businessId]);
+    return () => { alive = false; };
+  }, [daySales, businessId, daySyncVersion]);
 
   // Datos del gráfico de productos más vendidos (cantidades en UNIDADES BASE:
   // los paquetes suman × su factor)
@@ -316,23 +380,22 @@ export default function Dashboard() {
   const totalHoy = totalCash + totalQr;
   const paidSalesCount = daySales.filter((s) => s.paymentMethod !== 'fiado').length;
 
-  const isToday = (d) => {
-    if (!d) return false;
-    const now = new Date();
-    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  const isSelectedDay = (d) => {
+    if (!(d instanceof Date) || Number.isNaN(d.getTime())) return false;
+    return toLocalISODate(d) === effectiveSelectedDate;
   };
 
   // Compras de hoy (reposiciones del día)
   const comprasHoy = useMemo(() => {
     const list = replenishments.filter((r) => {
-      const d = r.createdAt?.toDate ? r.createdAt.toDate() : new Date(r.createdAt);
-      return isToday(d);
+      const d = toSaleDate(r.createdAt ?? r.created_at);
+      return isSelectedDay(d);
     });
     return {
       count: list.length,
       total: list.reduce((s, r) => s + Number(r.totalCost ?? r.total_cost ?? 0), 0),
     };
-  }, [replenishments]);
+  }, [replenishments, effectiveSelectedDate]);
 
   // Costo de lo vendido hoy (para la ganancia del día)
   const cogsHoy = useMemo(() => (
@@ -348,13 +411,13 @@ export default function Dashboard() {
   const gastosHoy = useMemo(() => (
     expenses
       .filter((e) => {
-        const d = e.createdAt?.toDate ? e.createdAt.toDate() : new Date(e.createdAt);
-        if (!isToday(d)) return false;
+        const d = toSaleDate(e.createdAt ?? e.created_at);
+        if (!isSelectedDay(d)) return false;
         if (!isOwner || homeBranch === 'all') return true;
         return (e.branch_id || mainBranchId) === homeBranch;
       })
       .reduce((s, e) => s + Number(e.amount || 0), 0)
-  ), [expenses, isOwner, homeBranch, mainBranchId]);
+  ), [expenses, isOwner, homeBranch, mainBranchId, effectiveSelectedDate]);
 
   // Ganancia del día = ventas − costo − gastos
   const gananciaHoy = totalHoy - cogsHoy - gastosHoy;
@@ -486,11 +549,29 @@ export default function Dashboard() {
     }
   }
 
-  const todayStr = new Date().toLocaleDateString('es-BO', {
+  const selectedDateObj = useMemo(() => {
+    const parts = String(effectiveSelectedDate || '').split('-').map(Number);
+    if (parts.length === 3 && parts.every(Number.isFinite)) {
+      return new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
+    }
+    return new Date();
+  }, [effectiveSelectedDate]);
+
+  const todayStr = selectedDateObj.toLocaleDateString('es-BO', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
+    ...(selectedDateObj.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}),
   });
+  const shortSelectedLabel = selectedDateObj.toLocaleDateString('es-BO', {
+    day: 'numeric',
+    month: 'short',
+  }).replace('.', '');
+  const selectedBranchName = (branches.find((b) => b.id === homeBranch)?.name) || 'Sucursal';
+  const summaryTitle = isSelectedToday
+    ? (homeBranch !== 'all' ? `Resumen del día · ${selectedBranchName}` : 'Resumen del día')
+    : (homeBranch !== 'all' ? `Resumen del ${shortSelectedLabel} · ${selectedBranchName}` : `Resumen del ${shortSelectedLabel}`);
+  const analysisTitle = isSelectedToday ? 'Análisis del día' : `Análisis del ${shortSelectedLabel}`;
 
   if (loading) {
     return <DashboardSkeleton />;
@@ -540,10 +621,15 @@ export default function Dashboard() {
         branches={branches}
         homeBranch={homeBranch}
         onBranchChange={setHomeBranch}
+        selectedDate={effectiveSelectedDate}
+        maxDate={todayISO}
+        onDateChange={setSelectedDate}
+        isToday={isSelectedToday}
+        loadingDay={loadingSelectedDay}
       />
 
       <section>
-        <SectionHeader title={homeBranch !== 'all' ? `Resumen del día · ${(branches.find((b) => b.id === homeBranch)?.name) || 'Sucursal'}` : 'Resumen del día'} />
+        <SectionHeader title={summaryTitle} />
         <MagicMetricCards
           totalHoy={totalHoy}
           paidSalesCount={paidSalesCount}
@@ -556,6 +642,8 @@ export default function Dashboard() {
           margen={margenHoy}
           showCompras
           showEgresos={isRestaurantMode}
+          isToday={isSelectedToday}
+          selectedDate={effectiveSelectedDate}
           onNavigate={(path) => navigate(path)}
         />
       </section>
@@ -577,8 +665,13 @@ export default function Dashboard() {
         <OrderChangesCard
           changes={homeOrderChanges}
           orders={homeOrderSales}
-          onOpen={() => navigate('/ventas?tab=bitacora')}
-          onFilter={(filter) => navigate(filter === 'all' ? '/ventas?tab=pedidos&estado=todos' : `/ventas?tab=reporte&pedido=${filter}`)}
+          title={isSelectedToday ? 'Pedidos de hoy' : `Pedidos del ${shortSelectedLabel}`}
+          onOpen={() => navigate(isSelectedToday ? '/ventas?tab=bitacora' : `/ventas?tab=bitacora&start=${effectiveSelectedDate}&end=${effectiveSelectedDate}`)}
+          onFilter={(filter) => navigate(
+            filter === 'all'
+              ? (isSelectedToday ? '/ventas?tab=pedidos&estado=todos' : `/ventas?tab=reporte&start=${effectiveSelectedDate}&end=${effectiveSelectedDate}`)
+              : `/ventas?tab=reporte&pedido=${filter}&start=${effectiveSelectedDate}&end=${effectiveSelectedDate}`
+          )}
         />
       )}
 
@@ -608,12 +701,13 @@ export default function Dashboard() {
 
       {/* 6 — ANÁLISIS DETALLADO (siempre visible) */}
       <section>
-        <SectionHeader title="Análisis del día" />
+        <SectionHeader title={analysisTitle} />
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <TopProductsCard data={topProductsChartData} />
+          <TopProductsCard data={topProductsChartData} isToday={isSelectedToday} />
           <DashboardCharts
             categorySalesChartData={categorySalesChartData}
             hourlyTrendData={hourlyTrendData}
+            isToday={isSelectedToday}
           />
         </div>
       </section>

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { db, generateUUID } from './localDb';
 import {
   registerSale, getSaleById, getSaleItems,
-  updateSale, cancelSale, updateSalePaymentMethod, getSaleChangesAll,
+  updateSale, cancelSale, updateSalePaymentMethod, getSaleChangesAll, syncSalesForDate,
 } from './sales';
 import { getPendingOperations } from './syncEngine';
 
@@ -346,5 +346,10 @@ describe('sales offline flow', () => {
 
     await cancelSale(businessId, ownerId, saleId, { userRole: 'owner' });
     expect((await getSaleById(businessId, saleId)).status).toBe('cancelled');
+  });
+
+  it('syncSalesForDate retorna false de forma segura sin Supabase configurado', async () => {
+    await expect(syncSalesForDate('biz-1', '2026-11-25')).resolves.toBe(false);
+    await expect(syncSalesForDate('', '2026-11-25')).resolves.toBe(false);
   });
 });

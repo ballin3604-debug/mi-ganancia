@@ -35,6 +35,8 @@ export function MagicMetricCards({
   margen = 0,
   showCompras = true,
   showEgresos = false,
+  isToday = true,
+  selectedDate = '',
   onNavigate,
 }) {
   const positiveProfit = gananciaNeta >= 0;
@@ -48,7 +50,9 @@ export function MagicMetricCards({
   const openSalesReport = () => {
     if (!onNavigate) return;
     const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-    onNavigate(isMobile ? '/ventas?tab=auditoria' : '/ventas?tab=reporte');
+    const tab = isMobile ? 'auditoria' : 'reporte';
+    const dateQuery = !isToday && selectedDate ? `&start=${selectedDate}&end=${selectedDate}` : '';
+    onNavigate(`/ventas?tab=${tab}${dateQuery}`);
   };
 
   return (
@@ -82,7 +86,7 @@ export function MagicMetricCards({
 
         <div className="relative z-10">
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] opacity-80">
-            Ventas de hoy
+            {isToday ? 'Ventas de hoy' : 'Ventas del día'}
           </p>
           <p className="mt-1.5 text-3xl font-black tracking-tight tabular-nums leading-tight sm:text-[32px]">
             {formatBs(totalHoy)}
@@ -113,7 +117,7 @@ export function MagicMetricCards({
       >
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
-            Ganancia de hoy
+            {isToday ? 'Ganancia de hoy' : 'Ganancia del día'}
           </p>
           <p
             className={`mt-1.5 text-2xl font-black tracking-tight tabular-nums leading-tight sm:text-[30px] ${
@@ -151,7 +155,7 @@ export function MagicMetricCards({
         >
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
-              Compras de hoy
+              {isToday ? 'Compras de hoy' : 'Compras del día'}
             </p>
             <p className="mt-1.5 text-2xl font-black tracking-tight tabular-nums leading-tight text-[var(--mg-gold-text)] sm:text-[30px]">
               {formatBs(comprasTotal)}
@@ -178,7 +182,7 @@ export function MagicMetricCards({
         >
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
-              Egresos de hoy
+              {isToday ? 'Egresos de hoy' : 'Egresos del día'}
             </p>
             <p className="mt-1.5 text-2xl font-black tracking-tight tabular-nums leading-tight text-[var(--mg-danger)] sm:text-[30px]">
               {formatBs(egresosTotal)}

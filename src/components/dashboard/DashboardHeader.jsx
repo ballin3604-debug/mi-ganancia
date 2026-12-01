@@ -3,6 +3,7 @@ import { useSyncStatus } from '../../hooks/useSyncStatus';
 import { BranchSelect } from '../BranchSelect';
 import { AppIcon } from '../icons';
 import { ExcelExportButton } from './ExcelReportsCard';
+import { DayCalendarPicker } from './DayCalendarPicker';
 
 function SyncBadge() {
   const { online, pendingCount, errorCount } = useSyncStatus();
@@ -53,6 +54,11 @@ export function DashboardHeader({
   homeBranch = 'all',
   onBranchChange,
   showExcelExport = true,
+  selectedDate,
+  maxDate,
+  onDateChange,
+  isToday = true,
+  loadingDay = false,
 }) {
   const logoSrc = settings?.logoData || settings?.receiptLogo || settings?.logo || '';
   const categoryId = settings?.businessCategory || settings?.business_category || 'otro';
@@ -97,12 +103,23 @@ export function DashboardHeader({
             <SyncBadge />
           </div>
           <p className="mt-0.5 text-xs font-medium text-[var(--mg-text-muted)]">
-            {formattedToday ? `${formattedToday} · Así va tu negocio hoy` : 'Así va tu negocio hoy'}
+            {formattedToday
+              ? `${formattedToday} · ${isToday ? 'Así va tu negocio hoy' : 'Resumen del día elegido'}`
+              : (isToday ? 'Así va tu negocio hoy' : 'Resumen del día elegido')}
           </p>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+        {typeof onDateChange === 'function' && (
+          <DayCalendarPicker
+            value={selectedDate}
+            maxDate={maxDate}
+            onChange={onDateChange}
+            loading={loadingDay}
+          />
+        )}
+
         {branches.length > 1 && (
           <BranchSelect
             branches={branches}
