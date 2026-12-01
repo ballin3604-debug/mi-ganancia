@@ -7,6 +7,7 @@ import ProductCatalogCard, { StockLabel } from '../components/ProductCatalogCard
 import ProductAvailabilityMeta from '../components/ProductAvailabilityMeta';
 import ProductListRow, { RowAddButton } from '../components/ProductListRow';
 import CartItemRow from '../components/CartItemRow';
+import CheckoutSuccessModal from '../components/CheckoutSuccessModal';
 import PillScroller from '../components/PillScroller';
 import { AuditSalesList } from '../components/AuditSalesList';
 import {
@@ -3172,125 +3173,12 @@ export default function Sales() {
         />
       )}
 
-      {/* MODAL DE CONFIRMACIÓN DE ÉXITO */}
-      {showSuccessModal && (
-        <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 cursor-pointer mg-backdrop-in"
-          onClick={closeSuccessModal}
-        >
-          <div
-            className="bg-[var(--mg-bg-surface)] rounded-3xl p-6 w-full max-w-xs text-center shadow-2xl relative cursor-default mg-modal-in"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Check Icon animado */}
-            <div className="flex justify-center mb-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)]">
-                <svg className="h-9 w-9 text-[var(--mg-success)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" className="mg-draw-check" />
-                </svg>
-              </div>
-            </div>
-
-            <h3 className="text-lg font-black text-[var(--mg-text-primary)]">
-              {showSuccessModal.paymentMethod === 'fiado' ? '¡Fiado registrado!' : '¡Cobro Exitoso!'}
-            </h3>
-            <p className={`my-2 text-3xl font-black ${showSuccessModal.paymentMethod === 'fiado' ? 'text-[var(--mg-warning-text)]' : 'text-[var(--mg-success-text)]'}`}>
-              {formatBs(showSuccessModal.total)}
-            </p>
-
-            {/* Datos Detallados */}
-            <div className="bg-[var(--mg-bg-elevated)] rounded-2xl p-3 text-left text-xs space-y-1.5 border border-[var(--mg-border)] my-4 text-[var(--mg-text-secondary)]">
-              <div className="flex justify-between">
-                <span className="text-[var(--mg-text-muted)] font-medium">Cliente:</span>
-                <span className="font-bold text-[var(--mg-text-primary)] truncate max-w-[140px]">{showSuccessModal.clientName}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--mg-text-muted)] font-medium">NIT/CI:</span>
-                <span className="font-semibold">{showSuccessModal.clientNit}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--mg-text-muted)] font-medium">Método de Pago:</span>
-                <span className="font-bold text-[var(--mg-text-primary)]">
-                  {showSuccessModal.paymentMethod === 'qr' ? 'QR' :
-                   showSuccessModal.paymentMethod === 'cash' ? 'Efectivo' :
-                   showSuccessModal.paymentMethod === 'fiado' ? 'Fiado (a cuenta)' : 'Mixto'}
-                </span>
-              </div>
-              {showSuccessModal.paymentMethod === 'fiado' && (
-                <div className="flex justify-between">
-                  <span className="text-[var(--mg-text-muted)] font-medium">Saldo pendiente:</span>
-                  <span className="font-black text-[var(--mg-warning-text)]">{formatBs(showSuccessModal.total)}</span>
-                </div>
-              )}
-              {showSuccessModal.paymentMethod === 'cash' && showSuccessModal.montoRecibido !== null && showSuccessModal.montoRecibido !== undefined && (
-                <>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--mg-text-muted)] font-medium">Recibido:</span>
-                    <span className="font-semibold text-[var(--mg-text-primary)]">{formatBs(showSuccessModal.montoRecibido)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--mg-text-muted)] font-medium">Cambio:</span>
-                    <span className="font-bold text-[var(--mg-success-text)]">{formatBs(showSuccessModal.cambio)}</span>
-                  </div>
-                </>
-              )}
-              {showSuccessModal.paymentMethod === 'mixto' && (
-                <>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--mg-text-muted)] font-medium">Monto Efectivo:</span>
-                    <span className="font-semibold text-[var(--mg-text-primary)]">{formatBs(showSuccessModal.montoEfectivo)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--mg-text-muted)] font-medium">Monto QR:</span>
-                    <span className="font-semibold text-[var(--mg-text-primary)]">{formatBs(showSuccessModal.montoQR)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--mg-text-muted)] font-medium">Cambio:</span>
-                    <span className="font-bold text-[var(--mg-success-text)]">{formatBs(showSuccessModal.cambio)}</span>
-                  </div>
-                </>
-              )}
-              <div className="flex justify-between">
-                <span className="text-[var(--mg-text-muted)] font-medium">Productos:</span>
-                <span className="font-semibold">{showSuccessModal.itemCount} {showSuccessModal.itemCount === 1 ? 'unidad' : 'unidades'}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--mg-text-muted)] font-medium">Hora:</span>
-                <span className="font-semibold">{showSuccessModal.time}</span>
-              </div>
-            </div>
-
-            {/* Botones de Interacción */}
-            {printNotice && (
-              <p className={`mb-2 text-[11px] font-semibold leading-snug ${
-                printNotice.tone === 'success'
-                  ? 'text-[var(--mg-success-text)]'
-                  : printNotice.tone === 'error'
-                    ? 'text-[var(--mg-danger)]'
-                    : 'text-[var(--mg-text-muted)]'
-              }`}>
-                {printNotice.text}
-              </p>
-            )}
-            <div className="space-y-2">
-              <button
-                type="button"
-                onClick={handlePrintSuccessSale}
-                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] py-2.5 text-xs font-bold text-[var(--mg-brand-text)] shadow-sm transition-all hover:bg-[var(--mg-border-hover)] active:scale-95"
-              >
-                <AppIcon name="recibo" size={14} /> Imprimir recibo
-              </button>
-              <button
-                type="button"
-                onClick={closeSuccessModal}
-                className="w-full rounded-xl bg-[var(--mg-brand)] py-3 text-xs font-bold text-[var(--mg-brand-contrast)] shadow-md transition-all hover:bg-[var(--mg-brand-hover)] active:scale-95"
-              >
-                Continuar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <CheckoutSuccessModal
+        sale={showSuccessModal}
+        printNotice={printNotice}
+        onPrint={handlePrintSuccessSale}
+        onClose={closeSuccessModal}
+      />
 
       <ConfirmModal
         isOpen={showClearCartConfirm}
