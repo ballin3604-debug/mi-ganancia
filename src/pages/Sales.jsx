@@ -536,6 +536,7 @@ export default function Sales() {
   // se vuelve a "Todas" en cuanto termina de cargar el catálogo.
   useEffect(() => {
     if (filterCategory === 'Todas' || filterCategory === RECENT_CATEGORY) return;
+    if (filterCategory === 'Platos') { setFilterCategory('Todas'); return; }
     if (!categories.length) return;
     const isDishSubcategory = products.some((p) => p.isDish && p.subcategory === filterCategory);
     if (!categories.includes(filterCategory) && !isDishSubcategory) setFilterCategory('Todas');
@@ -1831,9 +1832,7 @@ export default function Sales() {
   }, [productsWithStock]);
 
   const filterCategories = useMemo(() => {
-    const base = ['Todas', RECENT_CATEGORY, ...categories];
-    const hasDishes = productsWithStock.some((p) => p.isDish);
-    if (hasDishes && !base.includes('Platos')) base.push('Platos');
+    const base = ['Todas', RECENT_CATEGORY, ...categories.filter((cat) => cat !== 'Platos')];
     dishSubcategories.forEach((sub) => {
       if (!base.includes(sub)) base.push(sub);
     });
