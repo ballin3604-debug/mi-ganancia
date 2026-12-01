@@ -1,0 +1,207 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+import { DashboardHeader } from './DashboardHeader';
+import { MagicMetricCards } from './MagicMetricCards';
+import OrderChangesCard from '../OrderChangesCard';
+import { TopProductsCard } from './TopProductsCard';
+import { DashboardCharts } from './DashboardCharts';
+
+const exportMock = vi.fn();
+
+vi.mock('../../hooks/useSyncStatus', () => ({
+  useSyncStatus: () => ({ online: true, pendingCount: 0, errorCount: 0 }),
+}));
+
+vi.mock('../../services/excelReports', () => ({
+  exportRestaurantExcelReport: (...args) => exportMock(...args),
+}));
+
+describe('Rediseño del Inicio', () => {
+  beforeEach(() => {
+    exportMock.mockReset();
+    exportMock.mockResolvedValue(undefined);
+  });
+
+  it('renderiza la cabecera con sincronización, menú Excel funcional, Cobrar QR y + Nueva venta', async () => {
+    const onShowQr = vi.fn();
+    const onNavigate = vi.fn();
+
+    render(
+      <DashboardHeader
+        today="martes, 1 de diciembre"
+        businessName="FOO BAR"
+        businessId="biz-1"
+        settings={{}}
+        onShowQr={onShowQr}
+        onNavigate={onNavigate}
+        branches={[{ id: 'b1', name: 'Central' }]}
+        homeBranch="all"
+      />
+    );
+
+    expect(screen.getByText('FOO BAR')).toBeInTheDocument();
+    expect(screen.getByText('Sincronizado')).toBeInTheDocument();
+    expect(screen.getByText('Martes, 1 de diciembre · Así va tu negocio hoy')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Cobrar QR/i }));
+    expect(onShowQr).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /Nueva venta/i }));
+    expect(onNavigate).toHaveBeenCalledWith('/ventas?tab=venta');
+
+    fireEvent.click(screen.getByRole('button', { name: /Exportar Excel/i }));
+    expect(screen.getByRole('dialog', { name: /Exportar reportes en Excel/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Últimos 7 días/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Ventas$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Descargar Ventas/i }));
+
+    await waitFor(() => {
+      expect(exportMock).toHaveBeenCalledWith({
+        businessId: 'biz-1',
+        businessName: 'FOO BAR',
+        branchId: null,
+        branchName: 'Todas las sucursales',
+        range: 'week',
+        book: 'sales',
+      });
+    });
+  });
+
+  it('muestra error inline en el menú Excel si falla la exportación', async () => {
+    exportMock.mockRejectedValueOnce(new Error('fallo'));
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    render(
+      <DashboardHeader
+        today="martes, 1 de diciembre"
+        businessName="FOO BAR"
+        businessId="biz-1"
+        onShowQr={() => {}}
+        onNavigate={() => {}}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Exportar Excel/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Descargar Libro completo/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/No se pudo generar el Excel/i)).toBeInTheDocument();
+    });
+
+    consoleSpy.mockRestore();
+  });
+
+  it('renderiza las 4 métricas principales y permite navegar', () => {
+    const onNavigate = vi.fn();
+
+    render(
+      <MagicMetricCards
+        totalHoy={333}
+        paidSalesCount={5}
+        totalCash={329}
+        totalQr={4}
+        comprasTotal={0}
+        comprasCount={0}
+        egresosTotal={0}
+        gananciaNeta={333}
+        margen={100}
+        showCompras
+        showEgresos
+        onNavigate={onNavigate}
+      />
+    );
+
+    expect(screen.getByText('Ventas de hoy')).toBeInTheDocument();
+    expect(screen.getAllByText('Bs 333.00')).toHaveLength(2);
+    expect(screen.getByText('5 ventas')).toBeInTheDocument();
+    expect(screen.getByText('Margen 100.0%')).toBeInTheDocument();
+    expect(screen.getByText('· Ventas - costo - gastos')).toBeInTheDocument();
+    expect(screen.getByText('Compras de hoy')).toBeInTheDocument();
+    expect(screen.getByText('Egresos de hoy')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Egresos de hoy').closest('[role="button"]'));
+    expect(onNavigate).toHaveBeenCalledWith('/egresos');
+
+    fireEvent.click(screen.getByText('Compras de hoy').closest('[role="button"]'));
+    expect(onNavigate).toHaveBeenCalledWith('/compras?tab=historial');
+  });
+
+  it('renderiza la barra de Pedidos de hoy y dispara los filtros', () => {
+    const onFilter = vi.fn();
+    const onOpen = vi.fn();
+
+    render(
+      <OrderChangesCard
+        orders={[
+          { id: '1', status: 'paid' },
+          { id: '2', status: 'paid', editCount: 1 },
+          { id: '3', status: 'cancelled' },
+        ]}
+        changes={[{ saleId: '2', changeType: 'edited' }]}
+        onFilter={onFilter}
+        onOpen={onOpen}
+      />
+    );
+
+    expect(screen.getByText('Pedidos de hoy')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /regulares/i }));
+    expect(onFilter).toHaveBeenCalledWith('regular');
+
+    fireEvent.click(screen.getByRole('button', { name: /editados/i }));
+    expect(onFilter).toHaveBeenCalledWith('edited');
+
+    fireEvent.click(screen.getByRole('button', { name: /cancelados/i }));
+    expect(onFilter).toHaveBeenCalledWith('cancelled');
+
+    fireEvent.click(screen.getByRole('button', { name: /totales/i }));
+    expect(onFilter).toHaveBeenCalledWith('all');
+
+    fireEvent.click(screen.getByRole('button', { name: /Ver bitácora/i }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('renderiza TopProductsCard y DashboardCharts con categorías y franjas de media hora', () => {
+    const slots = Array.from({ length: 48 }, (_, i) => ({
+      slot: i,
+      label: `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 === 0 ? '00' : '30'}`,
+      total: i === 23 ? 77 : i === 24 ? 256 : 0,
+    }));
+
+    render(
+      <div className="grid grid-cols-1 lg:grid-cols-3">
+        <TopProductsCard
+          data={[
+            { label: 'COCA COLA MINI', value: 4, revenue: 16 },
+            { label: 'AMERICANA', value: 3, revenue: 120 },
+          ]}
+        />
+        <DashboardCharts
+          categorySalesChartData={[
+            { label: 'Platos', value: 317, color: '#0F9675' },
+            { label: 'Bebidas', value: 18, color: '#1E523C' },
+          ]}
+          hourlyTrendData={slots}
+        />
+      </div>
+    );
+
+    expect(screen.getByText('Productos más vendidos')).toBeInTheDocument();
+    expect(screen.getByText('Top 5')).toBeInTheDocument();
+    expect(screen.getByText('COCA COLA MINI')).toBeInTheDocument();
+    expect(screen.getByText('Bs 16.00')).toBeInTheDocument();
+
+    expect(screen.getByText('Ventas por categoría')).toBeInTheDocument();
+    expect(screen.getByText('Bs 335')).toBeInTheDocument();
+    expect(screen.getByText('Platos')).toBeInTheDocument();
+    expect(screen.getByText('94.6%')).toBeInTheDocument();
+
+    expect(screen.getByText('Tendencia de ingresos por media hora')).toBeInTheDocument();
+    expect(screen.getByText('Bs 256')).toBeInTheDocument();
+    expect(screen.getByText('Bs 77')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '12:00' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '11:30' })).toBeInTheDocument();
+  });
+});

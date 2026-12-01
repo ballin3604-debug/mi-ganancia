@@ -1,28 +1,21 @@
-import { AppIcon } from './icons';
-
-function Stat({ label, value, icon, tone, onClick }) {
-  const tones = {
-    danger: 'border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] text-[var(--mg-danger)]',
-    success: 'border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]',
-    warning: 'border-[var(--mg-warning-border)] bg-[var(--mg-warning-bg)] text-[var(--mg-warning-text)]',
-    brand: 'border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]',
-  };
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={!onClick}
-      aria-label={`Ver ${label.toLowerCase()} en el reporte de ventas`}
-      className={`w-full rounded-2xl border p-3 text-left transition-all hover:-translate-y-0.5 hover:shadow-[var(--mg-shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mg-accent)] disabled:cursor-default disabled:hover:translate-y-0 disabled:hover:shadow-none ${tones[tone] || tones.brand}`}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[10px] font-extrabold uppercase tracking-wider opacity-80">{label}</p>
-        <AppIcon name={icon} size={15} />
-      </div>
-      <p className="mt-1 text-2xl font-black tabular-nums">{value}</p>
-    </button>
-  );
-}
+const STATUS_STYLES = {
+  regular: {
+    pill: 'border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]',
+    count: 'bg-[var(--mg-success)]/20 text-[var(--mg-success-text)]',
+  },
+  edited: {
+    pill: 'border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]',
+    count: 'bg-[var(--mg-gold)]/20 text-[var(--mg-gold-text)]',
+  },
+  cancelled: {
+    pill: 'border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] text-[var(--mg-danger)]',
+    count: 'bg-[var(--mg-danger)]/20 text-[var(--mg-danger)]',
+  },
+  all: {
+    pill: 'border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]',
+    count: 'bg-[var(--mg-brand)]/25 text-[var(--mg-brand-text)]',
+  },
+};
 
 export default function OrderChangesCard({
   changes = [],
@@ -31,47 +24,73 @@ export default function OrderChangesCard({
   onFilter,
   className = '',
 }) {
-  const cancelledIds = new Set(changes
-    .filter((change) => change.eventType === 'sale_cancelled')
-    .map((change) => change.saleId || change.sale_id));
-  const editedIds = new Set(changes
-    .filter((change) => ['item_added', 'item_removed', 'qty_increased', 'qty_decreased'].includes(change.eventType))
-    .map((change) => change.saleId || change.sale_id));
-  const cancelledOrders = orders.filter((sale) => (
-    sale.status === 'cancelled' || sale.status === 'voided' || cancelledIds.has(sale.id)
-  ));
-  const cancelledOrderIds = new Set(cancelledOrders.map((sale) => sale.id));
-  const edited = orders.filter((sale) => (
-    !cancelledOrderIds.has(sale.id) && editedIds.has(sale.id)
-  )).length;
-  const regular = orders.length - cancelledOrders.length - edited;
+  const cancelledOrders = orders.filter((order) => String(order?.status || '').toLowerCase() === 'cancelled').length;
+  const activeOrders = orders.filter((order) => String(order?.status || '').toLowerCase() !== 'cancelled');
+  const editedIds = new Set(
+    changes
+      .filter((change) => ['edited', 'edit', 'cancelled_after_edit'].includes(change?.changeType))
+      .map((change) => change.saleId)
+  );
+  const edited = activeOrders.filter((order) => editedIds.has(order.id) || Number(order.editCount || 0) > 0).length;
+  const regular = Math.max(0, activeOrders.length - edited);
+
+  const items = [
+    { key: 'regular', label: 'Regulares', count: regular },
+    { key: 'edited', label: 'Editados', count: edited },
+    { key: 'cancelled', label: 'Cancelados', count: cancelledOrders },
+    { key: 'all', label: 'Totales', count: orders.length },
+  ];
 
   return (
-    <section className={`rounded-3xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 shadow-[var(--mg-shadow-sm)] sm:p-5 ${className}`}>
-      <div className="flex items-start justify-between gap-3">
+    <section
+      className={`rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-4 py-3.5 shadow-[var(--mg-shadow-sm)] sm:px-5 ${className}`}
+    >
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
-          <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">Control de pedidos</p>
-          <h2 className="mt-0.5 text-lg font-black tracking-tight text-[var(--mg-brand-text)]">Pedidos de hoy</h2>
-          <p className="mt-0.5 text-[11px] font-semibold text-[var(--mg-text-secondary)]">
+          <div className="flex items-center gap-2">
+            <span className="h-3.5 w-1 rounded-full bg-[var(--mg-brand)]" aria-hidden="true" />
+            <h2 className="text-sm font-black tracking-tight text-[var(--mg-text-primary)]">
+              Pedidos de hoy
+            </h2>
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--mg-accent-text)]" aria-hidden="true" />
+          </div>
+          <p className="mt-0.5 text-[11px] font-medium text-[var(--mg-text-muted)]">
             Selecciona un cuadro para ver sus ventas y totales.
           </p>
         </div>
-        {onOpen ? (
+
+        <div className="flex flex-wrap items-center gap-2">
+          {items.map((item) => {
+            const style = STATUS_STYLES[item.key];
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => onFilter && onFilter(item.key)}
+                aria-label={`Ver ${item.label.toLowerCase()} en el reporte de ventas`}
+                className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold transition-transform hover:brightness-110 active:scale-95 ${style.pill}`}
+              >
+                <span>{item.label}</span>
+                <span
+                  className={`inline-flex min-w-[20px] items-center justify-center rounded-md px-1.5 py-0.5 text-[11px] font-black tabular-nums ${style.count}`}
+                >
+                  {item.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {onOpen && (
           <button
             type="button"
             onClick={onOpen}
-            className="flex min-h-[36px] shrink-0 items-center gap-1 rounded-xl border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] px-3 py-2 text-[11px] font-black text-[var(--mg-brand-text)] transition-colors hover:bg-[var(--mg-border-hover)] active:scale-95"
+            className="inline-flex shrink-0 items-center gap-1 self-start text-xs font-bold text-[var(--mg-brand-text)] transition-colors hover:text-[var(--mg-accent-text)] lg:self-center"
           >
-            <AppIcon name="historial" size={14} /> Ver bitácora
+            <span>Ver bitácora</span>
+            <span aria-hidden="true">→</span>
           </button>
-        ) : null}
-      </div>
-
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Stat label="Pedidos regulares" value={regular} icon="check" tone="success" onClick={() => onFilter?.('regular')} />
-        <Stat label="Pedidos editados" value={edited} icon="editar" tone="warning" onClick={() => onFilter?.('edited')} />
-        <Stat label="Pedidos cancelados" value={cancelledOrders.length} icon="cancelar" tone="danger" onClick={() => onFilter?.('cancelled')} />
-        <Stat label="Pedidos totales" value={orders.length} icon="recibo" tone="brand" onClick={() => onFilter?.('all')} />
+        )}
       </div>
     </section>
   );

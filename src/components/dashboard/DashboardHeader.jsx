@@ -1,109 +1,127 @@
-import { useEffect, useState } from 'react';
 import { useSyncStatus } from '../../hooks/useSyncStatus';
 import { BranchSelect } from '../BranchSelect';
 import { AppIcon } from '../icons';
+import { ExcelExportButton } from './ExcelReportsCard';
 
 function SyncBadge() {
   const { online, pendingCount, errorCount } = useSyncStatus();
 
-  let label = 'Sincronizado';
-  let styles = 'bg-[var(--mg-success-bg)] text-[var(--mg-success-text)] border-[var(--mg-success-border)]';
-  let dot = 'bg-[var(--mg-success)] animate-pulse';
-
   if (!online) {
-    label = 'Sin conexión';
-    styles = 'bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)] border-[var(--mg-border)]';
-    dot = 'bg-[var(--mg-text-faint)]';
-  } else if (errorCount > 0) {
-    label = 'Error al sincronizar';
-    styles = 'bg-[var(--mg-danger-bg)] text-[var(--mg-danger)] border-[var(--mg-danger-border)]';
-    dot = 'bg-[var(--mg-danger)]';
-  } else if (pendingCount > 0) {
-    label = `Sincronizando (${pendingCount})`;
-    styles = 'bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)] border-[var(--mg-accent-border)]';
-    dot = 'bg-[var(--mg-accent)] animate-pulse';
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--mg-gold-text)]">
+        <AppIcon name="sinConexion" size={12} />
+        Sin conexión{pendingCount > 0 ? ` · ${pendingCount} pend.` : ''}
+      </span>
+    );
+  }
+
+  if (errorCount > 0) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--mg-danger)]">
+        <AppIcon name="alerta" size={12} />
+        {errorCount} error{errorCount > 1 ? 'es' : ''} sync
+      </span>
+    );
+  }
+
+  if (pendingCount > 0) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--mg-brand-text)]">
+        <AppIcon name="sincronizar" size={12} className="animate-spin" />
+        Sincronizando ({pendingCount})
+      </span>
+    );
   }
 
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${styles}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
-      {label}
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--mg-success-text)]">
+      <span className="h-1.5 w-1.5 rounded-full bg-[var(--mg-success)]" />
+      Sincronizado
     </span>
   );
 }
 
-export function DashboardHeader({ today, businessName, settings, onShowQr, onNavigate, branches = [], homeBranch = 'all', onBranchChange }) {
-  const businessLogo = settings?.logoData || '';
-  const categoryId = settings?.businessCategory || settings?.business_category || 'otro';
-  const [logoError, setLogoError] = useState(false);
-
-  useEffect(() => {
-    setLogoError(false);
-  }, [businessLogo]);
-
-  const showLogo = !!businessLogo && !logoError;
+export function DashboardHeader({
+  today,
+  businessName,
+  businessId,
+  settings,
+  onShowQr,
+  onNavigate,
+  branches = [],
+  homeBranch = 'all',
+  onBranchChange,
+  showExcelExport = true,
+}) {
+  const logoSrc = settings?.receiptLogo || settings?.logo || '';
+  const displayName = businessName || 'Mi negocio';
+  const formattedToday = today ? today.charAt(0).toUpperCase() + today.slice(1) : '';
+  const branchId = homeBranch === 'all' ? null : homeBranch;
 
   return (
-    <div className="space-y-3">
-      <BranchSelect
-        branches={branches}
-        value={homeBranch}
-        onChange={onBranchChange}
-        label="Sucursal"
-        allLabel="Todas (Consolidado)"
-      />
-
-      <div className="relative overflow-hidden rounded-3xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 sm:p-5 shadow-[var(--mg-shadow-sm)]">
-        <div className="relative flex items-start gap-3 sm:gap-4">
-          <div className={`w-16 h-16 sm:w-20 sm:h-20 rounded-3xl flex items-center justify-center shrink-0 overflow-hidden border ${
-            showLogo
-              ? 'bg-transparent border-[var(--mg-border)]'
-              : 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] border-[var(--mg-brand-border)]'
-          }`}>
-            {showLogo ? (
-              <img
-                src={businessLogo}
-                alt={businessName ? `Logo de ${businessName}` : 'Logo del negocio'}
-                className="w-full h-full object-contain"
-                onError={() => setLogoError(true)}
-              />
-            ) : (
-              <AppIcon name={categoryId} size={36} strokeWidth={2.1} className="w-9 h-9 sm:w-11 sm:h-11" />
-            )}
-          </div>
-
-          <div className="flex-1 min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)] truncate">
-              {today}
-            </p>
-            <div className="mt-1 flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-black text-[var(--mg-brand-text)] tracking-tight truncate">
-                {businessName || 'Mi negocio'}
-              </h1>
-              <SyncBadge />
-            </div>
-            <p className="mt-1 text-[11px] font-semibold text-[var(--mg-text-secondary)] truncate">
-              Así va tu negocio hoy
-            </p>
-          </div>
-
-          {/* QR de cobro: icono compacto en móvil; texto en pantallas grandes. */}
-          {settings?.qrData && (
-            <button
-              onClick={onShowQr}
-              type="button"
-              aria-label="Ver código QR de cobro"
-              className="shrink-0 inline-flex items-center justify-center gap-2 w-10 h-10 sm:w-auto sm:h-10 sm:px-3 bg-[var(--mg-bg-elevated)] hover:bg-[var(--mg-accent-bg)] text-[var(--mg-text-secondary)] hover:text-[var(--mg-accent-text)] font-bold text-xs rounded-xl border border-[var(--mg-border)] hover:border-[var(--mg-accent-border)] active:scale-95 transition-all"
-              title="Ver QR de cobro"
-            >
-              <svg className="w-4 h-4 text-[var(--mg-accent-text)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
-              </svg>
-              <span className="hidden sm:inline">Cobrar QR</span>
-            </button>
+    <header className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex min-w-0 items-center gap-3.5">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] shadow-[var(--mg-shadow-sm)] sm:h-12 sm:w-12">
+          {logoSrc ? (
+            <img src={logoSrc} alt={displayName} className="h-full w-full object-cover" />
+          ) : (
+            <span className="text-xs font-black tracking-tight text-[var(--mg-brand-text)]">
+              {displayName.slice(0, 2).toUpperCase()}
+            </span>
           )}
         </div>
+
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="truncate text-xl font-black tracking-tight text-[var(--mg-text-primary)] sm:text-2xl">
+              {displayName}
+            </h1>
+            <SyncBadge />
+          </div>
+          <p className="mt-0.5 text-xs font-medium text-[var(--mg-text-muted)]">
+            {formattedToday ? `${formattedToday} · Así va tu negocio hoy` : 'Así va tu negocio hoy'}
+          </p>
+        </div>
       </div>
-    </div>
+
+      <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+        {branches.length > 1 && (
+          <BranchSelect
+            branches={branches}
+            value={homeBranch}
+            onChange={onBranchChange}
+            includeAll
+            className="min-w-[155px]"
+          />
+        )}
+
+        {showExcelExport && (
+          <ExcelExportButton
+            businessId={businessId}
+            businessName={displayName}
+            branches={branches}
+            branchId={branchId}
+          />
+        )}
+
+        <button
+          type="button"
+          onClick={onShowQr}
+          className="inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-3.5 text-xs font-bold text-[var(--mg-text-primary)] shadow-[var(--mg-shadow-sm)] transition-colors hover:border-[var(--mg-border-hover)] hover:bg-[var(--mg-bg-elevated)] active:scale-[0.98]"
+        >
+          <AppIcon name="qr" size={15} className="text-[var(--mg-text-secondary)]" />
+          <span>Cobrar QR</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate && onNavigate('/ventas?tab=venta')}
+          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--mg-brand)] px-4 text-xs font-black text-[var(--mg-brand-contrast,#FFFFFF)] shadow-[var(--mg-shadow-sm)] transition-colors hover:bg-[var(--mg-brand-hover)] active:scale-[0.98]"
+        >
+          <AppIcon name="agregar" size={15} />
+          <span>Nueva venta</span>
+        </button>
+      </div>
+    </header>
   );
 }

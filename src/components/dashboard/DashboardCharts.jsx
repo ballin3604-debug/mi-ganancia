@@ -1,99 +1,140 @@
+import { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { formatBs, formatBsShort } from '../../utils/currency';
-import { AppIcon } from '../icons';
 
-export function DonutChart({ data, totalLabel, isCurrency }) {
-  const total = data.reduce((sum, item) => sum + item.value, 0);
-  let cumulativeAngle = 0;
+function buildMonotonePath(points, baselineY, minY) {
+  if (points.length === 0) return '';
+  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+
+  const clampY = (y) => Math.max(minY, Math.min(baselineY, y));
+  const n = points.length;
+  const slopes = new Array(n - 1);
+  for (let i = 0; i < n - 1; i++) {
+    const dx = points[i + 1].x - points[i].x || 1;
+    slopes[i] = (points[i + 1].y - points[i].y) / dx;
+  }
+
+  const tangents = new Array(n).fill(0);
+  tangents[0] = slopes[0];
+  tangents[n - 1] = slopes[n - 2];
+  for (let i = 1; i < n - 1; i++) {
+    if (slopes[i - 1] * slopes[i] <= 0) {
+      tangents[i] = 0;
+    } else {
+      tangents[i] = (slopes[i - 1] + slopes[i]) / 2;
+    }
+  }
+
+  let d = `M ${points[0].x.toFixed(2)} ${points[0].y.toFixed(2)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = points[i];
+    const p1 = points[i + 1];
+    const dx = (p1.x - p0.x) / 3;
+    const cp1x = p0.x + dx;
+    const cp1y = clampY(p0.y + tangents[i] * dx);
+    const cp2x = p1.x - dx;
+    const cp2y = clampY(p1.y - tangents[i + 1] * dx);
+    d += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`;
+  }
+  return d;
+}
+
+export function DonutChart({ data = [], size = 160 }) {
+  const total = data.reduce((sum, item) => sum + Number(item.value || 0), 0);
 
   if (total === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-52 text-[var(--mg-text-muted)] text-xs font-extrabold bg-[var(--mg-bg-elevated)] rounded-2xl border border-[var(--mg-border)] p-6">
-        <AppIcon name="reportes" size={36} />
-        <span className="mt-2">Sin registros de ventas aún</span>
+      <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]/40 py-8 text-center">
+        <p className="text-xs font-medium text-[var(--mg-text-muted)]">
+          Sin datos de categorías hoy.
+        </p>
       </div>
     );
   }
 
+  const strokeWidth = 22;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  let offset = 0;
+
   return (
-    <div className="flex flex-col md:flex-row items-center justify-center gap-5 xl:gap-8 p-3">
-      {/* CÍRCULO PROTAGONISTA, CUERPUDITO Y ELEGANTE */}
-      <div className="relative w-48 h-48 sm:w-56 sm:h-56 shrink-0 group">
-        {/* Glow de fondo tenue y elegante */}
-        <div className="absolute inset-3 bg-[var(--mg-brand-bg)] rounded-full blur-2xl group-hover:bg-[var(--mg-accent-bg)] transition-all duration-500" />
-
-        <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90 relative z-10 drop-shadow-md">
+    <div className="flex flex-1 flex-col items-center justify-center gap-5 py-1 sm:flex-row">
+      <div className="relative shrink-0" style={{ width: size, height: size }}>
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            fill="none"
+            stroke="var(--mg-bg-section)"
+            strokeWidth={strokeWidth}
+          />
           {data.map((item, idx) => {
-            const percentage = item.value / total;
-            const angle = percentage * 360;
-            const r = 32; // Radio más amplio
-            const circ = 2 * Math.PI * r;
-            const strokeLength = percentage * circ;
-            const rotation = cumulativeAngle;
-            cumulativeAngle += angle;
-
+            const val = Number(item.value || 0);
+            const segLen = (val / total) * circumference;
+            const currentOffset = offset;
+            offset += segLen;
             return (
               <motion.circle
-                key={idx}
-                initial={{ strokeDasharray: `0 ${circ}` }}
-                animate={{ strokeDasharray: `${Math.max(0, strokeLength - (data.length > 1 ? 2 : 0))} ${circ}` }}
-                transition={{ duration: 0.85, delay: idx * 0.08, ease: [0.16, 1, 0.3, 1] }}
-                cx="50"
-                cy="50"
-                r={r}
-                fill="transparent"
+                key={item.label || idx}
+                cx={size / 2}
+                cy={size / 2}
+                r={radius}
+                fill="none"
                 stroke={item.color}
-                strokeWidth="16" // ¡Grosor cuerpudito de 16px!
-                strokeDashoffset={0}
-                transform={`rotate(${rotation} 50 50)`}
-                className="transition-all duration-300 hover:stroke-[19px] cursor-pointer"
+                strokeWidth={strokeWidth}
+                strokeDasharray={`${segLen} ${circumference}`}
+                strokeDashoffset={-currentOffset}
+                strokeLinecap="butt"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.45, delay: idx * 0.08 }}
               />
             );
           })}
-          {/* Anillo de corte central estilizado */}
-          <circle cx="50" cy="50" r="23" fill="var(--mg-bg-surface)" stroke="var(--mg-border)" strokeWidth="0.5" />
         </svg>
 
-        {/* Texto e indicador central en el hueco del donut */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center z-20 px-3">
-          <span className="text-[9px] font-black uppercase tracking-widest text-[var(--mg-text-muted)]">
-            {totalLabel}
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center">
+          <span className="text-[9px] font-extrabold uppercase tracking-[0.16em] text-[var(--mg-text-muted)]">
+            Total
           </span>
-          <span className="text-base sm:text-lg font-black text-[var(--mg-text-primary)] font-mono tracking-tight truncate max-w-[120px] my-0.5">
-            {isCurrency ? `${formatBsShort(total)} Bs` : total}
+          <span className="mt-0.5 text-lg font-black tracking-tight tabular-nums text-[var(--mg-text-primary)]">
+            Bs {formatBsShort(total)}
           </span>
-          <span className="text-[10px] font-bold text-[var(--mg-accent-text)] bg-[var(--mg-accent-bg)] px-2.5 py-0.5 rounded-full border border-[var(--mg-accent-border)]">
+          <span className="mt-1 rounded-md border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] px-1.5 py-0.5 text-[9px] font-bold text-[var(--mg-brand-text)]">
             100% Total
           </span>
         </div>
       </div>
 
-      {/* Leyenda en tarjeta limpia con proporciones armoniosas */}
-      <div className="w-full min-w-0 flex-1 space-y-2.5 bg-[var(--mg-bg-elevated)] p-4 rounded-2xl border border-[var(--mg-border)] shadow-2xs">
+      <div className="w-full min-w-[140px] flex-1 space-y-2">
         {data.map((item, idx) => {
-          const percentage = total > 0 ? ((item.value / total) * 100).toFixed(1) : 0;
+          const val = Number(item.value || 0);
+          const pct = ((val / total) * 100).toFixed(1);
           return (
-            <motion.div
-              key={idx}
-              whileHover={{ x: 4 }}
-              className="flex items-center justify-between text-xs text-[var(--mg-text-primary)] font-bold p-2 rounded-xl hover:bg-[var(--mg-bg-surface)] hover:shadow-[var(--mg-shadow-sm)] transition-all cursor-default"
+            <div
+              key={item.label || idx}
+              className="flex items-center justify-between gap-2 rounded-xl border border-[var(--mg-border)]/80 bg-[var(--mg-bg-elevated)]/70 px-3 py-2 text-xs"
             >
-              <div className="flex items-center gap-2.5 truncate pr-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <span
-                  className="w-3.5 h-3.5 rounded-lg shrink-0 border border-[var(--mg-bg-surface)]"
+                  className="h-2 w-2 shrink-0 rounded-full"
                   style={{ backgroundColor: item.color }}
                 />
-                <span className="truncate font-black text-[12px]">{item.label}</span>
-              </div>
-              <div className="flex items-center gap-2 shrink-0 font-mono">
-                <span className="text-[10px] bg-[var(--mg-bg-surface)] border border-[var(--mg-border)] px-2 py-0.5 rounded-md font-extrabold text-[var(--mg-text-muted)]">
-                  {percentage}%
-                </span>
-                <span className="font-black text-[var(--mg-text-primary)] text-xs">
-                  {isCurrency ? formatBs(item.value) : `${item.value} ud.`}
+                <span className="truncate font-bold text-[var(--mg-text-primary)]">
+                  {item.label}
                 </span>
               </div>
-            </motion.div>
+
+              <div className="flex shrink-0 items-center gap-2 tabular-nums">
+                <span className="rounded bg-[var(--mg-bg-section)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--mg-text-muted)]">
+                  {pct}%
+                </span>
+                <span className="font-black text-[var(--mg-text-primary)]">
+                  {formatBs(val)}
+                </span>
+              </div>
+            </div>
           );
         })}
       </div>
@@ -101,148 +142,208 @@ export function DonutChart({ data, totalLabel, isCurrency }) {
   );
 }
 
-export function LineChart({ data, labelEvery = 4 }) {
-  const maxVal = Math.max(...data.map(d => d.total), 1);
-  const height = 180;
-  const width = 680;
-  const padding = 28;
+export function LineChart({ data = [] }) {
+  const hasData = data.some((d) => Number(d.total || 0) > 0);
+  const [selectedSlot, setSelectedSlot] = useState(null);
 
-  const points = data.map((d, i) => {
-    const x = padding + (i / (data.length - 1)) * (width - 2 * padding);
-    const y = height - padding - (d.total / maxVal) * (height - 2 * padding);
-    return { x, y, index: i, label: d.label, total: d.total };
-  });
+  const width = 460;
+  const height = 188;
+  const padX = 16;
+  const padTop = 26;
+  const padBottom = 26;
+  const chartW = width - padX * 2;
+  const chartH = height - padTop - padBottom;
+  const baselineY = padTop + chartH;
 
-  const pathD = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
-  const areaD = `${pathD} L ${points[points.length - 1].x} ${height - padding} L ${points[0].x} ${height - padding} Z`;
+  const maxVal = Math.max(...data.map((d) => Number(d.total || 0)), 10);
 
-  return (
-    <div className="p-2 overflow-x-auto">
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto min-w-[340px]">
-        <defs>
-          <linearGradient id="dashboardLineGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--mg-accent)" stopOpacity="0.4" />
-            <stop offset="100%" stopColor="var(--mg-accent)" stopOpacity="0.0" />
-          </linearGradient>
-        </defs>
-
-        {/* Grid lines */}
-        {[0, 0.5, 1].map((ratio, i) => {
-          const y = padding + ratio * (height - 2 * padding);
-          return (
-            <line
-              key={i}
-              x1={padding}
-              y1={y}
-              x2={width - padding}
-              y2={y}
-              stroke="var(--mg-border)"
-              strokeWidth="0.5"
-              strokeDasharray="4 4"
-            />
-          );
-        })}
-
-        {/* Area */}
-        <motion.path
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.6 }}
-          d={areaD}
-          fill="url(#dashboardLineGrad)"
-        />
-
-        {/* Line */}
-        <motion.path
-          initial={{ pathLength: 0 }}
-          animate={{ pathLength: 1 }}
-          transition={{ duration: 1, ease: 'easeOut' }}
-          d={pathD}
-          fill="none"
-          stroke="var(--mg-accent)"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-
-        {/* Data Points */}
-        {points.filter(p => p.total > 0).map((p, i) => (
-          <g key={i}>
-            <motion.circle
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={{ delay: 0.5 + i * 0.03 }}
-              cx={p.x}
-              cy={p.y}
-              r="4"
-              fill="var(--mg-accent)"
-              stroke="var(--mg-bg-surface)"
-              strokeWidth="1.5"
-            />
-            <text x={p.x} y={p.y - 8} fontSize="7.5" fontWeight="bold" fill="var(--mg-text-primary)" textAnchor="middle">
-              Bs {p.total.toFixed(0)}
-            </text>
-          </g>
-        ))}
-
-        {/* X Axis Labels */}
-        {points.filter(p => p.index % labelEvery === 0).map((p, i) => (
-          <text key={i} x={p.x} y={height - 4} fontSize="8" fontWeight="semibold" fill="var(--mg-text-muted)" textAnchor="middle">
-            {p.label}
-          </text>
-        ))}
-      </svg>
-    </div>
+  const pts = useMemo(
+    () =>
+      data.map((d, i) => {
+        const val = Number(d.total || 0);
+        const ratio = maxVal > 0 ? val / maxVal : 0;
+        const x = padX + (i / Math.max(data.length - 1, 1)) * chartW;
+        const y = baselineY - ratio * chartH;
+        return { ...d, total: val, x, y };
+      }),
+    [data, maxVal, chartW, chartH, baselineY]
   );
-}
 
+  const peakSlots = useMemo(
+    () =>
+      pts
+        .filter((p) => p.total > 0)
+        .sort((a, b) => b.total - a.total || b.slot - a.slot)
+        .slice(0, 4),
+    [pts]
+  );
 
-export function DashboardCharts({
-  visibleSalesCount,
-  topProductsChartData,
-  categorySalesChartData,
-  hourlyTrendData,
-}) {
+  const activeSlot =
+    selectedSlot !== null && peakSlots.some((p) => p.slot === selectedSlot)
+      ? selectedSlot
+      : peakSlots[0]?.slot ?? null;
 
-  if (visibleSalesCount === 0) {
+  if (!hasData) {
     return (
-      <div className="bg-[var(--mg-bg-surface)] rounded-[20px] border border-[var(--mg-border)] p-8 text-center shadow-xs">
-        <p className="mb-2 flex justify-center"><AppIcon name="recibo" size={40} /></p>
-        <p className="font-extrabold text-[var(--mg-text-primary)] text-base">Sin ventas hoy</p>
-        <p className="text-xs text-[var(--mg-text-muted)] mt-1">Registra las primeras ventas y aparecerán aquí con sus productos.</p>
+      <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]/40 py-8 text-center">
+        <p className="text-xs font-medium text-[var(--mg-text-muted)]">
+          Aún no hay ventas hoy para mostrar la curva.
+        </p>
       </div>
     );
   }
 
+  const linePath = buildMonotonePath(pts, baselineY, padTop);
+  const areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(2)} ${baselineY.toFixed(2)} L ${pts[0].x.toFixed(2)} ${baselineY.toFixed(2)} Z`;
+
   return (
-    <div className="space-y-6">
+    <div className="flex flex-1 flex-col justify-between">
+      <div className="w-full">
+        <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full overflow-visible">
+          <defs>
+            <linearGradient id="mgDashboardTrendGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--mg-accent-mid)" stopOpacity="0.45" />
+              <stop offset="55%" stopColor="var(--mg-brand)" stopOpacity="0.16" />
+              <stop offset="100%" stopColor="var(--mg-brand)" stopOpacity="0.02" />
+            </linearGradient>
+          </defs>
 
-        {/* TENDENCIA + CATEGORÍAS lado a lado */}
-          <motion.div
-            key="analisis"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
-            className="space-y-6"
-          >
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-            <div className="min-w-0 bg-[var(--mg-bg-elevated)] rounded-3xl border border-[var(--mg-border)] p-4 sm:p-5">
-              <h4 className="text-[11px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-secondary)] mb-3 flex items-center gap-2">
-                <span className="w-1 h-3.5 rounded-full bg-[var(--mg-brand)]" />
-                Ventas por Categoría (Bs)
-              </h4>
-              <DonutChart data={categorySalesChartData} totalLabel="Total" isCurrency={true} />
-            </div>
-            <div className="min-w-0 bg-[var(--mg-bg-elevated)] rounded-3xl border border-[var(--mg-border)] p-4 sm:p-5">
-              <h4 className="text-[11px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-secondary)] mb-3 flex items-center gap-2">
-                <span className="w-1 h-3.5 rounded-full bg-[var(--mg-accent)]" />
-                Tendencia de Ingresos por Media Hora (Bs)
-              </h4>
-              <LineChart data={hourlyTrendData} labelEvery={4} />
-            </div>
-          </div>
+          {[0, 0.5, 1].map((frac) => {
+            const gy = padTop + chartH * (1 - frac);
+            return (
+              <line
+                key={frac}
+                x1={padX}
+                y1={gy}
+                x2={width - padX}
+                y2={gy}
+                stroke="var(--mg-separator)"
+                strokeWidth="1"
+                strokeDasharray="3 3"
+              />
+            );
+          })}
 
-          </motion.div>
+          <path d={areaPath} fill="url(#mgDashboardTrendGrad)" />
+
+          <motion.path
+            d={linePath}
+            fill="none"
+            stroke="var(--mg-accent-mid)"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            initial={{ pathLength: 0, opacity: 0.4 }}
+            animate={{ pathLength: 1, opacity: 1 }}
+            transition={{ duration: 0.75, ease: 'easeOut' }}
+          />
+
+          {pts.map((p) => {
+            if (p.total <= 0) return null;
+            const isActive = activeSlot === p.slot;
+            return (
+              <g key={p.slot}>
+                {isActive && (
+                  <line
+                    x1={p.x}
+                    y1={p.y}
+                    x2={p.x}
+                    y2={baselineY}
+                    stroke="var(--mg-accent-mid)"
+                    strokeWidth="1"
+                    strokeDasharray="3 3"
+                    opacity="0.45"
+                  />
+                )}
+                <circle
+                  cx={p.x}
+                  cy={p.y}
+                  r={isActive ? '4.2' : '3.2'}
+                  fill="var(--mg-accent-mid)"
+                  stroke="var(--mg-bg-surface)"
+                  strokeWidth="1.5"
+                />
+                <text
+                  x={p.x}
+                  y={Math.max(12, p.y - 9)}
+                  textAnchor="middle"
+                  fill="var(--mg-text-primary)"
+                  className="text-[10px] font-extrabold tabular-nums"
+                >
+                  Bs {formatBsShort(p.total)}
+                </text>
+              </g>
+            );
+          })}
+
+          {pts.map((p) => {
+            if (p.slot % 4 !== 0) return null;
+            return (
+              <text
+                key={`t-${p.slot}`}
+                x={p.x}
+                y={height - 6}
+                textAnchor="middle"
+                fill="var(--mg-text-muted)"
+                className="text-[9px] font-semibold tabular-nums"
+              >
+                {p.label}
+              </text>
+            );
+          })}
+        </svg>
+      </div>
+
+      {peakSlots.length > 0 && (
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+          {peakSlots.map((p) => {
+            const isActive = activeSlot === p.slot;
+            return (
+              <button
+                key={p.slot}
+                type="button"
+                onClick={() => setSelectedSlot(p.slot)}
+                className={`rounded-lg px-2.5 py-0.5 text-[10px] font-black tabular-nums transition-colors ${
+                  isActive
+                    ? 'bg-[var(--mg-text-primary)] text-[var(--mg-bg-base)]'
+                    : 'border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)] hover:border-[var(--mg-border-hover)]'
+                }`}
+              >
+                {p.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function DashboardCharts({
+  categorySalesChartData = [],
+  hourlyTrendData = [],
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:col-span-2 lg:grid-cols-2">
+      <div className="flex h-full flex-col rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)]">
+        <div className="mb-3 flex items-center gap-2">
+          <span className="h-3.5 w-1 rounded-full bg-[var(--mg-brand)]" aria-hidden="true" />
+          <h4 className="flex items-center gap-1.5 text-sm font-black tracking-tight text-[var(--mg-text-primary)]">
+            <span>Ventas por categoría</span>
+          </h4>
+        </div>
+        <DonutChart data={categorySalesChartData} />
+      </div>
+
+      <div className="flex h-full flex-col rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)]">
+        <div className="mb-3 flex items-center gap-2">
+          <span className="h-3.5 w-1 rounded-full bg-[var(--mg-brand)]" aria-hidden="true" />
+          <h4 className="flex items-center gap-1.5 text-sm font-black tracking-tight text-[var(--mg-text-primary)]">
+            <span>Tendencia de ingresos por media hora</span>
+          </h4>
+        </div>
+        <LineChart data={hourlyTrendData} />
+      </div>
     </div>
   );
 }

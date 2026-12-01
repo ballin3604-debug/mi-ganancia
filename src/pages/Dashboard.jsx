@@ -18,14 +18,13 @@ import { getPrintAgentConfig, printSaleTickets } from '../services/printAgent';
 // Subcomponentes del Dashboard
 import { DashboardSkeleton } from '../components/dashboard/DashboardSkeleton';
 import { DashboardHeader } from '../components/dashboard/DashboardHeader';
-import { ExcelReportsCard } from '../components/dashboard/ExcelReportsCard';
 import { MagicMetricCards } from '../components/dashboard/MagicMetricCards';
 
 import { DashboardCharts } from '../components/dashboard/DashboardCharts';
 
 import { QrModal } from '../components/dashboard/QrModal';
 import OrderChangesCard from '../components/OrderChangesCard';
-import { AppIcon } from '../components/icons';
+import NoticeModal from '../components/NoticeModal';
 import { CashierHome } from '../components/CashierHome';
 import { OwnerPulse } from '../components/OwnerPulse';
 import { useBranches } from '../context/BranchContext';
@@ -34,7 +33,6 @@ import { useBranchStocks } from '../hooks/useBranchStocks';
 import { toStockMap } from '../services/branchStock';
 import { palette } from '../design/tokens.js';
 import { getExpiryWarningDays } from '../utils/expiry';
-import { exportRestaurantExcelReport } from '../services/excelReports';
 
 function SectionHeader({ title }) {
   return (
@@ -62,7 +60,7 @@ export default function Dashboard() {
   const [orderChanges, setOrderChanges] = useState([]);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [exporting, setExporting] = useState(false);
+  const [notice, setNotice] = useState(null);
 
   const [showQr, setShowQr] = useState(false);
   const [salesItemsMap, setSalesItemsMap] = useState({});
@@ -244,9 +242,9 @@ export default function Dashboard() {
 
     const colors = [
       palette.action[600],
-      palette.brand[700],
-      palette.emerald[600],
-      palette.amber[600],
+      palette.brand[600],
+      palette.amber[400],
+      palette.emerald[400],
       palette.red[600],
       palette.neutral[400],
       palette.action[400],
@@ -403,24 +401,6 @@ export default function Dashboard() {
   }, [replenishments, products, homeBranch, branchStockRows, branchStockMap, isOwner, expiryWarningDays]);
 
   // Handlers
-  async function handleExport() {
-    setExporting(true);
-    try {
-      await exportRestaurantExcelReport(businessId, {
-        kind: 'full',
-        range: 'month',
-        branchId: homeBranch === 'all' ? null : homeBranch,
-        businessName: business?.name || settings?.businessName || 'Mi restaurante',
-        branches,
-      });
-    } catch (err) {
-      console.error(err);
-      alert('Error al generar el Excel.');
-    } finally {
-      setExporting(false);
-    }
-  }
-
   async function handleReimprint(sale) {
     setPrintingSaleId(sale.id);
     try {
@@ -478,7 +458,7 @@ export default function Dashboard() {
       });
     } catch (err) {
       console.error(err);
-      alert('Error al generar el recibo.');
+      setNotice({ tone: 'danger', icon: 'alerta', title: 'No se pudo imprimir', message: 'Error al generar el recibo. Intenta nuevamente.' });
     } finally {
       setPrintingSaleId(null);
     }
@@ -489,7 +469,7 @@ export default function Dashboard() {
     try {
       await snoozeExpenseAlert(item.id, 7);
     } catch {
-      window.alert('No se pudo posponer el aviso. Intentá de nuevo.');
+      setNotice({ tone: 'danger', icon: 'alerta', title: 'No se pudo posponer', message: 'Intenta posponer el aviso nuevamente.' });
     } finally {
       setAlertBusyId(null);
     }
@@ -500,7 +480,7 @@ export default function Dashboard() {
     try {
       await dismissExpenseAlert(item.id);
     } catch {
-      window.alert('No se pudo marcar el pago como listo. Intentá de nuevo.');
+      setNotice({ tone: 'danger', icon: 'alerta', title: 'No se pudo actualizar', message: 'No se pudo marcar el pago como listo. Intenta nuevamente.' });
     } finally {
       setAlertBusyId(null);
     }
@@ -553,6 +533,7 @@ export default function Dashboard() {
       <DashboardHeader
         today={todayStr}
         businessName={business?.name || settings?.businessName || 'Mi negocio'}
+        businessId={businessId}
         settings={settings}
         onShowQr={() => setShowQr(true)}
         onNavigate={(path, opts) => navigate(path, opts)}
@@ -578,14 +559,6 @@ export default function Dashboard() {
           onNavigate={(path) => navigate(path)}
         />
       </section>
-
-      {/* 2 — CENTRO DE REPORTES EXCEL */}
-      <ExcelReportsCard
-        businessId={businessId}
-        businessName={business?.name || settings?.businessName || 'Mi restaurante'}
-        branches={branches}
-        branchId={homeBranch === 'all' ? null : homeBranch}
-      />
 
       {/* 3 — ALTERACIONES DE PRECIOS DE COMPRA */}
       <PurchasePriceAlerts products={products} onNavigate={navigate} />
@@ -634,33 +607,16 @@ export default function Dashboard() {
       {!isRestaurantMode && canBranches ? <OwnerPulse businessId={businessId} /> : null}
 
       {/* 6 — ANÁLISIS DETALLADO (siempre visible) */}
-      <section className="bg-[var(--mg-bg-surface)] rounded-3xl p-4 sm:p-5 border border-[var(--mg-border)] shadow-[var(--mg-shadow-sm)] space-y-4">
-          <div className="flex items-center justify-between border-b border-[var(--mg-separator)] pb-3 gap-3 flex-wrap">
-            <div>
-              <h3 className="font-black text-base text-[var(--mg-brand-text)]">Análisis del día</h3>
-              <p className="text-xs text-[var(--mg-text-muted)]">Productos, categorías y tendencia por hora</p>
-            </div>
-            <button
-              onClick={handleExport}
-              disabled={exporting}
-              type="button"
-              className="text-xs font-bold text-[var(--mg-accent-text)] hover:text-[var(--mg-accent-hover)] hover:underline flex items-center gap-1 disabled:opacity-50 min-h-[32px]"
-            >
-              {exporting ? 'Generando...' : <><AppIcon name="csv" size={14} /> Excel completo</>}
-            </button>
-          </div>
-
-          <div className="mg-grid-auto">
-            <TopProductsCard data={topProductsChartData} />
-          </div>
-
+      <section>
+        <SectionHeader title="Análisis del día" />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <TopProductsCard data={topProductsChartData} />
           <DashboardCharts
-            visibleSalesCount={daySales.length}
-            topProductsChartData={topProductsChartData}
             categorySalesChartData={categorySalesChartData}
             hourlyTrendData={hourlyTrendData}
           />
-        </section>
+        </div>
+      </section>
       {/* MODALES */}
 
       {showQr && (
@@ -671,6 +627,7 @@ export default function Dashboard() {
           onNavigateSettings={() => navigate('/configuracion')}
         />
       )}
+      <NoticeModal notice={notice} onClose={() => setNotice(null)} />
     </motion.div>
   );
 }
