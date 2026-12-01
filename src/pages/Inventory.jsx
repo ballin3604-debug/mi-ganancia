@@ -1457,9 +1457,10 @@ export default function Inventory() {
   }
 
   return (
-    <div className="p-3.5 sm:p-5 lg:p-6 pb-28 mg-fade-in w-full mx-auto space-y-5 max-w-7xl">
+    <div className="p-3.5 sm:p-5 lg:p-6 pb-28 mg-fade-in w-full mx-auto space-y-5 max-w-[1480px]">
       {/* Top Header & Search Controls */}
       <InventoryHeader
+        isRestaurantMode={isRestaurantMode}
         totalProducts={products.length}
         search={search}
         onSearchChange={setSearch}

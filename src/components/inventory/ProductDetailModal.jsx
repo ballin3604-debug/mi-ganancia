@@ -117,7 +117,7 @@ export function ProductDetailModal({
           {/* Header Bar */}
           <div className="p-4 border-b border-[var(--mg-separator)] flex items-center justify-between bg-[var(--mg-bg-elevated)]">
             <span className="text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">
-              Ficha de Producto
+              {product.isDish ? 'Ficha del Plato' : 'Ficha de Producto'}
             </span>
             <button
               type="button"
@@ -136,7 +136,7 @@ export function ProductDetailModal({
                 {product.imageData ? (
                   <img src={product.imageData} alt={product.name} className="w-full h-full object-contain" />
                 ) : (
-                  <span className="text-6xl">📦</span>
+                  <AppIcon name={product.isDish ? 'restaurante' : 'paquete'} size={52} className="text-[var(--mg-text-faint)]" />
                 )}
               </div>
 
@@ -156,8 +156,8 @@ export function ProductDetailModal({
                 )}
 
                 {!isRestaurantMode && product.barcode && (
-                  <p className="text-[11px] font-mono font-bold text-[var(--mg-text-muted)] bg-[var(--mg-bg-elevated)] inline-block px-2.5 py-1 rounded-lg border border-[var(--mg-border)]">
-                    🏷️ {product.barcode}
+                  <p className="text-[11px] font-mono font-bold text-[var(--mg-text-muted)] bg-[var(--mg-bg-elevated)] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--mg-border)]">
+                    <AppIcon name="etiqueta" size={12} /> {product.barcode}
                   </p>
                 )}
 
@@ -166,7 +166,7 @@ export function ProductDetailModal({
                     title={`${getAvailablePackages(currentStock, packageOption.factor)} paquetes de ${packageOption.factor} disponibles`}
                     className="text-[11px] font-bold text-[var(--mg-accent-text)] bg-[var(--mg-accent-bg)] inline-block px-2.5 py-1 rounded-lg border border-[var(--mg-accent-border)] ml-1.5"
                   >
-                    📦 {packageOption.label} x{getAvailablePackages(currentStock, packageOption.factor)} disp.: Bs {packageOption.price.toFixed(2)}
+                    <AppIcon name="paquete" size={12} className="inline mr-1" /> {packageOption.label} x{getAvailablePackages(currentStock, packageOption.factor)} disp.: Bs {packageOption.price.toFixed(2)}
                   </p>
                 )}
 
@@ -182,23 +182,23 @@ export function ProductDetailModal({
             {showStock && branches.length > 1 && (
               <div className="bg-[var(--mg-bg-elevated)] p-4 rounded-[22px] border border-[var(--mg-border)] space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider">
-                    🏬 Stock por sede
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider">
+                    <AppIcon name="sucursales" size={12} /> Stock por sede
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowTransfer(true)}
                     className="text-[11px] font-black px-3 py-1.5 rounded-xl bg-[var(--mg-brand)] hover:bg-[var(--mg-brand-hover)] text-[var(--mg-brand-contrast)] shadow-[var(--mg-shadow-sm)] active:scale-95"
                   >
-                    🔀 Traspasar
+                    <AppIcon name="traspaso" size={12} className="inline mr-1" /> Traspasar
                   </button>
                 </div>
                 <div className="space-y-1.5">
                   {branches.map((b) => (
                     <div key={b.id} className="flex items-center justify-between bg-[var(--mg-bg-surface)] border border-[var(--mg-border)] rounded-xl px-3 py-2">
                       <span className="text-xs font-bold text-[var(--mg-text-secondary)] truncate">
-                        {b.type === 'almacen' ? '📦' : '🏪'} {b.name}
-                        {b.isMain ? ' ⭐' : ''}
+                        <AppIcon name={b.type === 'almacen' ? 'almacen' : 'tienda'} size={12} className="inline mr-1.5 text-[var(--mg-text-muted)]" />{b.name}
+                        {b.isMain ? ' · Principal' : ''}
                       </span>
                       <span className="text-sm font-black text-[var(--mg-text-primary)] shrink-0">
                         {branchStocks[b.id] ?? 0} <span className="text-[10px] font-bold text-[var(--mg-text-muted)]">und</span>
@@ -210,8 +210,8 @@ export function ProductDetailModal({
             )}
 
             {/* Financial Metrics Cards */}            <div className="bg-[var(--mg-bg-elevated)] p-4 rounded-[22px] border border-[var(--mg-border)] space-y-3">
-              <span className="text-[10px] font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block">
-                💰 Análisis Económico
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider">
+                <AppIcon name="reportes" size={12} /> Análisis Económico
               </span>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -247,11 +247,12 @@ export function ProductDetailModal({
                 }`}>
                   <div className="min-w-0">
                     <span className={`font-extrabold block text-xs ${product.isAvailable === false || currentStock <= 0 ? 'text-[var(--mg-danger)]' : 'text-[var(--mg-success-text)]'}`}>
-                      {product.isAvailable === false || currentStock <= 0 ? '⛔ Agotado' : '✅ Disponible'}
+                      <AppIcon name={product.isAvailable === false || currentStock <= 0 ? 'suspender' : 'check'} size={13} className="inline mr-1" />
+                      {product.isAvailable === false || currentStock <= 0 ? 'Agotado' : 'Disponible'}
                     </span>
                     <span className="text-[10px] text-[var(--mg-text-muted)] font-semibold">
                       {showStock
-                        ? `${currentStock} porciones en stock${product.isAvailable === false ? ' · pausado en Ventas' : currentStock <= 0 ? ' · cargá stock para venderlo' : ''}`
+                        ? `${currentStock} porciones en stock${product.isAvailable === false ? ' · pausado en Ventas' : currentStock <= 0 ? ' · carga stock para venderlo' : ''}`
                         : (product.isAvailable === false || currentStock <= 0 ? 'No aparece en Ventas hasta cargar stock o reactivarlo' : 'Se puede vender en el POS')}
                     </span>
                   </div>
@@ -282,8 +283,8 @@ export function ProductDetailModal({
 
             {/* Dates & Expiry Section */}
             <div className="bg-[var(--mg-bg-elevated)] p-4 rounded-[22px] border border-[var(--mg-border)] space-y-2 text-xs">
-              <span className="text-[10px] font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block">
-                📅 Fechas & Registro
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider">
+                <AppIcon name="calendario" size={12} /> Fechas y registro
               </span>
 
               {expiryInfo && (
@@ -331,7 +332,7 @@ export function ProductDetailModal({
               className="flex-1 py-3 px-4 bg-[var(--mg-brand)] hover:bg-[var(--mg-brand-hover)] text-[var(--mg-brand-contrast)] font-extrabold rounded-2xl text-xs shadow-[var(--mg-shadow-md)] transition-all active:scale-95 flex items-center justify-center gap-1.5 min-h-[44px]"
             >
               <AppIcon name="editar" size={14} />
-              <span>Editar Producto</span>
+              <span>{product.isDish ? 'Editar Plato' : 'Editar Producto'}</span>
             </button>
           </div>
         </motion.div>

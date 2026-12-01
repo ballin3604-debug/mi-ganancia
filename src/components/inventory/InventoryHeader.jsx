@@ -44,6 +44,7 @@ export function InventoryHeader({
   branches = [],
   invBranch = 'all',
   onBranchChange,
+  isRestaurantMode = false,
 }) {
   return (
     <div className="space-y-4">
@@ -51,19 +52,21 @@ export function InventoryHeader({
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-[var(--mg-shadow-md)]">
-            <AppIcon name="almacen" size={21} />
+            <AppIcon name={isRestaurantMode ? 'restaurante' : 'almacen'} size={21} />
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">
               <h2 className="text-xl sm:text-2xl font-black text-[var(--mg-text-primary)] tracking-tight">
-                Catálogo de Inventario
+                {isRestaurantMode ? 'Menú y Productos' : 'Catálogo de Inventario'}
               </h2>
               <span className="hidden sm:inline-block bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)] border border-[var(--mg-brand-border)] text-[11px] font-black px-2.5 py-0.5 rounded-full">
-                {totalProducts} {totalProducts === 1 ? 'producto' : 'productos'}
+                {totalProducts} {totalProducts === 1 ? (isRestaurantMode ? 'ítem' : 'producto') : (isRestaurantMode ? 'ítems' : 'productos')}
               </span>
             </div>
             <p className="text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">
-              {showStock ? 'Gestión visual de existencias, precios y categorías' : 'Gestión visual de precios y categorías'}
+              {isRestaurantMode
+                ? (showStock ? 'Gestiona platos, porciones, existencias y precios' : 'Gestiona platos, porciones, precios y categorías')
+                : (showStock ? 'Gestión visual de existencias, precios y categorías' : 'Gestión visual de precios y categorías')}
             </p>
           </div>
         </div>
@@ -128,7 +131,7 @@ export function InventoryHeader({
                 value={search}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={searchPlaceholder}
-                className="w-full bg-[var(--mg-bg-elevated)] border border-[var(--mg-border)] rounded-xl pl-8 pr-8 py-2 text-xs text-[var(--mg-text-primary)] font-bold placeholder:text-[var(--mg-text-muted)] placeholder:font-normal focus:outline-none focus:border-[var(--mg-accent)] focus:ring-2 focus:ring-[var(--mg-accent)]/10 transition-all min-h-[36px]"
+                className="w-full bg-[var(--mg-bg-elevated)] border border-[var(--mg-border)] rounded-xl pl-8 pr-8 py-2 text-xs text-[var(--mg-text-primary)] font-bold placeholder:text-[var(--mg-text-muted)] placeholder:font-normal focus:outline-none focus:border-[var(--mg-accent)] focus:ring-2 focus:ring-[var(--mg-accent-bg)] transition-all min-h-[36px]"
               />
               {search && (
                 <button

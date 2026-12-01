@@ -12,6 +12,7 @@ import { ExpenseDetailModal } from '../components/expenses/ExpenseDetailModal';
 import { ExpenseFilters } from '../components/expenses/ExpenseFilters';
 import { ExpensesSkeleton } from '../components/expenses/ExpensesSkeleton';
 import { ConfirmModal } from '../components/settings/ConfirmModal';
+import NoticeModal from '../components/NoticeModal';
 import { AppIcon } from '../components/icons';
 import MetricCard from '../components/ui/MetricCard';
 import EmptyState from '../components/ui/EmptyState';
@@ -75,6 +76,7 @@ export default function Expenses() {
   // Confirm Modal state for deletion
   const [deletingExpense, setDeletingExpense] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [notice, setNotice] = useState(null);
 
   const loadExpenses = useCallback(async () => {
     if (!businessId) return;
@@ -102,7 +104,7 @@ export default function Expenses() {
       setDeletingExpense(null);
     } catch (err) {
       console.error(err);
-      alert('Error al eliminar el egreso. Intentá de nuevo.');
+      setNotice({ tone: 'danger', icon: 'alerta', title: 'No se pudo eliminar', message: 'Error al eliminar el egreso. Intenta nuevamente.' });
     } finally {
       setDeleting(false);
     }
@@ -144,7 +146,7 @@ export default function Expenses() {
       });
     } catch (err) {
       console.error(err);
-      alert('Error al generar el Excel de egresos.');
+      setNotice({ tone: 'danger', icon: 'alerta', title: 'No se pudo exportar', message: 'Error al generar el Excel de egresos.' });
     } finally {
       setExporting(false);
     }
@@ -176,17 +178,17 @@ export default function Expenses() {
   });
 
   return (
-    <div className="p-3.5 sm:p-5 lg:p-6 pb-24 mg-fade-in w-full mx-auto space-y-3.5 max-w-7xl">
-      <header className="rounded-3xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 shadow-[var(--mg-shadow-sm)] sm:p-5">
+    <div className="p-3.5 sm:p-5 lg:p-6 pb-24 mg-fade-in w-full mx-auto space-y-4 max-w-[1480px]">
+      <header className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 shadow-[var(--mg-shadow-sm)] sm:p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3 sm:gap-4">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-[var(--mg-shadow-sm)] sm:h-12 sm:w-12">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-[var(--mg-shadow-sm)]">
               <AppIcon name="gastos" size={21} />
             </span>
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--mg-text-muted)]">Finanzas</p>
-              <h1 className="text-xl font-black tracking-tight text-[var(--mg-brand-text)] sm:text-2xl">Egresos</h1>
-              <p className="mt-0.5 text-xs font-medium leading-snug text-[var(--mg-text-secondary)] sm:text-sm">
+              <h1 className="text-xl font-black tracking-tight text-[var(--mg-text-primary)] sm:text-2xl">Egresos</h1>
+              <p className="mt-0.5 text-xs font-medium leading-snug text-[var(--mg-text-muted)] sm:text-sm">
                 Gastos operativos, compras de caja y costos fijos del negocio.
               </p>
             </div>
@@ -437,6 +439,7 @@ export default function Expenses() {
         loading={deleting}
         confirmText="Eliminar"
       />
+      <NoticeModal notice={notice} onClose={() => setNotice(null)} />
     </div>
   );
 }

@@ -34,28 +34,28 @@ export default function PresentationPicker({ product, cartCounts = {}, cartBaseU
           className="bg-[var(--mg-bg-surface)] rounded-t-3xl sm:rounded-3xl w-full max-w-md shadow-2xl overflow-hidden mg-slide-up"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center gap-3 border-b border-[var(--mg-separator)] p-4">
+          <div className="flex items-center gap-3 border-b border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] p-4">
             {product.imageData ? (
               <img
                 src={product.imageData}
                 alt={product.name}
-                className="h-14 w-14 shrink-0 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] object-contain p-1"
+                className="h-14 w-14 shrink-0 rounded-2xl border border-[var(--mg-separator)] bg-[var(--mg-bg-surface)] object-cover"
               />
             ) : (
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[var(--mg-separator)] bg-[var(--mg-bg-surface)] text-[var(--mg-accent-text)]">
                 <AppIcon name="restaurante" size={24} />
               </div>
             )}
             <div className="min-w-0 flex-1">
               <h3 className="truncate font-black text-[var(--mg-text-primary)]">{product.name}</h3>
               <p className="text-[11px] font-semibold text-[var(--mg-text-muted)]">
-                Elegí la porción · Quedan {product.stock} porciones
+                Elige la porción · Quedan {product.stock} porciones
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--mg-separator)] bg-[var(--mg-bg-surface)] text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)]"
               aria-label="Cerrar"
             >
               <AppIcon name="cerrar" size={15} />
@@ -74,10 +74,10 @@ export default function PresentationPicker({ product, cartCounts = {}, cartBaseU
                     type="button"
                     onClick={() => onPick(option)}
                     disabled={maxed}
-                    className={`relative flex min-h-[104px] flex-col rounded-2xl border-2 p-3 text-left transition-all disabled:opacity-45 ${
+                    className={`relative flex min-h-[104px] flex-col rounded-2xl border p-3.5 text-left transition-all disabled:opacity-45 ${
                       count > 0
                         ? 'border-[var(--mg-brand)] bg-[var(--mg-brand-bg)] shadow-sm'
-                        : 'border-[var(--mg-border)] bg-[var(--mg-bg-surface)] hover:border-[var(--mg-border-hover)] active:scale-[0.97]'
+                        : 'border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] hover:border-[var(--mg-border-hover)] active:scale-[0.97]'
                     }`}
                   >
                     {count > 0 && (

@@ -45,6 +45,7 @@ import SectionCard from '../components/ui/SectionCard';
 import OrderEditModal from '../components/OrderEditModal';
 import { OrderChangeBadge, getOrderChangeMeta } from '../components/OrderChangeBadge';
 import { ConfirmModal } from '../components/settings/ConfirmModal';
+import PaymentChangeModal from '../components/PaymentChangeModal';
 
 function formatBs(amount) {
   return `Bs ${Number(amount || 0).toFixed(2)}`;
@@ -193,6 +194,8 @@ export default function Sales() {
   const [showQrConfirmModal, setShowQrConfirmModal] = useState(false);
   const [showClearCartConfirm, setShowClearCartConfirm] = useState(false);
   const [noticeModal, setNoticeModal] = useState(null);
+  const [paymentChangeSale, setPaymentChangeSale] = useState(null);
+  const [savingPaymentChange, setSavingPaymentChange] = useState(false);
   const [paymentRequiredHint, setPaymentRequiredHint] = useState(false);
   const [cartOpen, setCartOpen] = useState(true);
   // En escritorio el panel del carrito vive a la derecha; en móvil se abre
@@ -1386,34 +1389,28 @@ export default function Sales() {
     }
   }
 
-  async function handleChangeAuditPayment(ticket) {
+  function handleChangeAuditPayment(ticket) {
     const sale = ticket?.raw;
     if (!sale || !businessId) return;
-    const current = sale.paymentMethod || 'cash';
-    const next = window.prompt('Nuevo método de pago: cash, qr o mixto', current);
-    if (next === null) return;
-    const method = String(next).trim().toLowerCase();
-    if (!['cash', 'qr', 'mixto'].includes(method)) {
-      setNoticeModal({ title: 'Método inválido', message: 'Usa cash, qr o mixto para actualizar el pago.', tone: 'warning' });
+    setPaymentChangeSale(sale);
+  }
+
+  async function handleConfirmPaymentChange(method, amounts) {
+    if (!paymentChangeSale || !businessId || savingPaymentChange) return;
+    const current = paymentChangeSale.paymentMethod || 'cash';
+    if (method === current && method !== 'mixto') {
+      setPaymentChangeSale(null);
       return;
     }
-    if (method === current) return;
-
-    let amounts = {};
-    if (method === 'mixto') {
-      const total = Number(sale.total || 0);
-      const efectivoInput = window.prompt('Monto en efectivo (Bs):', String(sale.montoEfectivo ?? Math.max(0, total - Number(sale.montoQR || 0))));
-      if (efectivoInput === null) return;
-      const qrInput = window.prompt('Monto en QR (Bs):', String(sale.montoQR ?? Math.max(0, total - Number(efectivoInput || 0))));
-      if (qrInput === null) return;
-      amounts = { montoEfectivo: Number(efectivoInput || 0), montoQR: Number(qrInput || 0) };
-    }
-
+    setSavingPaymentChange(true);
     try {
-      await updateSalePaymentMethod(businessId, user?.uid, sale.id, method, amounts);
+      await updateSalePaymentMethod(businessId, user?.uid, paymentChangeSale.id, method, amounts);
+      setPaymentChangeSale(null);
     } catch (err) {
       console.error(err);
       setNoticeModal({ title: 'No se pudo cambiar el pago', message: err?.message || 'Intenta nuevamente.', tone: 'danger' });
+    } finally {
+      setSavingPaymentChange(false);
     }
   }
 
@@ -2660,6 +2657,7 @@ export default function Sales() {
                 bodyClassName="p-2 sm:p-4"
               >
                 <DataTable
+                  variant="clean"
                   storageKey="mg-bitacora-pedidos-columns-v2"
                   getRowKey={(row) => row.rowKey}
                   emptyMessage="No hay cambios de pedidos en el rango de fechas seleccionado."
@@ -3067,6 +3065,13 @@ export default function Sales() {
         printNotice={printNotice}
         onPrint={handlePrintSuccessSale}
         onClose={closeSuccessModal}
+      />
+
+      <PaymentChangeModal
+        sale={paymentChangeSale}
+        saving={savingPaymentChange}
+        onClose={() => setPaymentChangeSale(null)}
+        onConfirm={handleConfirmPaymentChange}
       />
 
       <NoticeModal

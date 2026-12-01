@@ -315,6 +315,7 @@ export default function Compras() {
             </div>
             <div className="hidden lg:block">
               <DataTable
+                variant="clean"
                 columns={historyColumns}
                 rows={filteredReplenishments}
                 storageKey="mg-compras-report-columns"

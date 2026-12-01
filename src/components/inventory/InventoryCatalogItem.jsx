@@ -1,4 +1,5 @@
 import { formatBs } from '../../utils/currency';
+import { AppIcon } from '../icons';
 import ProductCatalogCard, { StockLabel } from '../ProductCatalogCard';
 import { useBusiness } from '../../context/BusinessContext';
 import { getAvailablePackages, getSellOptions } from '../../utils/presentations';
@@ -56,12 +57,12 @@ export function InventoryCatalogItem({ product, nearestExpiry, categoryColor, on
                 title={`${availablePackages} paquetes de ${packSize} disponibles`}
                 className="inline-flex items-center mt-1.5 px-2 py-0.5 rounded-full border text-[10px] font-black bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)] border-[var(--mg-accent-border)]"
               >
-                📦 {packLabel} x{availablePackages} disp.
+                <AppIcon name="paquete" size={11} className="mr-1" /> {packLabel} x{availablePackages} disp.
               </span>
             )}
             {exp && (
               <span className={`inline-flex items-center mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-black ${exp.cls}`}>
-                ⏰ {exp.label}
+                <AppIcon name="reloj" size={11} className="mr-1" /> {exp.label}
               </span>
             )}
           </span>
@@ -76,7 +77,7 @@ export function InventoryCatalogItem({ product, nearestExpiry, categoryColor, on
           {product.imageData ? (
             <img src={product.imageData} alt={product.name} loading="lazy" decoding="async" className="w-full h-full object-contain" />
           ) : (
-            <span className="text-5xl">📦</span>
+            <AppIcon name={product.isDish ? 'restaurante' : 'paquete'} size={42} className="text-[var(--mg-text-faint)]" />
           )}
         </div>
 
@@ -90,8 +91,8 @@ export function InventoryCatalogItem({ product, nearestExpiry, categoryColor, on
                 </p>
               )}
               {!isRestaurantMode && product.barcode && (
-                <p className="text-[10px] font-mono font-bold text-[var(--mg-text-muted)] mt-0.5">
-                  🏷️ {product.barcode}
+                <p className="text-[10px] font-mono font-bold text-[var(--mg-text-muted)] mt-0.5 flex items-center gap-1">
+                  <AppIcon name="etiqueta" size={11} /> {product.barcode}
                 </p>
               )}
             </div>
@@ -131,8 +132,8 @@ export function InventoryCatalogItem({ product, nearestExpiry, categoryColor, on
           )}
 
           {exp && (
-            <p className={`text-[11px] font-black text-center rounded-xl py-1.5 ${exp.cls}`}>
-              ⏰ {exp.label}
+            <p className={`text-[11px] font-black text-center rounded-xl py-1.5 flex items-center justify-center gap-1 ${exp.cls}`}>
+              <AppIcon name="reloj" size={12} /> {exp.label}
             </p>
           )}
         </div>

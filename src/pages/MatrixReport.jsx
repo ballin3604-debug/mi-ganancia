@@ -980,6 +980,7 @@ export default function MatrixReport() {
 
                             <div className="hidden lg:block">
                                 <DataTable
+                                    variant="clean"
                                     storageKey="mg-reporte-costo-columns"
                                     getRowKey={(r) => r.rowKey}
                                     emptyMessage="No se encontraron productos vendidos en el rango de fechas seleccionado."
@@ -1167,6 +1168,7 @@ export default function MatrixReport() {
                         {/* Tabla detallada de Inventario */}
                         <div className="hidden lg:block">
                         <DataTable
+                            variant="clean"
                             storageKey="mg-reporte-inventario-columns"
                             getRowKey={(p) => p.id}
                             emptyMessage="No hay productos en esta categoría."

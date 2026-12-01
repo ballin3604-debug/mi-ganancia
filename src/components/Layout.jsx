@@ -308,16 +308,16 @@ export default function Layout() {
             <img
               src={businessLogo}
               alt={businessLogoAlt}
-              className="w-10 h-10 rounded-xl object-contain shrink-0 border border-[var(--mg-border)]"
+              className="w-10 h-10 rounded-full object-cover shrink-0 border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]"
             />
             {sidebarOpen && (
               <div className="min-w-0">
-                <p className="text-[var(--mg-brand-text)] font-black text-[15px] leading-tight tracking-tight truncate">
-                  Mi Ganancia
+                <p className="text-[var(--mg-text-primary)] font-black text-[15px] leading-tight tracking-tight truncate">
+                  {business?.name || 'Mi Ganancia'}
                 </p>
                 <p className="text-[var(--mg-text-muted)] text-[11px] leading-tight mt-0.5 flex items-center gap-1.5">
                   <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${online ? 'bg-[var(--mg-success)] mg-pulse-dot' : 'bg-[var(--mg-warning)] animate-pulse'}`} />
-                  <span className="truncate">{online ? (business?.name || 'Activo') : 'Sin conexión'}</span>
+                  <span className="truncate">{online ? (business?.name ? 'Mi Ganancia · Activo' : 'Activo') : 'Sin conexión'}</span>
                 </p>
                 {pendingCount > 0 && (
                   <button
@@ -447,7 +447,9 @@ export default function Layout() {
                   {user?.displayName?.split(' ')[0]}
                 </p>
                 <p className="text-[11px] text-[var(--mg-text-muted)] truncate">
-                  {role === 'cashier' ? 'Cajero de la tienda' : 'Dueño de la tienda'}
+                  {role === 'cashier'
+                    ? (isRestaurantMode ? 'Cajero del restaurante' : 'Cajero de la tienda')
+                    : (isRestaurantMode ? 'Dueño del restaurante' : 'Dueño de la tienda')}
                 </p>
               </div>
             )}
@@ -488,15 +490,15 @@ export default function Layout() {
               <img
                 src={businessLogo}
                 alt={businessLogoAlt}
-                className="w-9 h-9 rounded-lg object-contain shrink-0 border border-[var(--mg-border)]"
+                className="w-9 h-9 rounded-full object-cover shrink-0 border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]"
               />
               <div className="min-w-0">
-                <h1 className="text-[var(--mg-brand-text)] text-[15px] font-black leading-tight truncate flex items-center gap-1.5 tracking-tight">
-                  Mi Ganancia
+                <h1 className="text-[var(--mg-text-primary)] text-[15px] font-black leading-tight truncate flex items-center gap-1.5 tracking-tight">
+                  {business?.name || 'Mi Ganancia'}
                   <span className={`w-1.5 h-1.5 rounded-full inline-block shrink-0 ${online ? 'bg-[var(--mg-success)]' : 'bg-[var(--mg-warning)] animate-pulse'}`} />
                 </h1>
                 <p className="text-[var(--mg-text-muted)] text-[11px] leading-tight truncate max-w-[160px]">
-                  {online ? (business?.name || 'Activo') : 'Sin conexión'}
+                  {online ? 'Mi Ganancia' : 'Sin conexión'}
                 </p>
                 <div className="flex items-center gap-1 mt-0.5">
                   {pendingCount > 0 && (
@@ -533,7 +535,7 @@ export default function Layout() {
           </div>
         </header>
 
-        <main className={`flex-1 overflow-y-auto pb-24 lg:pb-0 lg:w-full lg:mx-auto lg:px-6 ${location.pathname === '/ventas' || location.pathname === '/compras' || location.pathname === '/' ? 'lg:max-w-[1800px]' : 'lg:max-w-[1400px]'}`}>
+        <main className={`flex-1 overflow-y-auto pb-24 lg:pb-0 lg:w-full lg:mx-auto lg:px-6 ${location.pathname === '/ventas' || location.pathname === '/compras' || location.pathname === '/' ? 'lg:max-w-[1800px]' : 'lg:max-w-[1600px]'}`}>
           {/* key por ruta: reproduce el fade de entrada en cada navegación */}
           <div key={location.pathname} className="mg-fade-in h-full">
             <Outlet />
@@ -615,14 +617,14 @@ export default function Layout() {
                 <img
                   src={businessLogo}
                   alt={businessLogoAlt}
-                  className="w-9 h-9 rounded-lg object-contain shrink-0 border border-[var(--mg-border)]"
+                  className="w-9 h-9 rounded-full object-cover shrink-0 border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[var(--mg-brand-text)] font-black text-base leading-tight truncate tracking-tight">
-                    Mi Ganancia
+                  <p className="text-[var(--mg-text-primary)] font-black text-base leading-tight truncate tracking-tight">
+                    {business?.name || 'Mi Ganancia'}
                   </p>
                   <p className="text-[var(--mg-text-muted)] text-[11px] leading-tight truncate">
-                    {business?.name || ''}
+                    Mi Ganancia
                   </p>
                 </div>
                 <button

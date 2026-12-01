@@ -97,7 +97,7 @@ export default function Team() {
   }
 
   return (
-    <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-4 pb-28">
+    <div className="p-4 sm:p-6 w-full max-w-[1480px] mx-auto space-y-4 pb-28">
       <PageHeader
         icon="equipo"
         eyebrow="Administración"
@@ -105,7 +105,7 @@ export default function Team() {
         subtitle={`Crea cajeros locales para ${business?.name || 'tu negocio'}. Entran desde PC con usuario y contraseña.`}
       />
 
-      <section className="rounded-3xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 sm:p-5 shadow-[var(--mg-shadow-sm)]">
+      <section className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 sm:p-5 shadow-[var(--mg-shadow-sm)]">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[var(--mg-accent-text)]">Modo Terminal</p>
@@ -121,7 +121,7 @@ export default function Team() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <section className="rounded-3xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] shadow-[var(--mg-shadow-sm)] overflow-hidden">
+        <section className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] shadow-[var(--mg-shadow-sm)] overflow-hidden">
           <div className="flex items-center justify-between gap-3 border-b border-[var(--mg-separator)] px-4 py-4 sm:px-5">
             <div>
               <h2 className="text-sm font-black text-[var(--mg-text-primary)]">Cajeros locales</h2>
@@ -163,7 +163,7 @@ export default function Team() {
           )}
         </section>
 
-        <section className="rounded-3xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 sm:p-5 shadow-[var(--mg-shadow-sm)]">
+        <section className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 sm:p-5 shadow-[var(--mg-shadow-sm)]">
           <h2 className="text-sm font-black text-[var(--mg-text-primary)]">{editingId ? 'Editar cajero' : 'Nuevo cajero local'}</h2>
           <p className="mt-1 text-[11px] font-semibold text-[var(--mg-text-muted)]">
             {editingId ? 'Deja la contraseña vacía si no quieres cambiarla.' : 'El cajero usará este usuario y contraseña en la PC.'}

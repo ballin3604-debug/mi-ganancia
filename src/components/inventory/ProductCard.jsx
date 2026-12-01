@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { formatBs } from '../../utils/currency';
 import { useBusiness } from '../../context/BusinessContext';
 import { getExpiryWarningDays } from '../../utils/expiry';
+import { AppIcon } from '../icons';
 
 export function ProductCard({ product, nearestExpiry, onSelect, categoryColor }) {
   const [isHovered, setIsHovered] = useState(false);
@@ -56,8 +57,8 @@ export function ProductCard({ product, nearestExpiry, onSelect, categoryColor })
               className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-108"
             />
           ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center text-4xl text-[var(--mg-text-faint)] bg-gradient-to-br from-[var(--mg-bg-elevated)] to-[var(--mg-bg-section)]">
-              📦
+            <div className="w-full h-full flex flex-col items-center justify-center text-[var(--mg-text-faint)] bg-gradient-to-br from-[var(--mg-bg-elevated)] to-[var(--mg-bg-section)]">
+              <AppIcon name={product.isDish ? 'restaurante' : 'paquete'} size={38} />
             </div>
           )}
 
@@ -71,12 +72,12 @@ export function ProductCard({ product, nearestExpiry, onSelect, categoryColor })
           {/* Status & Expiry Badges (Top Overlay) */}
           <div className="absolute top-2 left-2 right-2 flex items-center justify-between gap-1 pointer-events-none">
             {isOut ? (
-              <span className="bg-[var(--mg-danger)] text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow-md">
-                ❌ Agotado
+              <span className="inline-flex items-center gap-1 bg-[var(--mg-danger)] text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow-md">
+                <AppIcon name="cancelar" size={10} /> Agotado
               </span>
             ) : isLow ? (
-              <span className="bg-[var(--mg-gold)] text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow-md">
-                ⚠️ {product.stock} und
+              <span className="inline-flex items-center gap-1 bg-[var(--mg-gold)] text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow-md">
+                <AppIcon name="alerta" size={10} /> {product.stock} und
               </span>
             ) : (
               <span className="bg-[var(--mg-success)] backdrop-blur-xs text-white text-[9px] font-black px-2 py-0.5 rounded-full shadow-xs">
@@ -90,7 +91,7 @@ export function ProductCard({ product, nearestExpiry, onSelect, categoryColor })
                   expiryStatus.type === 'expired' ? 'bg-[var(--mg-danger)] text-white' : 'bg-[var(--mg-gold)] text-white'
                 }`}
               >
-                ⏰ {expiryStatus.label}
+                <AppIcon name="reloj" size={10} className="inline mr-1" />{expiryStatus.label}
               </span>
             )}
           </div>
@@ -135,7 +136,7 @@ export function ProductCard({ product, nearestExpiry, onSelect, categoryColor })
               {product.imageData ? (
                 <img src={product.imageData} alt={product.name} loading="lazy" decoding="async" className="w-full h-full object-contain" />
               ) : (
-                <span className="text-5xl">📦</span>
+                <AppIcon name={product.isDish ? 'restaurante' : 'paquete'} size={44} className="text-[var(--mg-text-faint)]" />
               )}
             </div>
 

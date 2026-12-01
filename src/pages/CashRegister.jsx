@@ -273,7 +273,7 @@ export default function CashRegister() {
       ) : null}
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.85fr)]">
-        <section className="overflow-hidden rounded-3xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] shadow-[var(--mg-shadow-sm)]">
+        <section className="overflow-hidden rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] shadow-[var(--mg-shadow-sm)]">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--mg-separator)] px-4 py-4 sm:px-5">
             <div>
               <h2 className="text-sm font-black tracking-tight text-[var(--mg-text-primary)]">Arqueos recientes</h2>
@@ -296,7 +296,7 @@ export default function CashRegister() {
           ) : (
             <ul className="divide-y divide-[var(--mg-separator)]">
               {branchArqueos.slice(0, 10).map((arqueo) => (
-                <li key={arqueo.id} className="px-4 py-4 transition-colors hover:bg-[var(--mg-bg-elevated)]/50 sm:px-5">
+                <li key={arqueo.id} className="px-4 py-4 transition-colors hover:bg-[var(--mg-bg-elevated)] sm:px-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -323,7 +323,7 @@ export default function CashRegister() {
         </section>
 
         <aside className="space-y-4">
-          <section className="rounded-3xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 shadow-[var(--mg-shadow-sm)] sm:p-5">
+          <section className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 shadow-[var(--mg-shadow-sm)] sm:p-5">
             <div className="flex items-center gap-2">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]"><AppIcon name="detalle" size={17} /></span>
               <div>
@@ -347,7 +347,7 @@ export default function CashRegister() {
             </div>
           </section>
 
-          <section className="rounded-3xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 shadow-[var(--mg-shadow-sm)] sm:p-5">
+          <section className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 shadow-[var(--mg-shadow-sm)] sm:p-5">
             <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">Estado del turno</p>
             <div className="mt-3 space-y-2 text-[11px]">
               <div className="flex justify-between gap-3"><span className="text-[var(--mg-text-muted)]">Caja</span><span className={`font-bold ${activeCashSession ? 'text-[var(--mg-success-text)]' : 'text-[var(--mg-text-secondary)]'}`}>{activeCashSession ? 'Abierta' : 'Cerrada'}</span></div>
