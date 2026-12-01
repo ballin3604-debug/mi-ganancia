@@ -26,7 +26,7 @@ export function TopProductsCard({ data = [], maxBars = 5 }) {
       </div>
 
       {items.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]/40 py-8 text-center">
+        <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] py-8 text-center">
           <p className="text-xs font-medium text-[var(--mg-text-muted)]">
             Aún no hay productos vendidos hoy.
           </p>
@@ -38,20 +38,20 @@ export function TopProductsCard({ data = [], maxBars = 5 }) {
             return (
               <div
                 key={d.label || i}
-                className="group relative flex items-center justify-between gap-2.5 overflow-hidden rounded-xl border border-[var(--mg-border)]/80 bg-[var(--mg-bg-elevated)]/70 px-3 py-2.5 transition-colors hover:border-[var(--mg-border-hover)]"
+                className="group relative flex items-center justify-between gap-3 overflow-hidden rounded-xl border border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] px-3.5 py-2.5 transition-colors hover:border-[var(--mg-border)]"
               >
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-y-0 left-0 bg-[var(--mg-success-bg)] transition-all duration-300"
-                  style={{ width: `${pct}%`, opacity: 0.45 }}
+                  style={{ width: `${pct}%`, opacity: 0.36 }}
                 />
 
                 <div className="relative z-10 flex min-w-0 flex-1 items-center gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] text-[11px] font-extrabold tabular-nums text-[var(--mg-text-muted)]">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[var(--mg-separator)] bg-[var(--mg-bg-surface)] text-[11px] font-extrabold tabular-nums text-[var(--mg-text-muted)]">
                     {i + 1}
                   </span>
 
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-surface)]">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--mg-separator)] bg-[var(--mg-bg-surface)]">
                     {d.image ? (
                       <img
                         src={d.image}
@@ -74,11 +74,8 @@ export function TopProductsCard({ data = [], maxBars = 5 }) {
                   <p className="text-xs font-black leading-tight text-[var(--mg-text-primary)]">
                     {d.value} ud.
                   </p>
-                  <p className="mt-0.5 text-[10px] font-medium leading-tight text-[var(--mg-text-muted)]">
-                    {d.value} ud. ·{' '}
-                    <span className="font-bold text-[var(--mg-gold-text)]">
-                      {formatBs(d.revenue)}
-                    </span>
+                  <p className="mt-0.5 text-[11px] font-bold leading-tight text-[var(--mg-accent-text)]">
+                    {formatBs(d.revenue)}
                   </p>
                 </div>
               </div>

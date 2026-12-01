@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { formatBs, formatBsShort } from '../../utils/currency';
 
@@ -39,12 +39,34 @@ function buildMonotonePath(points, baselineY, minY) {
   return d;
 }
 
-export function DonutChart({ data = [], size = 160 }) {
+function getOperationalSlice(data = []) {
+  if (data.length === 0) return [];
+  const activeIndices = [];
+  for (let i = 0; i < data.length; i++) {
+    if (Number(data[i]?.total || 0) > 0) activeIndices.push(i);
+  }
+  if (activeIndices.length === 0) return data;
+
+  const firstActive = activeIndices[0];
+  const lastActive = activeIndices[activeIndices.length - 1];
+  let start = Math.max(0, firstActive - 2);
+  let end = Math.min(data.length - 1, lastActive + 2);
+
+  const minSlots = Math.min(data.length, 13);
+  while (end - start + 1 < minSlots && (start > 0 || end < data.length - 1)) {
+    if (start > 0) start -= 1;
+    if (end - start + 1 < minSlots && end < data.length - 1) end += 1;
+  }
+
+  return data.slice(start, end + 1);
+}
+
+export function DonutChart({ data = [], size = 148 }) {
   const total = data.reduce((sum, item) => sum + Number(item.value || 0), 0);
 
   if (total === 0) {
     return (
-      <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]/40 py-8 text-center">
+      <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] py-8 text-center">
         <p className="text-xs font-medium text-[var(--mg-text-muted)]">
           Sin datos de categorías hoy.
         </p>
@@ -52,13 +74,13 @@ export function DonutChart({ data = [], size = 160 }) {
     );
   }
 
-  const strokeWidth = 22;
+  const strokeWidth = 20;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   let offset = 0;
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-5 py-1 sm:flex-row">
+    <div className="flex flex-1 flex-col items-center justify-between gap-4 pt-1">
       <div className="relative shrink-0" style={{ width: size, height: size }}>
         <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
           <circle
@@ -94,31 +116,28 @@ export function DonutChart({ data = [], size = 160 }) {
           })}
         </svg>
 
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center">
-          <span className="text-[9px] font-extrabold uppercase tracking-[0.16em] text-[var(--mg-text-muted)]">
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
+          <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[var(--mg-text-muted)]">
             Total
           </span>
-          <span className="mt-0.5 text-lg font-black tracking-tight tabular-nums text-[var(--mg-text-primary)]">
+          <span className="mt-0.5 text-xl font-black tracking-tight tabular-nums text-[var(--mg-text-primary)]">
             Bs {formatBsShort(total)}
-          </span>
-          <span className="mt-1 rounded-md border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] px-1.5 py-0.5 text-[9px] font-bold text-[var(--mg-brand-text)]">
-            100% Total
           </span>
         </div>
       </div>
 
-      <div className="w-full min-w-[140px] flex-1 space-y-2">
+      <div className="w-full space-y-2">
         {data.map((item, idx) => {
           const val = Number(item.value || 0);
           const pct = ((val / total) * 100).toFixed(1);
           return (
             <div
               key={item.label || idx}
-              className="flex items-center justify-between gap-2 rounded-xl border border-[var(--mg-border)]/80 bg-[var(--mg-bg-elevated)]/70 px-3 py-2 text-xs"
+              className="flex items-center justify-between gap-3 rounded-xl border border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] px-3.5 py-2 text-xs"
             >
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <span
-                  className="h-2 w-2 shrink-0 rounded-full"
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
                   style={{ backgroundColor: item.color }}
                 />
                 <span className="truncate font-bold text-[var(--mg-text-primary)]">
@@ -127,7 +146,7 @@ export function DonutChart({ data = [], size = 160 }) {
               </div>
 
               <div className="flex shrink-0 items-center gap-2 tabular-nums">
-                <span className="rounded bg-[var(--mg-bg-section)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--mg-text-muted)]">
+                <span className="rounded-md bg-[var(--mg-bg-section)] px-2 py-0.5 text-[10px] font-bold text-[var(--mg-text-muted)]">
                   {pct}%
                 </span>
                 <span className="font-black text-[var(--mg-text-primary)]">
@@ -144,48 +163,42 @@ export function DonutChart({ data = [], size = 160 }) {
 
 export function LineChart({ data = [] }) {
   const hasData = data.some((d) => Number(d.total || 0) > 0);
-  const [selectedSlot, setSelectedSlot] = useState(null);
+  const [hoveredIdx, setHoveredIdx] = useState(null);
+  const svgRef = useRef(null);
+  const gradId = useId();
 
   const width = 460;
-  const height = 188;
-  const padX = 16;
-  const padTop = 26;
-  const padBottom = 26;
+  const height = 204;
+  const padX = 20;
+  const padTop = 34;
+  const padBottom = 28;
   const chartW = width - padX * 2;
   const chartH = height - padTop - padBottom;
   const baselineY = padTop + chartH;
 
-  const maxVal = Math.max(...data.map((d) => Number(d.total || 0)), 10);
+  const visibleData = useMemo(() => getOperationalSlice(data), [data]);
+  const maxVal = Math.max(...visibleData.map((d) => Number(d.total || 0)), 10);
 
   const pts = useMemo(
     () =>
-      data.map((d, i) => {
+      visibleData.map((d, i) => {
         const val = Number(d.total || 0);
         const ratio = maxVal > 0 ? val / maxVal : 0;
-        const x = padX + (i / Math.max(data.length - 1, 1)) * chartW;
+        const x = padX + (i / Math.max(visibleData.length - 1, 1)) * chartW;
         const y = baselineY - ratio * chartH;
-        return { ...d, total: val, x, y };
+        return { ...d, idx: i, total: val, x, y };
       }),
-    [data, maxVal, chartW, chartH, baselineY]
+    [visibleData, maxVal, chartW, chartH, baselineY]
   );
 
-  const peakSlots = useMemo(
-    () =>
-      pts
-        .filter((p) => p.total > 0)
-        .sort((a, b) => b.total - a.total || b.slot - a.slot)
-        .slice(0, 4),
-    [pts]
-  );
+  const peakPoint = useMemo(() => {
+    if (pts.length === 0) return null;
+    return pts.reduce((best, p) => (p.total > best.total ? p : best), pts[0]);
+  }, [pts]);
 
-  const activeSlot =
-    selectedSlot !== null && peakSlots.some((p) => p.slot === selectedSlot)
-      ? selectedSlot
-      : peakSlots[0]?.slot ?? null;
-
-  if (!hasData) {
+  if (!hasData || pts.length === 0 || !peakPoint) {
     return (
-      <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]/40 py-8 text-center">
+      <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] py-8 text-center">
         <p className="text-xs font-medium text-[var(--mg-text-muted)]">
           Aún no hay ventas hoy para mostrar la curva.
         </p>
@@ -196,15 +209,44 @@ export function LineChart({ data = [] }) {
   const linePath = buildMonotonePath(pts, baselineY, padTop);
   const areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(2)} ${baselineY.toFixed(2)} L ${pts[0].x.toFixed(2)} ${baselineY.toFixed(2)} Z`;
 
+  const tickStep = Math.max(1, Math.ceil(pts.length / 6));
+  const hoveredPoint = hoveredIdx !== null ? pts[hoveredIdx] || null : null;
+  const tooltipPoint = hoveredPoint || peakPoint;
+  const tooltipX = Math.max(padX + 54, Math.min(width - padX - 54, tooltipPoint.x));
+  const tooltipY = Math.max(18, tooltipPoint.y - 16);
+
+  function handlePointerMove(event) {
+    if (!svgRef.current || pts.length <= 1) return;
+    const rect = svgRef.current.getBoundingClientRect();
+    if (!rect.width) return;
+    const svgX = ((event.clientX - rect.left) / rect.width) * width;
+    let nearest = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const dist = Math.abs(pts[i].x - svgX);
+      if (dist < bestDist) {
+        bestDist = dist;
+        nearest = i;
+      }
+    }
+    setHoveredIdx(nearest);
+  }
+
   return (
     <div className="flex flex-1 flex-col justify-between">
       <div className="w-full">
-        <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full overflow-visible">
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${width} ${height}`}
+          className="h-auto w-full select-none overflow-visible"
+          onMouseMove={handlePointerMove}
+          onMouseLeave={() => setHoveredIdx(null)}
+        >
           <defs>
-            <linearGradient id="mgDashboardTrendGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--mg-accent-mid)" stopOpacity="0.45" />
+            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--mg-accent-mid)" stopOpacity="0.42" />
               <stop offset="55%" stopColor="var(--mg-brand)" stopOpacity="0.16" />
-              <stop offset="100%" stopColor="var(--mg-brand)" stopOpacity="0.02" />
+              <stop offset="100%" stopColor="var(--mg-brand)" stopOpacity="0" />
             </linearGradient>
           </defs>
 
@@ -224,7 +266,7 @@ export function LineChart({ data = [] }) {
             );
           })}
 
-          <path d={areaPath} fill="url(#mgDashboardTrendGrad)" />
+          <path d={areaPath} fill={`url(#${gradId})`} />
 
           <motion.path
             d={linePath}
@@ -238,46 +280,71 @@ export function LineChart({ data = [] }) {
             transition={{ duration: 0.75, ease: 'easeOut' }}
           />
 
+          <line
+            x1={tooltipPoint.x}
+            y1={tooltipPoint.y}
+            x2={tooltipPoint.x}
+            y2={baselineY}
+            stroke="var(--mg-accent-mid)"
+            strokeWidth="1"
+            strokeDasharray="3 3"
+            opacity="0.45"
+          />
+
           {pts.map((p) => {
             if (p.total <= 0) return null;
-            const isActive = activeSlot === p.slot;
+            const isHighlighted = tooltipPoint.slot === p.slot;
             return (
-              <g key={p.slot}>
-                {isActive && (
-                  <line
-                    x1={p.x}
-                    y1={p.y}
-                    x2={p.x}
-                    y2={baselineY}
-                    stroke="var(--mg-accent-mid)"
-                    strokeWidth="1"
-                    strokeDasharray="3 3"
-                    opacity="0.45"
-                  />
-                )}
-                <circle
-                  cx={p.x}
-                  cy={p.y}
-                  r={isActive ? '4.2' : '3.2'}
-                  fill="var(--mg-accent-mid)"
-                  stroke="var(--mg-bg-surface)"
-                  strokeWidth="1.5"
-                />
-                <text
-                  x={p.x}
-                  y={Math.max(12, p.y - 9)}
-                  textAnchor="middle"
-                  fill="var(--mg-text-primary)"
-                  className="text-[10px] font-extrabold tabular-nums"
-                >
-                  Bs {formatBsShort(p.total)}
-                </text>
-              </g>
+              <circle
+                key={p.slot}
+                cx={p.x}
+                cy={p.y}
+                r={isHighlighted ? '4.5' : '3'}
+                fill="var(--mg-accent-mid)"
+                stroke="var(--mg-bg-surface)"
+                strokeWidth="1.5"
+              />
             );
           })}
 
-          {pts.map((p) => {
-            if (p.slot % 4 !== 0) return null;
+          {hoveredPoint ? (
+            <g className="pointer-events-none">
+              <rect
+                x={tooltipX - 54}
+                y={tooltipY - 12}
+                width="108"
+                height="22"
+                rx="6"
+                fill="var(--mg-bg-elevated)"
+                stroke="var(--mg-border)"
+                strokeWidth="1"
+              />
+              <text
+                x={tooltipX}
+                y={tooltipY + 2}
+                textAnchor="middle"
+                fill="var(--mg-text-primary)"
+                className="text-[10px] font-black tabular-nums"
+              >
+                {hoveredPoint.label} · Bs {formatBsShort(hoveredPoint.total)}
+              </text>
+            </g>
+          ) : (
+            <text
+              x={tooltipX}
+              y={Math.max(14, peakPoint.y - 12)}
+              textAnchor="middle"
+              fill="var(--mg-text-primary)"
+              className="pointer-events-none text-[11px] font-black tabular-nums"
+            >
+              Bs {formatBsShort(peakPoint.total)}
+            </text>
+          )}
+
+          {pts.map((p, idx) => {
+            const isLast = idx === pts.length - 1;
+            if (idx % tickStep !== 0 && !isLast) return null;
+            if (!isLast && pts.length - 1 - idx < tickStep / 2) return null;
             return (
               <text
                 key={`t-${p.slot}`}
@@ -294,27 +361,24 @@ export function LineChart({ data = [] }) {
         </svg>
       </div>
 
-      {peakSlots.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
-          {peakSlots.map((p) => {
-            const isActive = activeSlot === p.slot;
-            return (
-              <button
-                key={p.slot}
-                type="button"
-                onClick={() => setSelectedSlot(p.slot)}
-                className={`rounded-lg px-2.5 py-0.5 text-[10px] font-black tabular-nums transition-colors ${
-                  isActive
-                    ? 'bg-[var(--mg-text-primary)] text-[var(--mg-bg-base)]'
-                    : 'border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)] hover:border-[var(--mg-border-hover)]'
-                }`}
-              >
-                {p.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--mg-separator)] pt-2.5 text-[11px]">
+        <span className="font-medium text-[var(--mg-text-muted)]">
+          Franja operativa:{' '}
+          <strong className="font-bold tabular-nums text-[var(--mg-text-secondary)]">
+            {visibleData[0].label}–{visibleData[visibleData.length - 1].label}
+          </strong>
+        </span>
+        <span className="font-medium text-[var(--mg-text-muted)]">
+          Pico del día:{' '}
+          <strong className="font-black tabular-nums text-[var(--mg-text-primary)]">
+            {peakPoint.label}
+          </strong>{' '}
+          ·{' '}
+          <strong className="font-black tabular-nums text-[var(--mg-accent-text)]">
+            Bs {formatBsShort(peakPoint.total)}
+          </strong>
+        </span>
+      </div>
     </div>
   );
 }

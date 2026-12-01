@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useSyncStatus } from '../../hooks/useSyncStatus';
 import { BranchSelect } from '../BranchSelect';
 import { AppIcon } from '../icons';
@@ -53,7 +54,15 @@ export function DashboardHeader({
   onBranchChange,
   showExcelExport = true,
 }) {
-  const logoSrc = settings?.receiptLogo || settings?.logo || '';
+  const logoSrc = settings?.logoData || settings?.receiptLogo || settings?.logo || '';
+  const categoryId = settings?.businessCategory || settings?.business_category || 'otro';
+  const [logoError, setLogoError] = useState(false);
+
+  useEffect(() => {
+    setLogoError(false);
+  }, [logoSrc]);
+
+  const showLogo = !!logoSrc && !logoError;
   const displayName = businessName || 'Mi negocio';
   const formattedToday = today ? today.charAt(0).toUpperCase() + today.slice(1) : '';
   const branchId = homeBranch === 'all' ? null : homeBranch;
@@ -61,13 +70,22 @@ export function DashboardHeader({
   return (
     <header className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
       <div className="flex min-w-0 items-center gap-3.5">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] shadow-[var(--mg-shadow-sm)] sm:h-12 sm:w-12">
-          {logoSrc ? (
-            <img src={logoSrc} alt={displayName} className="h-full w-full object-cover" />
+        <div
+          className={`flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border shadow-[var(--mg-shadow-sm)] sm:h-12 sm:w-12 ${
+            showLogo
+              ? 'border-[var(--mg-border)] bg-[var(--mg-bg-surface)]'
+              : 'border-[var(--mg-brand-border)] bg-[var(--mg-brand)] text-[var(--mg-brand-contrast,#FFFFFF)]'
+          }`}
+        >
+          {showLogo ? (
+            <img
+              src={logoSrc}
+              alt={`Logo de ${displayName}`}
+              onError={() => setLogoError(true)}
+              className="h-full w-full object-cover"
+            />
           ) : (
-            <span className="text-xs font-black tracking-tight text-[var(--mg-brand-text)]">
-              {displayName.slice(0, 2).toUpperCase()}
-            </span>
+            <AppIcon name={categoryId} size={22} strokeWidth={2.1} />
           )}
         </div>
 

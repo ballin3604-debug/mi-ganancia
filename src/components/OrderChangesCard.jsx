@@ -1,19 +1,19 @@
 const STATUS_STYLES = {
   regular: {
     pill: 'border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]',
-    count: 'bg-[var(--mg-success)]/20 text-[var(--mg-success-text)]',
+    count: 'bg-black/20 text-[var(--mg-success-text)]',
   },
   edited: {
     pill: 'border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]',
-    count: 'bg-[var(--mg-gold)]/20 text-[var(--mg-gold-text)]',
+    count: 'bg-black/20 text-[var(--mg-gold-text)]',
   },
   cancelled: {
     pill: 'border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] text-[var(--mg-danger)]',
-    count: 'bg-[var(--mg-danger)]/20 text-[var(--mg-danger)]',
+    count: 'bg-black/20 text-[var(--mg-danger)]',
   },
   all: {
     pill: 'border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]',
-    count: 'bg-[var(--mg-brand)]/25 text-[var(--mg-brand-text)]',
+    count: 'bg-black/20 text-[var(--mg-brand-text)]',
   },
 };
 
@@ -52,7 +52,6 @@ export default function OrderChangesCard({
             <h2 className="text-sm font-black tracking-tight text-[var(--mg-text-primary)]">
               Pedidos de hoy
             </h2>
-            <span className="h-1.5 w-1.5 rounded-full bg-[var(--mg-accent-text)]" aria-hidden="true" />
           </div>
           <p className="mt-0.5 text-[11px] font-medium text-[var(--mg-text-muted)]">
             Selecciona un cuadro para ver sus ventas y totales.

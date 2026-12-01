@@ -23,7 +23,7 @@ describe('Rediseño del Inicio', () => {
     exportMock.mockResolvedValue(undefined);
   });
 
-  it('renderiza la cabecera con sincronización, menú Excel funcional, Cobrar QR y + Nueva venta', async () => {
+  it('renderiza la cabecera con logo real, sincronización, menú Excel, Cobrar QR y + Nueva venta', async () => {
     const onShowQr = vi.fn();
     const onNavigate = vi.fn();
 
@@ -32,13 +32,18 @@ describe('Rediseño del Inicio', () => {
         today="martes, 1 de diciembre"
         businessName="FOO BAR"
         businessId="biz-1"
-        settings={{}}
+        settings={{ logoData: 'https://cdn.example.com/foobar-logo.png' }}
         onShowQr={onShowQr}
         onNavigate={onNavigate}
         branches={[{ id: 'b1', name: 'Central' }]}
         homeBranch="all"
       />
     );
+
+    const logo = screen.getByAltText('Logo de FOO BAR');
+    expect(logo).toBeInTheDocument();
+    expect(logo).toHaveAttribute('src', 'https://cdn.example.com/foobar-logo.png');
+    expect(screen.queryByText('FO')).not.toBeInTheDocument();
 
     expect(screen.getByText('FOO BAR')).toBeInTheDocument();
     expect(screen.getByText('Sincronizado')).toBeInTheDocument();
@@ -128,7 +133,7 @@ describe('Rediseño del Inicio', () => {
     expect(onNavigate).toHaveBeenCalledWith('/compras?tab=historial');
   });
 
-  it('renderiza la barra de Pedidos de hoy y dispara los filtros', () => {
+  it('renderiza la barra de Pedidos de hoy sin punto decorativo y dispara los filtros', () => {
     const onFilter = vi.fn();
     const onOpen = vi.fn();
 
@@ -163,7 +168,7 @@ describe('Rediseño del Inicio', () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
-  it('renderiza TopProductsCard y DashboardCharts con categorías y franjas de media hora', () => {
+  it('renderiza TopProductsCard sin duplicar unidades y DashboardCharts limpio con resumen de pico', () => {
     const slots = Array.from({ length: 48 }, (_, i) => ({
       slot: i,
       label: `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 === 0 ? '00' : '30'}`,
@@ -191,17 +196,24 @@ describe('Rediseño del Inicio', () => {
     expect(screen.getByText('Productos más vendidos')).toBeInTheDocument();
     expect(screen.getByText('Top 5')).toBeInTheDocument();
     expect(screen.getByText('COCA COLA MINI')).toBeInTheDocument();
+    expect(screen.getByText('4 ud.')).toBeInTheDocument();
     expect(screen.getByText('Bs 16.00')).toBeInTheDocument();
+    expect(screen.queryByText(/4 ud\.\s*·/)).not.toBeInTheDocument();
 
     expect(screen.getByText('Ventas por categoría')).toBeInTheDocument();
     expect(screen.getByText('Bs 335')).toBeInTheDocument();
+    expect(screen.queryByText('100% Total')).not.toBeInTheDocument();
     expect(screen.getByText('Platos')).toBeInTheDocument();
+    expect(screen.getByText('Bebidas')).toBeInTheDocument();
     expect(screen.getByText('94.6%')).toBeInTheDocument();
 
     expect(screen.getByText('Tendencia de ingresos por media hora')).toBeInTheDocument();
-    expect(screen.getByText('Bs 256')).toBeInTheDocument();
-    expect(screen.getByText('Bs 77')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '12:00' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '11:30' })).toBeInTheDocument();
+    expect(screen.getAllByText('Bs 256')).toHaveLength(2);
+    expect(screen.queryByText('Bs 77')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '12:00' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '11:30' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Pico del día:/)).toBeInTheDocument();
+    expect(screen.getByText('12:00')).toBeInTheDocument();
+    expect(screen.getByText('08:30–14:30')).toBeInTheDocument();
   });
 });

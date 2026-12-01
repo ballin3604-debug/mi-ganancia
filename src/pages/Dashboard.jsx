@@ -527,7 +527,7 @@ export default function Dashboard() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.3 }}
-      className="p-4 sm:p-6 space-y-5 sm:space-y-7 max-w-7xl mx-auto pb-16"
+      className="w-[96%] max-w-[1480px] mx-auto px-2 sm:px-4 py-4 sm:py-6 space-y-5 sm:space-y-6 pb-16"
     >
       {/* CABECERA: SEDE, SALUDO Y ACCIONES PRINCIPALES */}
       <DashboardHeader
