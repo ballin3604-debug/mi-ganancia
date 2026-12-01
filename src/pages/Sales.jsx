@@ -6,6 +6,7 @@ import { getProducts, subscribeToProducts } from '../services/products';
 import ProductCatalogCard, { StockLabel } from '../components/ProductCatalogCard';
 import ProductAvailabilityMeta from '../components/ProductAvailabilityMeta';
 import ProductListRow, { RowAddButton } from '../components/ProductListRow';
+import CartItemRow from '../components/CartItemRow';
 import PillScroller from '../components/PillScroller';
 import { AuditSalesList } from '../components/AuditSalesList';
 import {
@@ -102,190 +103,6 @@ function relativeOrderTime(value) {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `Hace ${hours} h`;
   return date.toLocaleDateString('es-BO', { day: 'numeric', month: 'short' });
-}
-
-function ProductImage({ imageData, name, className }) {
-  if (!imageData) {
-    return (
-      <div className={`${className} flex items-center justify-center bg-[var(--mg-bg-elevated)] text-[var(--mg-text-faint)]`}>
-        <AppIcon name="paquete" size={18} />
-      </div>
-    );
-  }
-  return <img src={imageData} alt={name} className={`${className} object-cover`} />;
-}
-
-function CartItemRow({ line, product, onUpdate, stacked = false, siblingBaseUsed = 0 }) {
-  const quantity = line.quantity ?? 0;
-  const unitPrice = line.unitPrice;
-  const factor = line.factor || 1;
-  const presDetail = product.isDish && line.presentationId
-    ? `${line.presLabel} · ${formatBs(unitPrice)} por porción`
-    : `${line.presentationId || factor > 1 ? `${line.presLabel} · ` : ''}${formatBs(unitPrice)} ${factor > 1 ? 'por presentación' : 'c/u'}`;
-  // Tope real: lo que queda del stock descontando las OTRAS líneas del mismo producto
-  const maxQty = Math.max(0, Math.floor(((product.stock || 0) - siblingBaseUsed) / factor));
-  const [val, setVal] = useState(quantity);
-  const [errorMsg, setErrorMsg] = useState('');
-
-  useEffect(() => {
-    setVal(quantity);
-  }, [quantity, line.key]);
-
-  useEffect(() => {
-    if (!errorMsg) return;
-    const timer = setTimeout(() => {
-      setErrorMsg('');
-    }, 3000);
-    return () => clearTimeout(timer);
-  }, [errorMsg]);
-
-  const handleApply = (inputVal) => {
-    let num = parseInt(inputVal, 10);
-    
-    if (isNaN(num) || num <= 0) {
-      onUpdate(0);
-      return;
-    }
-
-    num = Math.floor(num);
-
-    if (num > maxQty) {
-      setErrorMsg(maxQty <= 0 ? 'Sin stock disponible' : `Solo hay ${maxQty} disponibles`);
-      num = maxQty;
-    }
-
-    setVal(num);
-    onUpdate(num);
-  };
-
-  const handleChange = (e) => {
-    setVal(e.target.value);
-  };
-
-  const handleKeyDown = (e) => {
-    // Block keys that are not digits or control/editing keys
-    // Specifically block '.', ',', 'e', 'E', '-', '+' which are allowed by default in type="number"
-    if (e.key === '.' || e.key === ',' || e.key === 'e' || e.key === 'E' || e.key === '-' || e.key === '+') {
-      e.preventDefault();
-      return;
-    }
-    if (e.key === 'Enter') {
-      handleApply(e.target.value);
-      e.target.blur();
-    }
-  };
-
-  const stepper = (
-    <>
-      <button
-        type="button"
-        onClick={() => handleApply(quantity - 1)}
-        aria-label="Quitar uno"
-        className="w-8 h-8 rounded-full bg-[var(--mg-bg-elevated)] border border-[var(--mg-border)] text-[var(--mg-text-primary)] font-black text-base flex items-center justify-center active:scale-90 shrink-0 hover:border-[var(--mg-border-hover)]"
-      >
-        −
-      </button>
-          <input
-            type="number"
-            min="1"
-            max={maxQty}
-            value={val}
-        onChange={handleChange}
-        onBlur={(e) => handleApply(e.target.value)}
-        onKeyDown={handleKeyDown}
-        aria-label="Cantidad"
-        className="w-12 text-center font-bold text-sm bg-[var(--mg-bg-surface)] border border-[var(--mg-border)] rounded-xl py-1.5 px-1 focus:outline-none focus:border-[var(--mg-accent)] focus:ring-2 focus:ring-[var(--mg-accent-bg)] text-[var(--mg-text-primary)] [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-      />
-          <button
-            type="button"
-            onClick={() => handleApply(quantity + 1)}
-            disabled={quantity >= maxQty}
-            aria-label="Agregar uno"
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--mg-brand)] text-base font-black text-[var(--mg-brand-contrast)] active:scale-90 disabled:opacity-40"
-      >
-        +
-      </button>
-    </>
-  );
-
-  const trashBtn = (
-    <button
-      type="button"
-      onClick={() => onUpdate(0)}
-      className="text-[var(--mg-text-muted)] hover:text-[var(--mg-danger)] hover:bg-[var(--mg-danger-bg)] transition-colors p-1.5 rounded-xl shrink-0"
-      title="Eliminar producto"
-    >
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-      </svg>
-    </button>
-  );
-
-  // PC (barra angosta de 380px): nombre completo arriba y controles abajo.
-  if (stacked) {
-    return (
-      <div className="px-4 py-3">
-        <div className="flex items-center gap-3">
-          <ProductImage
-            imageData={product.imageData}
-            name={product.name}
-            className="w-10 h-10 rounded-xl shrink-0"
-          />
-          <div className="flex-1 min-w-0">
-            <p className="text-sm text-[var(--mg-text-primary)] font-semibold leading-snug line-clamp-2">{product.name}</p>
-            <p className="mt-0.5 text-[11px] font-semibold text-[var(--mg-text-muted)]">
-              {presDetail}
-            </p>
-          </div>
-          {trashBtn}
-        </div>
-        <div className="mt-2 flex items-center justify-between pl-[52px]">
-          <div className="flex items-center gap-1.5">
-            {stepper}
-          </div>
-          <span className="text-sm font-black tabular-nums text-[var(--mg-brand-text)]">
-            {formatBs(unitPrice * quantity)}
-          </span>
-        </div>
-        {errorMsg && (
-          <span className="text-[var(--mg-danger)] text-[10px] font-bold mt-1 block pl-[52px]">
-            {errorMsg}
-          </span>
-        )}
-      </div>
-    );
-  }
-
-  // Celular (drawer ancho): todo en una fila como siempre.
-  return (
-    <div className="flex items-center gap-3 px-4 py-3">
-      <ProductImage
-        imageData={product.imageData}
-        name={product.name}
-        className="w-10 h-10 rounded-xl shrink-0"
-      />
-      <div className="flex-1 min-w-0">
-        <p className="text-sm text-[var(--mg-text-primary)] font-semibold truncate leading-tight">{product.name}</p>
-        <p className="mt-0.5 text-[11px] font-semibold text-[var(--mg-text-muted)]">
-          {presDetail}
-        </p>
-      </div>
-      <div className="flex shrink-0 flex-col items-end">
-        <div className="flex items-center gap-1.5">
-          {stepper}
-          <span className="w-20 text-right text-sm font-black tabular-nums text-[var(--mg-brand-text)]">
-            {formatBs(unitPrice * quantity)}
-          </span>
-          {trashBtn}
-        </div>
-        {errorMsg && (
-          <span className="text-[var(--mg-danger)] text-[10px] font-bold mt-1">
-            {errorMsg}
-          </span>
-        )}
-      </div>
-    </div>
-  );
 }
 
 const CUSTOM_CLIENT_VALUE = '__custom__';
@@ -2215,6 +2032,10 @@ export default function Sales() {
 
   function handleCheckoutClick() {
     if (cartItems.length === 0) return;
+    if (!paymentMethod) {
+      alert('Selecciona un método de pago.');
+      return;
+    }
     // Guardián final: ninguna línea puede superar el stock real (fresco).
     // Si el stock bajó (otra venta sincronizada), se avisa y no se cobra.
     const exceeded = cartItems.find((item) => {
@@ -2281,7 +2102,7 @@ export default function Sales() {
     setTypedClientName('');
     setSelectedCustomer(null);
     setIsCustomClient(false);
-    setPaymentMethod('cash');
+    setPaymentMethod('');
     setCashReceived('');
     setMixedCash('');
     setMixedQr('');
@@ -2365,16 +2186,16 @@ export default function Sales() {
     return (
       <div className="flex flex-col h-full overflow-hidden">
         {/* Header del Cart */}
-        <div className="shrink-0 border-b border-[var(--mg-separator)] p-4">
+        <div className={`shrink-0 border-b border-[var(--mg-separator)] px-4 py-3.5 ${isMobile ? '' : 'pr-14'}`}>
           {isMobile && <div className="mx-auto mb-3 h-1 w-12 rounded-full bg-[var(--mg-border-hover)]" />}
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]">
-                <AppIcon name="carrito" size={17} />
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] text-[var(--mg-accent-text)]">
+                <AppIcon name="carrito" size={18} />
               </span>
               <div className="min-w-0">
-                <h3 className="text-base font-black tracking-tight text-[var(--mg-brand-text)]">Tu carrito</h3>
-                <p className="mt-0.5 text-[11px] font-semibold text-[var(--mg-text-muted)]">
+                <h3 className="text-base font-black tracking-tight text-[var(--mg-accent-text)]">Tu carrito</h3>
+                <p className="mt-0.5 text-xs font-medium text-[var(--mg-text-muted)]">
                   {totalBaseUnits} {totalBaseUnits === 1 ? 'unidad' : 'unidades'} · {cartItems.length} {cartItems.length === 1 ? 'línea' : 'líneas'}
                 </p>
                 {branches.length > 1 && (
@@ -2407,7 +2228,6 @@ export default function Sales() {
               key={item.key}
               line={item}
               product={item.product}
-              stacked={!isMobile}
               siblingBaseUsed={siblingBaseUsed}
               onUpdate={(newQty) => {
                 setCart((prev) => {
@@ -3273,7 +3093,7 @@ export default function Sales() {
             onClick={() => setCartOpen(false)}
             title="Contraer carrito"
             aria-label="Contraer carrito"
-            className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)] shadow-sm transition-colors hover:border-[var(--mg-border-hover)] hover:text-[var(--mg-brand-text)]"
+            className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)] shadow-sm transition-colors hover:border-[var(--mg-border-hover)] hover:text-[var(--mg-brand-text)]"
           >
             <AppIcon name="siguiente" size={16} />
           </button>
