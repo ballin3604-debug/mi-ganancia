@@ -8,6 +8,7 @@ import ProductAvailabilityMeta from '../components/ProductAvailabilityMeta';
 import ProductListRow, { RowAddButton } from '../components/ProductListRow';
 import CartItemRow from '../components/CartItemRow';
 import CheckoutSuccessModal from '../components/CheckoutSuccessModal';
+import NoticeModal from '../components/NoticeModal';
 import PillScroller from '../components/PillScroller';
 import { AuditSalesList } from '../components/AuditSalesList';
 import {
@@ -330,6 +331,8 @@ export default function Sales() {
   const [showCartModal, setShowCartModal] = useState(false);
   const [showQrConfirmModal, setShowQrConfirmModal] = useState(false);
   const [showClearCartConfirm, setShowClearCartConfirm] = useState(false);
+  const [noticeModal, setNoticeModal] = useState(null);
+  const [paymentRequiredHint, setPaymentRequiredHint] = useState(false);
   const [cartOpen, setCartOpen] = useState(true);
   // En escritorio el panel del carrito vive a la derecha; en móvil se abre
   // como modal. El botón flotante solo se oculta en escritorio con el panel
@@ -1530,7 +1533,7 @@ export default function Sales() {
     if (next === null) return;
     const method = String(next).trim().toLowerCase();
     if (!['cash', 'qr', 'mixto'].includes(method)) {
-      alert('Método inválido. Usa: cash, qr o mixto.');
+      setNoticeModal({ title: 'Método inválido', message: 'Usa cash, qr o mixto para actualizar el pago.', tone: 'warning' });
       return;
     }
     if (method === current) return;
@@ -1549,7 +1552,7 @@ export default function Sales() {
       await updateSalePaymentMethod(businessId, user?.uid, sale.id, method, amounts);
     } catch (err) {
       console.error(err);
-      alert(err?.message || 'No se pudo cambiar el método de pago.');
+      setNoticeModal({ title: 'No se pudo cambiar el pago', message: err?.message || 'Intenta nuevamente.', tone: 'danger' });
     }
   }
 
@@ -1722,7 +1725,7 @@ export default function Sales() {
 
   function addToCart(product, option) {
     if (sellingBlocked) {
-      alert(`Estás operando en ${activeBranch?.name || 'un almacén'}: los almacenes no venden. Cambia a una sucursal para cobrar.`);
+      setNoticeModal({ title: 'Sucursal requerida', message: `Estás operando en ${activeBranch?.name || 'un almacén'}: los almacenes no venden. Cambia a una sucursal para cobrar.`, tone: 'warning', icon: 'almacen' });
       return;
     }
     const opt = option || defaultSellOption(product);
@@ -1877,7 +1880,7 @@ export default function Sales() {
   async function handleRegister(isQrConfirmed = false) {
     if (cartItems.length === 0) return;
     if (sellingBlocked) {
-      alert('Los almacenes no venden. Cambia a una sucursal para cobrar.');
+      setNoticeModal({ title: 'Sucursal requerida', message: 'Los almacenes no venden. Cambia a una sucursal para cobrar.', tone: 'warning', icon: 'almacen' });
       return;
     }
 
@@ -1972,7 +1975,7 @@ export default function Sales() {
           });
         } catch (debtErr) {
           console.error('Error al registrar el fiado:', debtErr);
-          alert('La venta se registró, pero no se pudo crear la cuenta por cobrar. Regístrala desde CxC.');
+          setNoticeModal({ title: 'Venta registrada con aviso', message: 'La venta se guardó, pero no se pudo crear la cuenta por cobrar. Regístrala desde CxC.', tone: 'warning' });
         }
       }
 
@@ -2024,7 +2027,7 @@ export default function Sales() {
       }
     } catch (err) {
       console.error('Error al registrar la venta:', err);
-      alert(err?.message || 'Error al registrar la venta. Intenta de nuevo.');
+      setNoticeModal({ title: 'Error al registrar la venta', message: err?.message || 'Intenta de nuevo en unos segundos.', tone: 'danger' });
     } finally {
       setRegistering(false);
       setShowQrConfirmModal(false);
@@ -2034,7 +2037,15 @@ export default function Sales() {
   function handleCheckoutClick() {
     if (cartItems.length === 0) return;
     if (!paymentMethod) {
-      alert('Selecciona un método de pago.');
+      setPaymentRequiredHint(true);
+      setNoticeModal({
+        title: 'Elige un método de pago',
+        message: hasReceivables
+          ? 'Selecciona Efectivo, QR, Mixto o Fiado antes de continuar con el cobro.'
+          : 'Selecciona Efectivo, QR o Mixto antes de continuar con el cobro.',
+        tone: 'warning',
+        icon: 'tarjeta',
+      });
       return;
     }
     // Guardián final: ninguna línea puede superar el stock real (fresco).
@@ -2047,37 +2058,37 @@ export default function Sales() {
     if (exceeded) {
       const fresh = productsWithStock.find((p) => p.id === exceeded.product.id);
       const stock = fresh ? fresh.stock : exceeded.product.stock;
-      alert(`"${exceeded.product.name}" ya no tiene stock suficiente (quedan ${stock || 0} und.). Ajusta la cantidad.`);
+      setNoticeModal({ title: 'Stock insuficiente', message: `"${exceeded.product.name}" solo tiene ${stock || 0} und. disponibles. Ajusta la cantidad.`, tone: 'warning' });
       return;
     }
     if (paymentMethod === 'fiado') {
       if (!hasReceivables) {
-        alert('El fiado solo está disponible para agencias de licorería.');
+        setNoticeModal({ title: 'Fiado no disponible', message: 'El fiado solo está disponible para agencias de licorería.', tone: 'warning' });
         setPaymentMethod('');
         return;
       }
       const fiadoClient = (selectedCustomer?.name || typedClientName).trim();
       if (!fiadoClient) {
-        alert('Selecciona o escribe el cliente para registrar el fiado.');
+        setNoticeModal({ title: 'Falta el cliente', message: 'Selecciona o escribe el nombre del cliente para registrar el fiado.', tone: 'warning' });
         return;
       }
       handleRegister(false);
       return;
     }
     if (paymentMethod === 'cash' && cashReceived !== '' && Number(cashReceived) < total) {
-      alert('El monto recibido es insuficiente.');
+      setNoticeModal({ title: 'Monto insuficiente', message: 'El monto recibido es menor al total a cobrar.', tone: 'warning' });
       return;
     }
     if (paymentMethod === 'mixto') {
       const mixedSum = Number(mixedCash || 0) + Number(mixedQr || 0);
       if (mixedSum < total) {
-        alert('El monto total ingresado es insuficiente.');
+        setNoticeModal({ title: 'Monto insuficiente', message: 'La suma de Efectivo y QR es menor al total a cobrar.', tone: 'warning' });
         return;
       }
       const qrAmount = Number(mixedQr || 0);
       if (qrAmount > 0) {
         if (!settings?.qrData) {
-          alert('Primero debes subir tu QR de cobro en Ajustes.');
+          setNoticeModal({ title: 'QR no configurado', message: 'Primero debes subir tu QR de cobro en Ajustes.', tone: 'warning', icon: 'qr' });
           return;
         }
         setShowQrConfirmModal(true);
@@ -2086,7 +2097,7 @@ export default function Sales() {
     }
     if (paymentMethod === 'qr') {
       if (!settings?.qrData) {
-        alert('Primero debes subir tu QR de cobro en Ajustes.');
+        setNoticeModal({ title: 'QR no configurado', message: 'Primero debes subir tu QR de cobro en Ajustes.', tone: 'warning', icon: 'qr' });
         return;
       }
       setShowQrConfirmModal(true);
@@ -2104,6 +2115,7 @@ export default function Sales() {
     setSelectedCustomer(null);
     setIsCustomClient(false);
     setPaymentMethod('');
+    setPaymentRequiredHint(false);
     setCashReceived('');
     setMixedCash('');
     setMixedQr('');
@@ -2259,8 +2271,17 @@ export default function Sales() {
         <div className="border-t border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] p-4 space-y-4 shrink-0">
           {/* Método de pago */}
           <div>
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">Método de pago</p>
-            <div className={`grid gap-1.5 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-1 ${hasReceivables ? 'grid-cols-2' : 'grid-cols-3'}`}>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">Método de pago</p>
+              {paymentRequiredHint && !paymentMethod ? (
+                <span className="text-[10px] font-bold text-[var(--mg-warning-text)]">Requerido</span>
+              ) : null}
+            </div>
+            <div className={`grid gap-1.5 rounded-2xl border bg-[var(--mg-bg-surface)] p-1 transition-all ${
+              paymentRequiredHint && !paymentMethod
+                ? 'border-[var(--mg-warning-border)] ring-2 ring-[var(--mg-warning-bg)]'
+                : 'border-[var(--mg-border)]'
+            } ${hasReceivables ? 'grid-cols-2' : 'grid-cols-3'}`}>
               {[
                 { id: 'cash', label: 'Efectivo', icon: 'cash' },
                 { id: 'qr', label: 'QR', icon: 'qr' },
@@ -2270,7 +2291,10 @@ export default function Sales() {
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => setPaymentMethod(m.id)}
+                  onClick={() => {
+                    setPaymentMethod(m.id);
+                    setPaymentRequiredHint(false);
+                  }}
                   className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition-all ${
                     paymentMethod === m.id
                       ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-sm'
@@ -3180,6 +3204,11 @@ export default function Sales() {
         onClose={closeSuccessModal}
       />
 
+      <NoticeModal
+        notice={noticeModal}
+        onClose={() => setNoticeModal(null)}
+      />
+
       <ConfirmModal
         isOpen={showClearCartConfirm}
         onClose={() => setShowClearCartConfirm(false)}
@@ -3189,6 +3218,7 @@ export default function Sales() {
           setSelectedCustomer(null);
           setIsCustomClient(false);
           setPaymentMethod('');
+          setPaymentRequiredHint(false);
           setCashReceived('');
           setMixedCash('');
           setMixedQr('');
