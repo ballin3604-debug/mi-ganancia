@@ -33,7 +33,7 @@ import PresentationPicker from '../components/PresentationPicker';
 import { useBranches } from '../context/BranchContext';
 import { getSellOptions, defaultSellOption, presShortLabel } from '../utils/presentations';
 import { readCategoryFilter, saveCategoryFilter } from '../utils/categoryPreference';
-import { AppIcon } from '../components/icons';
+import { AppIcon, getCategoryIconName } from '../components/icons';
 import { BranchSelect } from '../components/BranchSelect';
 import MetricCard from '../components/ui/MetricCard';
 import EmptyState from '../components/ui/EmptyState';
@@ -2681,26 +2681,55 @@ export default function Sales() {
       {/* Columna Izquierda: Listado y Búsqueda de Productos */}
       <div className="flex-1 flex flex-col min-h-0 lg:pl-0 lg:pr-4">
 
-        <div className="p-4 space-y-3 flex-1 flex flex-col min-h-0">
+        <div className={`p-4 flex-1 flex flex-col min-h-0 ${activeTab === 'venta' ? 'space-y-2' : 'space-y-3'}`}>
           {activeTab === 'venta' && (
-            <div className="shrink-0 flex items-center justify-between gap-3 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-3.5 shadow-[var(--mg-shadow-sm)]">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]">
-                  <AppIcon name="carrito" size={19} />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">Punto de venta</p>
-                  <h2 className="truncate text-lg font-black tracking-tight text-[var(--mg-brand-text)]">Nueva venta</h2>
-                  <p className="truncate text-[11px] font-semibold text-[var(--mg-text-secondary)]">
-                    {activeBranch?.name ? `${activeBranch.name} · ` : ''}{isRestaurantMode ? 'Busca o toca un plato' : 'Busca, escanea o toca un producto'}
-                  </p>
+            <div className="shrink-0 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-3.5 py-2.5 sm:px-4 shadow-[var(--mg-shadow-sm)]">
+              <div className="flex min-w-0 items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]">
+                    <AppIcon name="carrito" size={19} />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="truncate text-base font-black tracking-tight text-[var(--mg-brand-text)] sm:text-lg">
+                      Nueva venta
+                    </h2>
+                    <p className="truncate text-[11px] font-medium text-[var(--mg-text-secondary)]">
+                      {activeBranch?.name ? `${activeBranch.name} · ` : ''}{isRestaurantMode ? 'Busca o toca un plato' : 'Busca, escanea o toca un producto'}
+                    </p>
+                  </div>
                 </div>
+                {totalBaseUnits > 0 && (
+                  <span className="shrink-0 rounded-full border border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] px-2.5 py-1 text-[11px] font-black text-[var(--mg-accent-text)] lg:hidden">
+                    {totalBaseUnits} en carrito
+                  </span>
+                )}
               </div>
-              {totalBaseUnits > 0 && (
-                <span className="shrink-0 rounded-full border border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] px-3 py-1.5 text-xs font-black text-[var(--mg-accent-text)] lg:hidden">
-                  {totalBaseUnits} en carrito
-                </span>
-              )}
+              <div className="flex min-w-0 items-center gap-2 sm:flex-1 sm:max-w-md lg:max-w-lg sm:justify-end">
+                <div className="relative min-w-0 flex-1">
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder={isRestaurantMode ? 'Buscar plato o producto...' : 'Buscar producto, marca o código...'}
+                    aria-label={isRestaurantMode ? 'Buscar plato o producto' : 'Buscar producto, marca o código'}
+                    className="h-10 w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] pl-3.5 pr-10 text-sm text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] transition-colors focus:border-[var(--mg-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--mg-accent-bg)]"
+                  />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--mg-text-muted)]">
+                    <AppIcon name="search" size={17} />
+                  </span>
+                </div>
+                {!isRestaurantMode && scannerEnabled && (
+                  <button
+                    type="button"
+                    onClick={openScanner}
+                    title="Escanear código de barras"
+                    aria-label="Escanear código de barras"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-sm transition-all hover:bg-[var(--mg-brand-hover)] active:scale-90"
+                  >
+                    <AppIcon name="scan" size={20} />
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -3051,45 +3080,24 @@ export default function Sales() {
             </div>
           ) : (
           <>
-          <div className="flex shrink-0 gap-2">
-            <div className="relative min-w-0 flex-1">
-              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--mg-text-muted)]">
-                <AppIcon name="search" size={18} />
-              </span>
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={isRestaurantMode ? 'Buscar plato o producto...' : 'Buscar producto, marca o código...'}
-                className="mg-input min-h-[52px] pl-11 text-base"
-              />
-            </div>
-            {!isRestaurantMode && scannerEnabled && (
-              <button
-                type="button"
-                onClick={openScanner}
-                title="Escanear código de barras"
-                aria-label="Escanear código de barras"
-                className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-[var(--mg-shadow-md)] transition-all hover:bg-[var(--mg-brand-hover)] active:scale-90"
-              >
-                <AppIcon name="scan" size={23} />
-              </button>
-            )}
-          </div>
-
-          <PillScroller activeKey={filterCategory} ariaLabel="categorías" className="flex gap-2 pb-1">
+          <PillScroller activeKey={filterCategory} ariaLabel="categorías" className="flex gap-2">
             {filterCategories.map((cat) => (
               <button
                 key={cat}
                 type="button"
                 aria-pressed={filterCategory === cat}
                 onClick={() => setFilterCategory(cat)}
-                className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all ${
                   filterCategory === cat
                     ? 'border-[var(--mg-brand)] bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-sm'
-                    : 'border-[var(--mg-border)] bg-[var(--mg-bg-surface)] text-[var(--mg-text-secondary)] hover:border-[var(--mg-border-hover)]'
+                    : 'border-[var(--mg-border)] bg-[var(--mg-bg-surface)] text-[var(--mg-text-secondary)] hover:border-[var(--mg-border-hover)] hover:text-[var(--mg-text-primary)]'
                 }`}
               >
+                <AppIcon
+                  name={getCategoryIconName(cat, { isRestaurantMode })}
+                  size={14}
+                  strokeWidth={1.9}
+                />
                 {cat === 'Todas'
                   ? 'Todas'
                   : cat === RECENT_CATEGORY

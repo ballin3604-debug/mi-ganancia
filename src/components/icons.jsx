@@ -79,7 +79,93 @@ import {
   Truck,
   HandCoins,
   ChevronRight,
+  Flame,
+  CupSoda,
+  CanSoda,
+  Martini,
+  Drumstick,
+  Hamburger,
+  GlassWater,
+  Beef,
+  Popcorn,
+  LayoutGrid,
+  Coffee,
+  Beer,
+  CakeSlice,
+  Pizza,
+  Sandwich,
+  Salad,
+  Soup,
+  Fish,
+  IceCreamCone,
+  Milk,
 } from 'lucide-react';
+
+function PlateUtensilsIcon({ size = 18, color = 'currentColor', strokeWidth = 2, className = '' }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M3 3v4.5a2 2 0 0 0 4 0V3" />
+      <path d="M5 3v18" />
+      <circle cx="13" cy="12" r="4" />
+      <circle cx="13" cy="12" r="1.8" />
+      <path d="M20 3v18" />
+      <path d="M20 3a2.2 4.5 0 0 1 1.8 4.5V12H20" />
+    </svg>
+  );
+}
+
+function JuiceIcon({ size = 18, color = 'currentColor', strokeWidth = 2, className = '' }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="6.5" y="8" width="10.5" height="13" rx="2" />
+      <path d="M11.75 8V4.5L15.25 3" />
+      <path d="M6.5 13h10.5" />
+    </svg>
+  );
+}
+
+function CutletIcon({ size = 18, color = 'currentColor', strokeWidth = 2, className = '' }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M5.5 16.5C3.5 14.5 3.5 10.5 6 8c2.2-2.2 6.5-3.2 10.5-1.5 3.2 1.4 4.5 4.8 3 7.5-1.4 2.5-5 4.2-8.5 4.5-2.2.2-4.2-.7-5.5-2Z" />
+      <path d="M9 11.5c1.5-1 3.5-1 5 0" />
+      <path d="M8.5 14.5c2 .5 4.5 0 6-1" />
+    </svg>
+  );
+}
 // Colores semánticos opcionales (variables del tema) para pasar a `color`.
 // Por defecto AppIcon usa currentColor y hereda el color del contenedor.
 export const BRAND_COLORS = {
@@ -169,7 +255,73 @@ const ICONS = {
   celular: { Component: Smartphone },
   rayo: { Component: Zap },
   perro: { Component: Dog },
+  platoCubiertos: { Component: PlateUtensilsIcon },
+  jugo: { Component: JuiceIcon },
+  milanesa: { Component: CutletIcon },
+  llama: { Component: Flame },
+  vasoBebida: { Component: CupSoda },
+  lataSoda: { Component: CanSoda },
+  coctel: { Component: Martini },
+  pollo: { Component: Drumstick },
+  hamburguesa: { Component: Hamburger },
+  aguaVaso: { Component: GlassWater },
+  carneRes: { Component: Beef },
+  pikeos: { Component: Popcorn },
+  cuadricula: { Component: LayoutGrid },
+  cafe: { Component: Coffee },
+  cerveza: { Component: Beer },
+  pastel: { Component: CakeSlice },
+  pizza: { Component: Pizza },
+  sandwich: { Component: Sandwich },
+  ensalada: { Component: Salad },
+  sopa: { Component: Soup },
+  pescado: { Component: Fish },
+  helado: { Component: IceCreamCone },
+  lacteos: { Component: Milk },
 };
+
+const CATEGORY_ICON_RULES = [
+  [/drink|coctel|cocktail|trago/, 'coctel'],
+  [/jugo|zumo|batido|smoothie|refresco/, 'jugo'],
+  [/gaseosa|soda|cola/, 'lataSoda'],
+  [/bebida/, 'vasoBebida'],
+  [/cerveza|chop/, 'cerveza'],
+  [/vino|licor/, 'licorera'],
+  [/cafe|cafeteria|infusion/, 'cafe'],
+  [/pollo|alita|broaster/, 'pollo'],
+  [/hamburguesa|burger/, 'hamburguesa'],
+  [/sandwich|lomito|tostado|choripan/, 'sandwich'],
+  [/pizza/, 'pizza'],
+  [/milanesa|empanizado|filete/, 'milanesa'],
+  [/lomo|res|carne|parrilla|bife|churrasco|asado/, 'carneRes'],
+  [/pikeo|piqueo|snack|papa|nacho|picada|dulce/, 'pikeos'],
+  [/ensalada|fruta|verdura|vegetal/, 'ensalada'],
+  [/sopa|caldo|crema/, 'sopa'],
+  [/pescado|marisco|ceviche|sushi/, 'pescado'],
+  [/helado/, 'helado'],
+  [/postre|torta|pastel|tarta/, 'pastel'],
+  [/pan|empanada|galleta/, 'panaderia'],
+  [/lacteo|leche|queso|yogur/, 'lacteos'],
+  [/medicamento|vitamina|farmacia|primeros/, 'farmacia'],
+  [/herramienta|ferreteria|tornillo|construccion|pintura|plomeria|electric/, 'ferreteria'],
+  [/ropa|calzado|dama|caballero|nino/, 'ropa'],
+  [/mascota|alimento|vacuna|perro|gato/, 'veterinaria'],
+  [/entrada|guarnicion|plato/, 'restaurante'],
+];
+
+export function getCategoryIconName(category, { isRestaurantMode = false } = {}) {
+  const normalized = String(category || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  if (normalized === 'todas') return isRestaurantMode ? 'platoCubiertos' : 'cuadricula';
+  if (normalized === 'recientes' || normalized === 'mas pedidos') return 'llama';
+
+  const matched = CATEGORY_ICON_RULES.find(([pattern]) => pattern.test(normalized));
+  return matched ? matched[1] : 'etiqueta';
+}
 
 export function AppIcon({ name, size = 18, color = 'currentColor', strokeWidth = 2, className = '' }) {
   const entry = ICONS[name];
