@@ -288,6 +288,44 @@ function clearProductDraft() {
   try { localStorage.removeItem(PRODUCT_DRAFT_KEY); } catch { /* ignore */ }
 }
 
+function normalizeDishForm(form, defaultUnit = 'Plato') {
+  if (!form?.isDish) return form;
+  const rows = Array.isArray(form.presentations) ? form.presentations.filter((p) => p && typeof p === 'object') : [];
+  const baseIdx = rows.findIndex((p) => p?.isBase);
+  const resolvedBaseIdx = baseIdx >= 0 ? baseIdx : 0;
+  const baseSource = rows[resolvedBaseIdx] || {};
+  const baseName = String(baseSource.name || form.unitLabel || defaultUnit || 'Plato').trim() || 'Plato';
+  const basePrice = form.price !== '' && form.price !== null && form.price !== undefined
+    ? form.price
+    : (baseSource.price ?? '');
+  const seen = new Set();
+  const normalized = rows.map((p, i) => {
+    const isBase = i === resolvedBaseIdx;
+    let id = String(p?.id || '').trim();
+    if (!id || seen.has(id)) id = `dish-${isBase ? 'base' : 'extra'}-${i}-${seen.size}`;
+    seen.add(id);
+    return {
+      ...p,
+      id,
+      name: String(isBase ? baseName : (p?.name || '')).trim(),
+      factor: 1,
+      price: isBase ? basePrice : (p?.price ?? ''),
+      isBase,
+    };
+  });
+  if (normalized.length === 0) {
+    normalized.push({ id: 'base-unit', name: baseName, factor: 1, price: basePrice, isBase: true });
+  }
+  const basePos = normalized.findIndex((p) => p.isBase);
+  if (basePos > 0) {
+    const [b] = normalized.splice(basePos, 1);
+    normalized.unshift(b);
+  }
+  const base = normalized[0] || { id: 'base-unit', name: baseName, factor: 1, price: basePrice, isBase: true };
+  normalized[0] = { ...base, id: base.id || 'base-unit', name: baseName, factor: 1, price: basePrice, isBase: true };
+  return { ...form, unitLabel: baseName, price: basePrice, presentations: normalized };
+}
+
 export default function Inventory() {
   const { businessId, user, hasPermission } = useAuth();
   const { sectorConfig, tipoNegocio } = useBusiness();
@@ -400,17 +438,11 @@ export default function Inventory() {
     if (!showForm || !form.isDish) return;
     setForm((current) => {
       if (!current.isDish) return current;
-      const rows = (current.presentations || []).filter((presentation) => presentation && typeof presentation === 'object');
-      if (rows.some((presentation) => presentation.isBase)) return current;
-      const baseName = String(sectorConfig?.defaultUnit || current.unitLabel || 'Plato').trim() || 'Plato';
-      return {
-        ...current,
-        unitLabel: baseName,
-        presentations: [
-          { id: 'base-unit', name: baseName, factor: 1, price: current.price || '', isBase: true },
-          ...rows.map((presentation) => ({ ...presentation, factor: 1, isBase: false })),
-        ],
-      };
+      const normalized = normalizeDishForm(current, sectorConfig?.defaultUnit || 'Plato');
+      const same = JSON.stringify(normalized.presentations) === JSON.stringify(current.presentations)
+        && normalized.unitLabel === current.unitLabel
+        && String(normalized.price ?? '') === String(current.price ?? '');
+      return same ? current : normalized;
     });
   }, [showForm, form.isDish, sectorConfig?.defaultUnit]);
 
@@ -807,30 +839,9 @@ export default function Inventory() {
       Object.assign(nextForm, readLicorProductForm(product));
     }
     if (product.isDish) {
-      const rows = (nextForm.presentations || []).map((presentation) => ({ ...presentation, factor: 1 }));
-      const baseIndex = rows.findIndex((presentation) => presentation.isBase);
-      if (baseIndex > 0) {
-        const [base] = rows.splice(baseIndex, 1);
-        rows.unshift(base);
-      }
-      if (rows.length === 0) {
-        rows.push({
-          id: 'base-unit',
-          name: product.unitLabel || sectorConfig?.defaultUnit || 'Plato',
-          factor: 1,
-          price: String(product.price ?? ''),
-          isBase: true,
-        });
-      }
-      rows.forEach((row, index) => {
-        row.isBase = index === 0;
-        row.factor = 1;
-      });
-      nextForm.presentations = rows;
-      nextForm.price = String(rows[0].price ?? product.price ?? '');
-      nextForm.unitLabel = String(rows[0].name || '').trim() || product.unitLabel || sectorConfig?.defaultUnit || 'Plato';
+      nextForm.presentations = (nextForm.presentations || []).map((presentation) => ({ ...presentation, factor: 1 }));
     }
-    setForm(nextForm);
+    setForm(product.isDish ? normalizeDishForm(nextForm, sectorConfig?.defaultUnit || 'Plato') : nextForm);
 
     const nearest = getNearestExpiry(replenishments, product.id);
     const productExpiry = product.expiryDate ? new Date(`${product.expiryDate}T00:00:00`) : null;

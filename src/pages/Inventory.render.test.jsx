@@ -205,6 +205,54 @@ describe('Inventario', () => {
     ]));
   });
 
+  it('restaurante: restaura porciones extras desde borrador sin perder la primera', async () => {
+    state.tipoNegocio = 'restaurante';
+    state.sectorConfig = {
+      defaultUnit: 'Plato',
+      unitLabels: ['Plato', 'Porción', 'Unidad'],
+      features: { dishes: true, stock: true, configurablePresentations: false },
+    };
+    localStorage.setItem('mg-product-form-draft', JSON.stringify({
+      open: true,
+      businessId: 'b1',
+      form: {
+        name: 'Alitas',
+        barcode: '',
+        unitLabel: 'Plato',
+        sellPack: false,
+        packLabel: '',
+        packPrice: '',
+        packPriceHot: '',
+        price: '32',
+        stock: '10',
+        minStock: '5',
+        brand: '',
+        category: 'Platos',
+        subcategory: 'Pikeos',
+        description: '',
+        imageData: '',
+        supplierPrice: '',
+        unit: 'Unidad',
+        packageSize: '',
+        isDish: true,
+        isAvailable: true,
+        presentations: [
+          { id: '', name: 'Plato', factor: 1, price: '32', isBase: false },
+          { id: '', name: '6 piezas', factor: 1, price: '32', isBase: false },
+          { id: '', name: '8 piezas', factor: 1, price: '37', isBase: false },
+        ],
+      },
+      editingId: null,
+      expiryDate: '',
+    }));
+
+    renderPage();
+    expect((await screen.findByLabelText('Nombre de la porción extra 1')).value).toBe('6 piezas');
+    expect(screen.getByLabelText('Precio de la porción extra 1').value).toBe('32');
+    expect(screen.getByLabelText('Nombre de la porción extra 2').value).toBe('8 piezas');
+    expect(screen.getByLabelText('Precio de la porción extra 2').value).toBe('37');
+  });
+
   it('tienda: permite crear un producto suelto si se elige', async () => {
     state.products = [{
       id: 'p-existente',
