@@ -3,25 +3,38 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext';
 import { useBranches } from '../context/BranchContext';
+import { useTerminal } from '../context/TerminalContext';
 import PageHeader from '../components/ui/PageHeader';
 import { AppIcon } from '../components/icons';
 import {
   createLocalCashier,
   getLocalCashiers,
+  hashLocalSecret,
   setLocalCashierActive,
   subscribeLocalCashiers,
   updateLocalCashier,
 } from '../services/localCashiers';
+import {
+  registerAuthorizedTerminalDevice,
+  revokeAuthorizedTerminalDevice,
+  updateBusinessSectorConfig,
+} from '../services/businessSettings';
+import {
+  DEFAULT_TERMINAL_OPENING_CASH,
+  getOrCreateTerminalDeviceId,
+} from '../services/terminalSession';
+import { formatBs } from '../utils/currency';
 
 function emptyForm() {
-  return { displayName: '', username: '', password: '', branchId: '' };
+  return { displayName: '', roleLabel: '', username: '', password: '', branchId: '' };
 }
 
 export default function Team() {
   const navigate = useNavigate();
   const { businessId, user } = useAuth();
-  const { business } = useBusiness();
+  const { business, settings, refreshSettings } = useBusiness();
   const { branches } = useBranches();
+  const { isDeviceAuthorizedFor, authorizeDevice, unauthorizeDevice } = useTerminal();
   const [cashiers, setCashiers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -29,6 +42,10 @@ export default function Team() {
   const [form, setForm] = useState(emptyForm());
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [ownerPinInput, setOwnerPinInput] = useState('');
+  const [pinSaving, setPinSaving] = useState(false);
+  const [pinMessage, setPinMessage] = useState('');
+  const [pinError, setPinError] = useState('');
 
   useEffect(() => {
     if (!businessId) return undefined;
@@ -48,6 +65,7 @@ export default function Team() {
     setEditingId(cashier.id);
     setForm({
       displayName: cashier.displayName || '',
+      roleLabel: cashier.roleLabel || '',
       username: cashier.username || '',
       password: '',
       branchId: Array.isArray(cashier.branchIds) && cashier.branchIds[0] ? cashier.branchIds[0] : '',
@@ -65,6 +83,7 @@ export default function Team() {
     try {
       const payload = {
         displayName: form.displayName,
+        roleLabel: form.roleLabel,
         username: form.username,
         branchIds: form.branchId ? [form.branchId] : null,
       };
@@ -96,28 +115,159 @@ export default function Team() {
     }
   }
 
+  const sectorCfg = settings?.sector_config || settings?.sectorConfig || {};
+  const hasOwnerPin = !!(sectorCfg?.terminalOwnerPin?.hash && sectorCfg?.terminalOwnerPin?.salt);
+  const deviceAuthorized = isDeviceAuthorizedFor(businessId);
+
+  async function handleSaveOwnerPin(e) {
+    e.preventDefault();
+    if (pinSaving) return;
+    const cleaned = String(ownerPinInput || '').trim();
+    if (cleaned.length < 4) {
+      setPinError('El PIN de dueño debe tener al menos 4 dígitos o caracteres.');
+      setPinMessage('');
+      return;
+    }
+    setPinSaving(true);
+    setPinError('');
+    setPinMessage('');
+    try {
+      const { password_hash, password_salt } = await hashLocalSecret(cleaned);
+      const nextSector = await updateBusinessSectorConfig(businessId, (sector) => ({
+        ...sector,
+        terminalOwnerPin: {
+          hash: password_hash,
+          salt: password_salt,
+          updatedAt: new Date().toISOString(),
+        },
+      }));
+      refreshSettings({ sector_config: nextSector, sectorConfig: nextSector });
+      setOwnerPinInput('');
+      setPinMessage('PIN de dueño guardado. Protege el regreso al panel desde Acceso de Cajeros.');
+    } catch (err) {
+      setPinError(err?.message || 'No se pudo guardar el PIN.');
+    } finally {
+      setPinSaving(false);
+    }
+  }
+
+  async function handleClearOwnerPin() {
+    if (pinSaving) return;
+    setPinSaving(true);
+    setPinError('');
+    setPinMessage('');
+    try {
+      const nextSector = await updateBusinessSectorConfig(businessId, (sector) => {
+        const copy = { ...sector };
+        delete copy.terminalOwnerPin;
+        return copy;
+      });
+      refreshSettings({ sector_config: nextSector, sectorConfig: nextSector });
+      setPinMessage('PIN de dueño eliminado.');
+    } catch (err) {
+      setPinError(err?.message || 'No se pudo eliminar el PIN.');
+    } finally {
+      setPinSaving(false);
+    }
+  }
+
+  function handleAuthorizePcAndOpenTerminal() {
+    authorizeDevice(businessId);
+    const deviceId = getOrCreateTerminalDeviceId();
+    registerAuthorizedTerminalDevice(businessId, {
+      deviceId,
+      label: navigator?.platform || 'PC del negocio',
+      authorizedBy: user?.uid || null,
+    }).then((authorizedTerminals) => {
+      refreshSettings({
+        sector_config: { ...sectorCfg, authorizedTerminals },
+        sectorConfig: { ...sectorCfg, authorizedTerminals },
+      });
+    }).catch(() => {});
+    navigate('/terminal');
+  }
+
+  function handleRevokePc() {
+    const deviceId = getOrCreateTerminalDeviceId();
+    unauthorizeDevice();
+    revokeAuthorizedTerminalDevice(businessId, deviceId).then((authorizedTerminals) => {
+      refreshSettings({
+        sector_config: { ...sectorCfg, authorizedTerminals },
+        sectorConfig: { ...sectorCfg, authorizedTerminals },
+      });
+    }).catch(() => {});
+  }
+
   return (
     <div className="p-4 sm:p-6 w-full max-w-[1480px] mx-auto space-y-4 pb-28">
       <PageHeader
         icon="equipo"
         eyebrow="Administración"
-        title="Equipo y Terminal"
-        subtitle={`Crea cajeros locales para ${business?.name || 'tu negocio'}. Entran desde PC con usuario y contraseña.`}
+        title="Equipo y Acceso de Cajeros"
+        subtitle={`Configura los cajeros locales de ${business?.name || 'tu negocio'} y autoriza la computadora de caja.`}
       />
 
-      <section className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 sm:p-5 shadow-[var(--mg-shadow-sm)]">
+      <section className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 sm:p-5 shadow-[var(--mg-shadow-sm)] space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[var(--mg-accent-text)]">Modo Terminal</p>
-            <h2 className="mt-1 text-base font-black text-[var(--mg-text-primary)]">Caja local en PC</h2>
+            <div className="flex items-center gap-2">
+              <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[var(--mg-accent-text)]">Paso 1 y Paso 2</p>
+              {deviceAuthorized ? (
+                <span className="rounded-full bg-[var(--mg-success-bg)] px-2.5 py-0.5 text-[10px] font-black text-[var(--mg-success-text)]">
+                  PC autorizada
+                </span>
+              ) : null}
+            </div>
+            <h2 className="mt-1 text-base font-black text-[var(--mg-text-primary)]">Acceso de Cajeros en PC del negocio</h2>
             <p className="mt-1 text-xs font-semibold text-[var(--mg-text-muted)] max-w-2xl">
-              El dueño inicia sesión en la PC, abre Modo Terminal y el cajero ingresa con su usuario y contraseña. La entrada se registra al iniciar sesión y la salida al realizar el arqueo.
+              Autoriza esta computadora para que quede en la pantalla de perfiles de cajeros. Al entrar con su contraseña, el cajero va directo a Ventas y abre caja automáticamente con {formatBs(DEFAULT_TERMINAL_OPENING_CASH)}.
             </p>
           </div>
-          <button type="button" onClick={() => navigate('/terminal')} className="min-h-[44px] rounded-xl bg-[var(--mg-brand)] px-4 text-sm font-black text-[var(--mg-brand-contrast)]">
-            Abrir Modo Terminal
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {deviceAuthorized ? (
+              <button type="button" onClick={handleRevokePc} className="min-h-[44px] rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-4 text-xs font-black text-[var(--mg-text-secondary)]">
+                Quitar autorización de esta PC
+              </button>
+            ) : null}
+            <button type="button" onClick={handleAuthorizePcAndOpenTerminal} className="min-h-[44px] rounded-xl bg-[var(--mg-brand)] px-4 text-sm font-black text-[var(--mg-brand-contrast)]">
+              Autorizar PC y abrir Acceso de Cajeros
+            </button>
+          </div>
         </div>
+
+        <form onSubmit={handleSaveOwnerPin} className="flex flex-wrap items-end gap-3 border-t border-[var(--mg-separator)] pt-3.5">
+          <div className="min-w-[220px] flex-1 max-w-sm">
+            <label className="block">
+              <span className="mb-1 flex items-center gap-2 text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">
+                PIN de dueño para volver desde Cajeros
+                <span className={`rounded-full px-2 py-0.5 text-[9px] font-black ${hasOwnerPin ? 'bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]' : 'bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]'}`}>
+                  {hasOwnerPin ? 'Configurado' : 'Sin configurar'}
+                </span>
+              </span>
+              <input
+                type="password"
+                inputMode="numeric"
+                value={ownerPinInput}
+                onChange={(e) => setOwnerPinInput(e.target.value)}
+                placeholder={hasOwnerPin ? 'Nuevo PIN (4+ caracteres)' : 'Crea un PIN de 4+ dígitos'}
+                className="mg-input min-h-[40px] !rounded-xl text-xs font-bold"
+                autoComplete="off"
+              />
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={pinSaving} className="min-h-[40px] rounded-xl border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] px-3.5 text-xs font-black text-[var(--mg-brand-text)] disabled:opacity-50">
+              {pinSaving ? 'Guardando…' : hasOwnerPin ? 'Cambiar PIN' : 'Guardar PIN'}
+            </button>
+            {hasOwnerPin ? (
+              <button type="button" onClick={handleClearOwnerPin} disabled={pinSaving} className="min-h-[40px] rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-3 text-xs font-bold text-[var(--mg-text-muted)]">
+                Quitar PIN
+              </button>
+            ) : null}
+          </div>
+          {pinError ? <p role="alert" className="w-full text-xs font-bold text-[var(--mg-danger)]">{pinError}</p> : null}
+          {pinMessage ? <p role="status" className="w-full text-xs font-bold text-[var(--mg-success-text)]">{pinMessage}</p> : null}
+        </form>
       </section>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -143,8 +293,10 @@ export default function Team() {
               {cashiers.map((c) => (
                 <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-black text-[var(--mg-text-primary)] truncate">{c.displayName}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-black text-[var(--mg-text-primary)] truncate">
+                        {c.displayName}{c.roleLabel ? ` (${c.roleLabel})` : ''}
+                      </p>
                       <span className={`rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wide ${c.active ? 'bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]' : 'bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]'}`}>
                         {c.active ? 'Activo' : 'Inactivo'}
                       </span>
@@ -171,7 +323,11 @@ export default function Team() {
           <form onSubmit={handleSubmit} className="mt-4 space-y-3">
             <label className="block">
               <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Nombre</span>
-              <input value={form.displayName} onChange={(e) => setForm((p) => ({ ...p, displayName: e.target.value }))} className="mg-input min-h-[42px] !rounded-xl text-sm font-bold" placeholder="Ej. Ana Pérez" />
+              <input value={form.displayName} onChange={(e) => setForm((p) => ({ ...p, displayName: e.target.value }))} className="mg-input min-h-[42px] !rounded-xl text-sm font-bold" placeholder="Ej. Carlos Pérez" />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Cargo / Turno (opcional)</span>
+              <input value={form.roleLabel} onChange={(e) => setForm((p) => ({ ...p, roleLabel: e.target.value }))} className="mg-input min-h-[42px] !rounded-xl text-sm font-bold" placeholder="Ej. Cajero Principal, Turno Tarde" />
             </label>
             <label className="block">
               <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Usuario</span>

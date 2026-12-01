@@ -185,17 +185,17 @@ try {
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
-      <AuthProvider>
-        <BusinessProvider>
-          <BranchProvider>
-          <ThemeProvider>
-            <TerminalProvider>
+      <TerminalProvider>
+        <AuthProvider>
+          <BusinessProvider>
+            <BranchProvider>
+            <ThemeProvider>
               <App />
-            </TerminalProvider>
-          </ThemeProvider>
-          </BranchProvider>
-        </BusinessProvider>
-      </AuthProvider>
+            </ThemeProvider>
+            </BranchProvider>
+          </BusinessProvider>
+        </AuthProvider>
+      </TerminalProvider>
     </BrowserRouter>
   </React.StrictMode>
 );

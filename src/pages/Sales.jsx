@@ -43,6 +43,7 @@ import MetricCard from '../components/ui/MetricCard';
 import EmptyState from '../components/ui/EmptyState';
 import SectionCard from '../components/ui/SectionCard';
 import OrderEditModal from '../components/OrderEditModal';
+import { isSaleOwnedByActor } from '../utils/saleWindow';
 import { OrderChangeBadge, getOrderChangeMeta } from '../components/OrderChangeBadge';
 import { ConfirmModal } from '../components/settings/ConfirmModal';
 import PaymentChangeModal from '../components/PaymentChangeModal';
@@ -103,7 +104,7 @@ const CUSTOM_CLIENT_VALUE = '__custom__';
 const RECENT_CATEGORY = 'Recientes';
 
 export default function Sales() {
-  const { businessId, user, sellerName, role, hasPermission } = useAuth();
+  const { businessId, user, sellerName, role, hasPermission, isLocalCashier } = useAuth();
   const isOwner = role !== 'cashier';
   const canSeeCosts = isOwner || hasPermission('ver_costos');
   const canExport = hasPermission('exportar');
@@ -500,9 +501,8 @@ export default function Sales() {
   const mainBranchId = branches.find((b) => b.isMain)?.id || branches[0]?.id || null;
   const saleBranchId = (s) => s.branchId || s.branch_id || mainBranchId;
   const scopedSalesReport = useMemo(() => {
-    // El cajero solo ve sus propias ventas en reportes.
-    const own = !isOwner && user?.uid
-      ? filteredSalesReport.filter((s) => (s.createdBy || s.created_by) === user.uid)
+    const own = !isOwner
+      ? filteredSalesReport.filter((s) => isSaleOwnedByActor(s, { userId: user?.uid, sellerName, isLocalCashier }))
       : filteredSalesReport;
     const inBranch = reportBranch === 'all'
       ? own
@@ -519,7 +519,7 @@ export default function Sales() {
       return m.branchIds.includes(reportBranch);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filteredSalesReport, reportBranch, mainBranchId, isOwner, user?.uid, teamMembers]);
+  }, [filteredSalesReport, reportBranch, mainBranchId, isOwner, user?.uid, sellerName, isLocalCashier, teamMembers]);
 
   const cancelledOrderIds = useMemo(() => new Set(orderChanges
     .filter((change) => change.eventType === 'sale_cancelled')
@@ -546,7 +546,7 @@ export default function Sales() {
     start.setHours(0, 0, 0, 0);
     return salesList
       .filter((s) => {
-        if (!isOwner && user?.uid && (s.createdBy || s.created_by) !== user.uid) return false;
+        if (!isOwner && !isSaleOwnedByActor(s, { userId: user?.uid, sellerName, isLocalCashier })) return false;
         const d = s.createdAt?.toDate ? s.createdAt.toDate() : new Date(s.createdAt);
         return d >= start;
       })
@@ -555,7 +555,7 @@ export default function Sales() {
         const db = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(b.createdAt);
         return db - da;
       });
-  }, [salesList, isOwner, user?.uid]);
+  }, [salesList, isOwner, user?.uid, sellerName, isLocalCashier]);
 
   const todayOrderStats = useMemo(() => ({
     total: todayOrders.length,
@@ -613,23 +613,20 @@ export default function Sales() {
       const d = change.createdAt?.toDate ? change.createdAt.toDate() : new Date(change.createdAt);
       if (!(d >= reportStart && d <= reportEnd)) return false;
       const sale = salesById[change.saleId];
-      if (!isOwner && user?.uid) {
-        const creator = sale?.createdBy || sale?.created_by;
-        if (creator !== user.uid) return false;
-      }
+      if (!isOwner && !isSaleOwnedByActor(sale, { userId: user?.uid, sellerName, isLocalCashier })) return false;
       if (reportBranch !== 'all') {
         const branch = change.branchId || sale?.branchId || sale?.branch_id || mainBranchId;
         if (branch !== reportBranch) return false;
       }
       return true;
     });
-  }, [orderChanges, reportStart, reportEnd, reportBranch, salesById, mainBranchId, isOwner, user?.uid]);
+  }, [orderChanges, reportStart, reportEnd, reportBranch, salesById, mainBranchId, isOwner, user?.uid, sellerName, isLocalCashier]);
 
   const ordersInReportRange = useMemo(() => {
     const inRange = salesList.filter((sale) => {
       const date = sale.createdAt?.toDate ? sale.createdAt.toDate() : new Date(sale.createdAt || sale.created_at);
       if (!(date >= reportStart && date <= reportEnd)) return false;
-      if (!isOwner && user?.uid && (sale.createdBy || sale.created_by) !== user.uid) return false;
+      if (!isOwner && !isSaleOwnedByActor(sale, { userId: user?.uid, sellerName, isLocalCashier })) return false;
       return true;
     });
     const inBranch = reportBranch === 'all'
@@ -644,7 +641,7 @@ export default function Sales() {
       if (!member || !Array.isArray(member.branchIds) || member.branchIds.length === 0) return true;
       return member.branchIds.includes(reportBranch);
     });
-  }, [salesList, reportStart, reportEnd, reportBranch, isOwner, user?.uid, teamMembers, mainBranchId]);
+  }, [salesList, reportStart, reportEnd, reportBranch, isOwner, user?.uid, sellerName, isLocalCashier, teamMembers, mainBranchId]);
 
   const bitacoraOrderStats = useMemo(() => {
     const cancelledIds = new Set(orderChanges
@@ -920,8 +917,8 @@ export default function Sales() {
 
   // Auditoría: tickets por período (el cajero solo ve los suyos).
   const auditTickets = useMemo(() => {
-    const list = (!isOwner && user?.uid
-      ? salesList.filter((s) => (s.createdBy || s.created_by) === user.uid)
+    const list = (!isOwner
+      ? salesList.filter((s) => isSaleOwnedByActor(s, { userId: user?.uid, sellerName, isLocalCashier }))
       : salesList.slice()
     ).filter((s) => {
       if (s.status === 'cancelled') return false;
@@ -952,7 +949,7 @@ export default function Sales() {
         paymentMethod: s.paymentMethod || 'cash',
       };
     });
-  }, [salesList, saleNumberById, isOwner, user?.uid, reportStart, reportEnd]);
+  }, [salesList, saleNumberById, isOwner, user?.uid, sellerName, isLocalCashier, reportStart, reportEnd]);
 
   const METHOD_META = {
     cash: { label: 'Efectivo', icon: 'cash', pill: 'bg-[var(--mg-success-bg)] text-[var(--mg-success-text)] border-[var(--mg-success-border)]' },

@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext';
 import { subscribeToSales, subscribeToSaleChanges, getSaleItems, getSaleNumber, syncSalesForDate } from '../services/sales';
 import { toLocalISODate } from '../utils/dateRanges';
+import { isSaleOwnedByActor } from '../utils/saleWindow';
 import { getProducts, subscribeToProducts, subscribeToReplenishments } from '../services/products';
 import { subscribeToExpenses, snoozeExpenseAlert, dismissExpenseAlert } from '../services/expenses';
 import { buildFixedExpenseAlerts } from '../services/expenseAlerts';
@@ -51,7 +52,7 @@ function toSaleDate(value) {
 }
 
 export default function Dashboard() {
-  const { businessId, user, role } = useAuth();
+  const { businessId, user, role, sellerName, isLocalCashier } = useAuth();
   const isOwner = role === 'owner';
   const { business, settings, sectorConfig, tipoNegocio } = useBusiness();
   // Restaurante: sin compras ni vencimientos en el inicio.
@@ -180,8 +181,10 @@ export default function Dashboard() {
 
   // Ventas visibles según rol (dueño ve todas, cajero solo las suyas)
   const visibleSales = useMemo(() => (
-    isOwner ? activeTodaySales : activeTodaySales.filter((s) => s.createdBy === user?.uid)
-  ), [isOwner, activeTodaySales, user?.uid]);
+    isOwner
+      ? activeTodaySales
+      : activeTodaySales.filter((s) => isSaleOwnedByActor(s, { userId: user?.uid, sellerName, isLocalCashier }))
+  ), [isOwner, activeTodaySales, user?.uid, sellerName, isLocalCashier]);
 
   const todayOrderChanges = useMemo(() => (
     orderChanges.filter((change) => {
@@ -206,10 +209,12 @@ export default function Dashboard() {
   // Pedidos visibles en Inicio: mismas ventas y sede que el resto del resumen.
   const homeOrderSales = useMemo(() => {
     if (!isRestaurantMode) return [];
-    return (isOwner ? selectedDaySales : selectedDaySales.filter((s) => s.createdBy === user?.uid))
+    return (isOwner
+      ? selectedDaySales
+      : selectedDaySales.filter((s) => isSaleOwnedByActor(s, { userId: user?.uid, sellerName, isLocalCashier })))
       .filter((s) => !isOwner || homeBranch === 'all' || saleBranchId(s) === homeBranch);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isRestaurantMode, isOwner, selectedDaySales, user?.uid, homeBranch, mainBranchId]);
+  }, [isRestaurantMode, isOwner, selectedDaySales, user?.uid, sellerName, isLocalCashier, homeBranch, mainBranchId]);
 
   const homeOrderChanges = useMemo(() => {
     const ids = new Set(homeOrderSales.map((sale) => sale.id));

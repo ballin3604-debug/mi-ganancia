@@ -404,13 +404,14 @@ function buildOrderChange({
 }
 
 async function resolveActorRole(userId, businessId, fallbackRole) {
+  if (fallbackRole === 'cashier') return 'cashier';
   if (userId) {
     const profile = await db.profiles.get(userId);
     if (profile && profile.business_id === businessId) {
       return profile.role === 'cashier' ? 'cashier' : 'owner';
     }
   }
-  if (fallbackRole === 'owner' || fallbackRole === 'cashier') return fallbackRole;
+  if (fallbackRole === 'owner') return 'owner';
   return 'cashier';
 }
 

@@ -5,6 +5,7 @@ import {
   getSaleCreatedDate,
   isSaleModificationExpired,
   canModifySaleByRole,
+  isSaleOwnedByActor,
 } from './saleWindow';
 
 describe('saleWindow', () => {
@@ -42,5 +43,16 @@ describe('saleWindow', () => {
     expect(canModifySaleByRole(oldSale, 'cashier', now)).toBe(false);
     expect(canModifySaleByRole(oldSale, 'owner', now)).toBe(true);
     expect(canModifySaleByRole(oldSale, null, now)).toBe(true);
+  });
+
+  it('filtra ventas propias por vendedor cuando es cajero local y por createdBy si es cuenta regular', () => {
+    const saleCarlos = { createdBy: 'owner-1', seller_name: 'Carlos' };
+    const saleMaria = { created_by: 'owner-1', sellerName: 'María' };
+
+    expect(isSaleOwnedByActor(saleCarlos, { userId: 'owner-1', sellerName: 'Carlos', isLocalCashier: true })).toBe(true);
+    expect(isSaleOwnedByActor(saleMaria, { userId: 'owner-1', sellerName: 'Carlos', isLocalCashier: true })).toBe(false);
+    expect(isSaleOwnedByActor(saleMaria, { userId: 'owner-1', sellerName: 'maría', isLocalCashier: true })).toBe(true);
+    expect(isSaleOwnedByActor(saleCarlos, { userId: 'cashier-2', sellerName: 'Carlos', isLocalCashier: false })).toBe(false);
+    expect(isSaleOwnedByActor({ created_by: 'cashier-2', seller_name: 'Ana' }, { userId: 'cashier-2', sellerName: 'Ana', isLocalCashier: false })).toBe(true);
   });
 });

@@ -113,3 +113,54 @@ export function getBusinessSectorConfig(settings) {
   const overrides = settings?.sector_config || settings?.sectorConfig || {};
   return getSectorConfig(category, overrides);
 }
+
+export async function updateBusinessSectorConfig(businessId, updater) {
+  if (!businessId) return {};
+  const current = await getBusinessSettings(businessId).catch(() => ({}));
+  const currentSector = current?.sector_config && typeof current.sector_config === 'object' && !Array.isArray(current.sector_config)
+    ? current.sector_config
+    : {};
+  const nextSector = typeof updater === 'function' ? updater(currentSector) : { ...currentSector, ...updater };
+  await saveBusinessSettings(businessId, {
+    ...current,
+    sector_config: nextSector,
+  });
+  return nextSector;
+}
+
+export async function registerAuthorizedTerminalDevice(businessId, { deviceId, label, authorizedBy }) {
+  if (!businessId || !deviceId) return [];
+  const now = new Date().toISOString();
+  const next = await updateBusinessSectorConfig(businessId, (sector) => {
+    const prev = Array.isArray(sector.authorizedTerminals) ? sector.authorizedTerminals : [];
+    const entry = {
+      deviceId,
+      label: String(label || 'PC del negocio').slice(0, 60),
+      authorizedBy: authorizedBy || null,
+      authorizedAt: now,
+      revokedAt: null,
+    };
+    const filtered = prev.filter((item) => item?.deviceId && item.deviceId !== deviceId);
+    return {
+      ...sector,
+      authorizedTerminals: [entry, ...filtered].slice(0, 20),
+    };
+  });
+  return next.authorizedTerminals || [];
+}
+
+export async function revokeAuthorizedTerminalDevice(businessId, deviceId) {
+  if (!businessId || !deviceId) return [];
+  const now = new Date().toISOString();
+  const next = await updateBusinessSectorConfig(businessId, (sector) => {
+    const prev = Array.isArray(sector.authorizedTerminals) ? sector.authorizedTerminals : [];
+    const updated = prev.map((item) => (
+      item?.deviceId === deviceId ? { ...item, revokedAt: now } : item
+    ));
+    return {
+      ...sector,
+      authorizedTerminals: updated,
+    };
+  });
+  return next.authorizedTerminals || [];
+}

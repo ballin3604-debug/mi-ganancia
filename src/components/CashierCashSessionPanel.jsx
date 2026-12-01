@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useBranches } from '../context/BranchContext';
+import { useTerminal } from '../context/TerminalContext';
 import { getAllExpenses, subscribeToExpenses } from '../services/expenses';
 import { getSales, subscribeToSales } from '../services/sales';
 import { calculateCashMovements, getCashSessions, subscribeCashSessions } from '../services/cashRegister';
@@ -16,8 +18,10 @@ function toDate(value) {
 }
 
 export default function CashierCashSessionPanel() {
-  const { businessId, user, sellerName, memberShift } = useAuth();
+  const { businessId, user, sellerName, memberShift, localCashierId, isLocalCashier } = useAuth();
   const { activeBranch, activeBranchId } = useBranches();
+  const { clearTerminalMode } = useTerminal();
+  const navigate = useNavigate();
   const [sessions, setSessions] = useState([]);
   const [sales, setSales] = useState([]);
   const [expenses, setExpenses] = useState([]);
@@ -57,7 +61,11 @@ export default function CashierCashSessionPanel() {
   const branchSession = sessions.find((session) => (
     session.branch_id === activeBranchId && session.status === 'open'
   )) || null;
-  const assignedSession = branchSession?.cashier_id === user?.uid ? branchSession : null;
+  const assignedSession = branchSession && (
+    isLocalCashier
+      ? branchSession.local_cashier_id === localCashierId
+      : branchSession.cashier_id === user?.uid
+  ) ? branchSession : null;
   const shiftStatus = memberShift ? getShiftStatus(memberShift, now) : null;
   const periodStart = toDate(assignedSession?.opened_at) || now;
   const isMainBranch = !!(activeBranch?.isMain || activeBranch?.is_main);
@@ -137,14 +145,21 @@ export default function CashierCashSessionPanel() {
           branch={activeBranch}
           isMainBranch={isMainBranch}
           cashSessionId={assignedSession.id}
+          cashierId={isLocalCashier ? null : assignedSession.cashier_id}
+          localCashierId={isLocalCashier ? localCashierId : assignedSession.local_cashier_id}
           cashierName={assignedSession.cashier_name}
           sales={sales}
           expenses={expenses}
           periodStart={periodStart}
           suggestedOpening={Number(assignedSession.opening_cash || 0)}
           onSaved={() => {
-            setSavedMessage('Arqueo guardado. El dueño deberá abrir la siguiente caja desde Equipo.');
             setModalOpen(false);
+            if (isLocalCashier) {
+              clearTerminalMode();
+              navigate('/terminal', { replace: true });
+              return;
+            }
+            setSavedMessage('Arqueo guardado. El dueño deberá abrir la siguiente caja desde Equipo.');
           }}
         />
       ) : null}

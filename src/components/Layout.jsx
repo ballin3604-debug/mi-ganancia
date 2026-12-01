@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Outlet, NavLink, Link, Navigate, useLocation } from 'react-router-dom';
+import { Outlet, NavLink, Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useTerminal } from '../context/TerminalContext';
 import { useBusiness } from '../context/BusinessContext';
 import { useSyncStatus } from '../hooks/useSyncStatus';
 import { usePlan } from '../hooks/usePlan';
@@ -178,7 +179,9 @@ function isChildActive(location, childTo) {
 }
 
 export default function Layout() {
-  const { user, role } = useAuth();
+  const { user, role, sellerName, isLocalCashier } = useAuth();
+  const { clearTerminalMode } = useTerminal();
+  const navigate = useNavigate();
   const { business, settings, sectorConfig } = useBusiness();
   // Logo del negocio: si subió uno en Ajustes, se muestra en toda la app.
   const businessLogo = settings?.logoData || '/logo-icon.png?v=2';
@@ -281,6 +284,21 @@ export default function Layout() {
   const mobileItems = visibleItems.filter((item) => item.key !== 'reports').map((item) =>
     item.children ? { to: item.basePath, label: item.label, Icon: item.Icon, end: false, key: item.key } : item
   );
+
+  const shownUserName = isLocalCashier
+    ? (sellerName || 'Cajero')
+    : (user?.displayName || user?.email || 'U');
+
+  function handleExitClick() {
+    if (isLocalCashier) {
+      setShowMenuDrawer(false);
+      clearTerminalMode();
+      navigate('/terminal', { replace: true });
+      return;
+    }
+    setShowMenuDrawer(false);
+    setShowLogout(true);
+  }
 
   return (
     <div className="min-h-screen bg-[var(--mg-bg-base)] flex flex-col lg:flex-row">
@@ -425,26 +443,26 @@ export default function Layout() {
 
         <div className={`px-3 py-3 border-t border-[var(--mg-separator)] overflow-hidden ${sidebarOpen ? '' : 'flex flex-col items-center px-0'}`}>
           <div className={`flex items-center gap-2.5 ${sidebarOpen ? '' : 'flex-col justify-center px-0'}`}>
-            {user?.photoURL ? (
+            {!isLocalCashier && user?.photoURL ? (
               <img
                 src={user.photoURL}
                 alt="Avatar"
-                title={sidebarOpen ? undefined : (user?.displayName || user?.email)}
+                title={sidebarOpen ? undefined : shownUserName}
                 className="w-9 h-9 rounded-full shrink-0 object-cover ring-1 ring-[var(--mg-border)]"
                 onError={(e) => { e.target.style.display = 'none'; }}
               />
             ) : (
               <span
-                title={sidebarOpen ? undefined : (user?.displayName || user?.email)}
+                title={sidebarOpen ? undefined : shownUserName}
                 className="w-9 h-9 rounded-full shrink-0 bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] flex items-center justify-center text-sm font-black"
               >
-                {(user?.displayName || user?.email || 'U').charAt(0).toUpperCase()}
+                {shownUserName.charAt(0).toUpperCase()}
               </span>
             )}
             {sidebarOpen && (
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-semibold text-[var(--mg-text-primary)] truncate">
-                  {user?.displayName?.split(' ')[0]}
+                  {shownUserName.split(' ')[0]}
                 </p>
                 <p className="text-[11px] text-[var(--mg-text-muted)] truncate">
                   {role === 'cashier'
@@ -456,9 +474,9 @@ export default function Layout() {
 
           <button
             type="button"
-            onClick={() => setShowLogout(true)}
-            title="Cerrar sesión"
-            aria-label="Cerrar sesión"
+            onClick={handleExitClick}
+            title={isLocalCashier ? 'Cambiar de cajero / salir' : 'Cerrar sesión'}
+            aria-label={isLocalCashier ? 'Cambiar de cajero' : 'Cerrar sesión'}
             className="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-[var(--mg-text-muted)] hover:text-[var(--mg-danger)] hover:bg-[var(--mg-danger-bg)] active:scale-90 transition-all"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
@@ -672,7 +690,7 @@ export default function Layout() {
 
               {/* Usuario */}
               <div className="border-t border-[var(--mg-separator)] px-4 py-3 flex items-center gap-2.5">
-                {user?.photoURL ? (
+                {!isLocalCashier && user?.photoURL ? (
                   <img
                     src={user.photoURL}
                     alt="Avatar"
@@ -681,17 +699,17 @@ export default function Layout() {
                   />
                 ) : (
                   <span className="w-10 h-10 rounded-full bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] flex items-center justify-center font-black text-lg shrink-0">
-                    {(user?.displayName || user?.email || 'U').charAt(0).toUpperCase()}
+                    {shownUserName.charAt(0).toUpperCase()}
                   </span>
                 )}
                 <p className="flex-1 min-w-0 text-[13px] text-[var(--mg-text-muted)] font-medium truncate">
-                  {user?.email || user?.phone || ''}
+                  {isLocalCashier ? `${shownUserName} · Modo Cajero` : (user?.email || user?.phone || '')}
                 </p>
                 <button
                   type="button"
-                  onClick={() => { setShowMenuDrawer(false); setShowLogout(true); }}
-                  title="Cerrar sesión"
-                  aria-label="Cerrar sesión"
+                  onClick={handleExitClick}
+                  title={isLocalCashier ? 'Cambiar de cajero / salir' : 'Cerrar sesión'}
+                  aria-label={isLocalCashier ? 'Cambiar de cajero' : 'Cerrar sesión'}
                   className="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-[var(--mg-text-muted)] hover:text-[var(--mg-danger)] hover:bg-[var(--mg-danger-bg)] active:scale-90 transition-all"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">

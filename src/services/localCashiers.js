@@ -30,6 +30,11 @@ function cleanDisplayName(name) {
   return String(name || '').trim().replace(/\s+/g, ' ').slice(0, 60);
 }
 
+function cleanRoleLabel(label) {
+  const cleaned = String(label || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  return cleaned || null;
+}
+
 function validateUsername(username) {
   const normalized = normalizeUsername(username);
   if (normalized.length < 3) throw new Error('El usuario debe tener al menos 3 caracteres (letras, números, punto, guion).');
@@ -59,10 +64,18 @@ async function hashPassword(password, saltBase64) {
   return { password_hash: toBase64(bits), password_salt: toBase64(salt) };
 }
 
+export async function hashLocalSecret(secret, saltBase64) {
+  return hashPassword(String(secret || ''), saltBase64);
+}
+
+export async function verifyLocalSecret(secret, hash, saltBase64) {
+  if (!hash || !saltBase64) return false;
+  const { password_hash } = await hashPassword(String(secret || ''), saltBase64);
+  return password_hash === hash;
+}
+
 export async function verifyLocalCashierPassword(cashier, password) {
-  if (!cashier?.password_hash || !cashier?.password_salt) return false;
-  const { password_hash } = await hashPassword(String(password || ''), cashier.password_salt);
-  return password_hash === cashier.password_hash;
+  return verifyLocalSecret(password, cashier?.password_hash, cashier?.password_salt);
 }
 
 function mapLocalCashier(row) {
@@ -73,6 +86,7 @@ function mapLocalCashier(row) {
     username: row.username,
     usernameNormalized: row.username_normalized,
     displayName: row.display_name,
+    roleLabel: row.role_label || '',
     passwordHash: row.password_hash,
     passwordSalt: row.password_salt,
     active: row.active !== false,
@@ -132,6 +146,7 @@ export async function createLocalCashier(businessId, data, userId = null) {
     username: String(data.username || '').trim().slice(0, 40),
     username_normalized: usernameNormalized,
     display_name: displayName,
+    role_label: cleanRoleLabel(data.roleLabel),
     password_hash,
     password_salt,
     active: true,
@@ -170,6 +185,7 @@ export async function updateLocalCashier(businessId, cashierId, data, userId = n
     username: String(data.username ?? existing.username).trim().slice(0, 40),
     username_normalized: usernameNormalized,
     display_name: displayName,
+    role_label: data.roleLabel === undefined ? (existing.role_label || null) : cleanRoleLabel(data.roleLabel),
     active: data.active === undefined ? existing.active !== false : !!data.active,
     branch_ids: data.branchIds === undefined
       ? (Array.isArray(existing.branch_ids) ? existing.branch_ids : null)
@@ -217,13 +233,25 @@ export async function recordLocalCashierLogin(businessId, cashierId) {
   return mapLocalCashier(next);
 }
 
+async function verifyMatchedLocalCashier(found, password, notFoundMessage) {
+  if (!found) throw new Error(notFoundMessage);
+  if (found.active === false) throw new Error('Este cajero está desactivado. Pide ayuda al dueño.');
+  const ok = await verifyLocalCashierPassword(found, password);
+  if (!ok) throw new Error(notFoundMessage);
+  return mapLocalCashier(found);
+}
+
 export async function authenticateLocalCashier(businessId, username, password) {
   const usernameNormalized = normalizeUsername(username);
   const cashiers = await db.local_cashiers.where('business_id').equals(businessId).toArray();
   const found = cashiers.find((c) => c.username_normalized === usernameNormalized);
-  if (!found) throw new Error('Usuario o contraseña incorrectos.');
-  if (found.active === false) throw new Error('Este cajero está desactivado. Pide ayuda al dueño.');
-  const ok = await verifyLocalCashierPassword(found, password);
-  if (!ok) throw new Error('Usuario o contraseña incorrectos.');
-  return mapLocalCashier(found);
+  return verifyMatchedLocalCashier(found, password, 'Usuario o contraseña incorrectos.');
+}
+
+export async function authenticateLocalCashierById(businessId, cashierId, password) {
+  const found = await db.local_cashiers.get(cashierId);
+  if (!found || found.business_id !== businessId) {
+    throw new Error('Cajero no encontrado.');
+  }
+  return verifyMatchedLocalCashier(found, password, 'Contraseña incorrecta.');
 }

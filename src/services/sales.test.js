@@ -348,6 +348,33 @@ describe('sales offline flow', () => {
     expect((await getSaleById(businessId, saleId)).status).toBe('cancelled');
   });
 
+  it('aplica límite de 30 minutos a cajero local aunque el userId pertenezca al dueño', async () => {
+    const businessId = generateUUID();
+    const ownerId = generateUUID();
+    await db.profiles.put({ id: ownerId, business_id: businessId, role: 'owner' });
+    const product = makeProduct({ business_id: businessId });
+    await db.products.add(product);
+
+    const saleId = await registerSale(
+      businessId, ownerId, [makeCartItem(product, 1)], '', '', 'cash', 'Carlos', {}
+    );
+    const [item] = await getSaleItems(businessId, saleId);
+    const expiredAt = new Date(Date.now() - 31 * 60 * 1000).toISOString();
+    await db.sales.update(saleId, { created_at: expiredAt });
+
+    await expect(
+      updateSale(businessId, ownerId, saleId, [{ ...item, quantity: 2 }], { userRole: 'cashier' })
+    ).rejects.toThrow(/30 minutos/);
+
+    await expect(
+      cancelSale(businessId, ownerId, saleId, { userRole: 'cashier' })
+    ).rejects.toThrow(/30 minutos/);
+
+    await expect(
+      updateSalePaymentMethod(businessId, ownerId, saleId, 'qr', {}, { userRole: 'cashier' })
+    ).rejects.toThrow(/30 minutos/);
+  });
+
   it('syncSalesForDate retorna false de forma segura sin Supabase configurado', async () => {
     await expect(syncSalesForDate('biz-1', '2026-11-25')).resolves.toBe(false);
     await expect(syncSalesForDate('', '2026-11-25')).resolves.toBe(false);

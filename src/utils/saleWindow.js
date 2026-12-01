@@ -20,3 +20,15 @@ export function canModifySaleByRole(sale, role, now = Date.now()) {
   if (role !== 'cashier') return true;
   return !isSaleModificationExpired(sale, now);
 }
+
+export function isSaleOwnedByActor(sale, { userId, sellerName, isLocalCashier } = {}) {
+  if (!sale) return false;
+  if (isLocalCashier) {
+    const target = String(sellerName || '').trim().toLowerCase();
+    if (!target) return false;
+    const rawSeller = sale.seller_name ?? sale.sellerName ?? sale.raw?.seller_name ?? '';
+    return String(rawSeller).trim().toLowerCase() === target;
+  }
+  if (!userId) return true;
+  return (sale.createdBy ?? sale.created_by) === userId;
+}

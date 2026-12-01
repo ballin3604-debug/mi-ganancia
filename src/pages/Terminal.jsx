@@ -1,242 +1,531 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useBusiness } from '../context/BusinessContext';
 import { useBranches } from '../context/BranchContext';
 import { useTerminal } from '../context/TerminalContext';
 import { AppIcon } from '../components/icons';
-import { authenticateLocalCashier, getLocalCashiers, recordLocalCashierLogin, subscribeLocalCashiers } from '../services/localCashiers';
-import { getCashSessions, openCashSession, subscribeCashSessions } from '../services/cashRegister';
+import { signOut } from '../services/auth';
+import {
+  authenticateLocalCashierById,
+  recordLocalCashierLogin,
+  subscribeLocalCashiers,
+  verifyLocalSecret,
+} from '../services/localCashiers';
+import { getCashSessions, openCashSession } from '../services/cashRegister';
+import { revokeAuthorizedTerminalDevice } from '../services/businessSettings';
+import {
+  DEFAULT_TERMINAL_OPENING_CASH,
+  getOrCreateTerminalDeviceId,
+} from '../services/terminalSession';
 import { formatBs } from '../utils/currency';
 
-function formatDateTime(value) {
-  if (!value) return '—';
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('es-BO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+const AVATAR_TONES = [
+  'bg-[#cddbd3] text-[#174033]',
+  'bg-[#e2dad1] text-[#453a2f]',
+  'bg-[#d5ded9] text-[#273d34]',
+];
+
+function firstWord(name) {
+  const cleaned = String(name || '').trim();
+  return cleaned ? cleaned.split(' ')[0] : 'Cajero';
+}
+
+function EyeIcon({ visible }) {
+  if (visible) {
+    return (
+      <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3 3l18 18M10.58 10.58a2 2 0 002.83 2.83M9.88 4.24A9.77 9.77 0 0112 4c4.48 0 8.27 2.94 9.54 7a9.77 9.77 0 01-1.92 3.36M6.61 6.61A9.8 9.8 0 002.46 11c1.27 4.06 5.06 7 9.54 7 1.6 0 3.12-.38 4.46-1.05" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M2.46 12C3.73 7.94 7.52 5 12 5s8.27 2.94 9.54 7c-1.27 4.06-5.06 7-9.54 7s-8.27-2.94-9.54-7z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
+function ProfileAvatar({ name, index }) {
+  const tone = AVATAR_TONES[index % AVATAR_TONES.length];
+  return (
+    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-black ${tone}`}>
+      {firstWord(name).charAt(0).toUpperCase()}
+    </span>
+  );
 }
 
 export default function Terminal() {
   const navigate = useNavigate();
   const { businessId, user, sellerName } = useAuth();
+  const { business, settings } = useBusiness();
   const { branches, activeBranchId, selectBranch } = useBranches();
-  const { terminalSession, desktopAllowed, activateTerminalSession, clearTerminalMode } = useTerminal();
+  const { desktopAllowed, isDeviceAuthorizedFor, activateTerminalSession, unauthorizeDevice } = useTerminal();
+
   const [cashiers, setCashiers] = useState([]);
-  const [sessions, setSessions] = useState([]);
-  const [username, setUsername] = useState('');
+  const [selectedCashierId, setSelectedCashierId] = useState(null);
+  const [selectedBranchId, setSelectedBranchId] = useState('');
   const [password, setPassword] = useState('');
-  const [openingCash, setOpeningCash] = useState('0');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [logoError, setLogoError] = useState(false);
+
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [ownerPin, setOwnerPin] = useState('');
+  const [pinError, setPinError] = useState('');
+  const [pinChecking, setPinChecking] = useState(false);
+  const [signingOutStep1, setSigningOutStep1] = useState(false);
 
   useEffect(() => {
     if (!businessId) return undefined;
-    return subscribeLocalCashiers(businessId, setCashiers);
+    return subscribeLocalCashiers(businessId, (rows) => {
+      setCashiers(rows);
+    });
   }, [businessId]);
-
-  useEffect(() => {
-    if (!businessId) return undefined;
-    return subscribeCashSessions(businessId, setSessions);
-  }, [businessId]);
-
-  const activeSession = useMemo(() => {
-    if (terminalSession?.cashSessionId) {
-      return sessions.find((s) => s.id === terminalSession.cashSessionId) || null;
-    }
-    return null;
-  }, [sessions, terminalSession]);
 
   const activeCashiers = useMemo(() => cashiers.filter((c) => c.active), [cashiers]);
-  const branch = branches.find((b) => b.id === (terminalSession?.branchId || activeBranchId)) || null;
+
+  useEffect(() => {
+    if (activeCashiers.length === 0) {
+      setSelectedCashierId(null);
+      return;
+    }
+    setSelectedCashierId((prev) => {
+      if (prev === '') return '';
+      if (prev && activeCashiers.some((c) => c.id === prev)) return prev;
+      return activeCashiers[0].id;
+    });
+  }, [activeCashiers]);
+
+  const selectedCashier = useMemo(
+    () => activeCashiers.find((c) => c.id === selectedCashierId) || null,
+    [activeCashiers, selectedCashierId]
+  );
+
+  const availableBranchesForCashier = useMemo(() => {
+    const nonWarehouse = branches.filter((b) => b.type !== 'almacen');
+    const pool = nonWarehouse.length > 0 ? nonWarehouse : branches;
+    if (!selectedCashier?.branchIds?.length) return pool;
+    const assigned = pool.filter((b) => selectedCashier.branchIds.includes(b.id));
+    return assigned.length > 0 ? assigned : pool;
+  }, [branches, selectedCashier]);
+
+  useEffect(() => {
+    if (availableBranchesForCashier.length === 0) {
+      setSelectedBranchId('');
+      return;
+    }
+    if (selectedCashier?.branchIds?.length) {
+      setSelectedBranchId(availableBranchesForCashier[0].id);
+      return;
+    }
+    const preferred = availableBranchesForCashier.find((b) => b.id === activeBranchId)?.id;
+    setSelectedBranchId(preferred || availableBranchesForCashier[0].id);
+  }, [availableBranchesForCashier, selectedCashier, activeBranchId]);
+
+  const sectorCfg = settings?.sector_config || settings?.sectorConfig || {};
+  const ownerPinConfig = sectorCfg?.terminalOwnerPin;
+  const hasOwnerPin = !!(ownerPinConfig?.hash && ownerPinConfig?.salt);
+  const deviceAuthorized = isDeviceAuthorizedFor(businessId);
+  const businessName = business?.name || settings?.legalName || settings?.legal_name || 'Mi Negocio';
+
+  function handleSelectCashier(cashierId) {
+    setSelectedCashierId(cashierId);
+    setPassword('');
+    setShowPassword(false);
+    setError('');
+  }
+
+  function handleBackToList() {
+    setSelectedCashierId('');
+    setPassword('');
+    setShowPassword(false);
+    setError('');
+  }
 
   async function handleLogin(e) {
     e.preventDefault();
-    if (loading) return;
+    if (loading || !selectedCashier) return;
     setError('');
     if (!desktopAllowed) {
-      setError('El modo cajero solo está disponible en PC o computadora.');
+      setError('El modo cajero solo está disponible en computadora.');
       return;
     }
-    if (!username.trim() || !password) {
-      setError('Ingresa tu usuario y contraseña.');
+    if (!password) {
+      setError('Ingresa tu contraseña para continuar.');
       return;
     }
-    const branchId = activeBranchId || branches[0]?.id;
-    if (!branchId) {
+    const targetBranchId = selectedBranchId || availableBranchesForCashier[0]?.id || activeBranchId || branches[0]?.id;
+    if (!targetBranchId) {
       setError('No hay una sucursal disponible para abrir la caja.');
       return;
     }
-    const amount = Number(String(openingCash).replace(',', '.'));
-    if (!Number.isFinite(amount) || amount < 0) {
-      setError('El fondo inicial debe ser un monto válido.');
-      return;
-    }
+
     setLoading(true);
     try {
-      const cashier = await authenticateLocalCashier(businessId, username.trim(), password);
+      const cashier = await authenticateLocalCashierById(businessId, selectedCashier.id, password);
       await recordLocalCashierLogin(businessId, cashier.id).catch(() => {});
 
-      const existingOpen = sessions.find((s) => s.branch_id === branchId && s.status === 'open' && s.local_cashier_id === cashier.id);
+      const freshSessions = await getCashSessions(businessId);
+      const existingOpen = freshSessions.find(
+        (s) => s.branch_id === targetBranchId && s.status === 'open' && s.local_cashier_id === cashier.id
+      );
       let session = existingOpen;
       if (!session) {
-        const branchHasOpen = sessions.find((s) => s.branch_id === branchId && s.status === 'open');
+        const branchHasOpen = freshSessions.find(
+          (s) => s.branch_id === targetBranchId && s.status === 'open'
+        );
         if (branchHasOpen) {
           throw new Error(`Ya hay una caja abierta en esta sucursal (${branchHasOpen.cashier_name || 'otro cajero'}). Debe cerrarse antes.`);
         }
         session = await openCashSession(businessId, user?.uid, sellerName || user?.displayName || user?.email, {
-          branchId,
+          branchId: targetBranchId,
           localCashierId: cashier.id,
           cashierName: cashier.displayName || cashier.username,
-          openingCash: amount,
+          openingCash: DEFAULT_TERMINAL_OPENING_CASH,
           checkInAt: new Date().toISOString(),
         });
       }
 
+      if (selectBranch) selectBranch(targetBranchId);
       activateTerminalSession({
         businessId,
-        branchId,
+        branchId: targetBranchId,
+        branchIds: cashier.branchIds || null,
         cashierId: cashier.id,
         cashierName: cashier.displayName || cashier.username,
+        roleLabel: cashier.roleLabel || '',
         username: cashier.username,
         cashSessionId: session.id,
+        openingCash: DEFAULT_TERMINAL_OPENING_CASH,
         checkInAt: session.check_in_at || session.opened_at || new Date().toISOString(),
         openedAt: session.opened_at,
       });
       setPassword('');
-      setError('');
+      navigate('/ventas', { replace: true });
     } catch (err) {
-      setError(err?.message || 'No se pudo iniciar la sesión del cajero.');
+      setError(err?.message || 'Contraseña incorrecta.');
     } finally {
       setLoading(false);
     }
   }
 
-  function handleExitTerminalMode() {
-    clearTerminalMode();
-    setUsername('');
-    setPassword('');
-    setError('');
+  function releaseDeviceAndGoToOwner(path = '/') {
+    const deviceId = getOrCreateTerminalDeviceId();
+    unauthorizeDevice();
+    revokeAuthorizedTerminalDevice(businessId, deviceId).catch(() => {});
+    navigate(path, { replace: true });
+  }
+
+  async function handleSignOutToStep1() {
+    if (signingOutStep1) return;
+    setSigningOutStep1(true);
+    try {
+      const deviceId = getOrCreateTerminalDeviceId();
+      await revokeAuthorizedTerminalDevice(businessId, deviceId).catch(() => {});
+      try { sessionStorage.setItem('mg_prelogin_dismissed', '1'); } catch {}
+      unauthorizeDevice();
+      await signOut();
+    } catch {
+      setSigningOutStep1(false);
+    }
+  }
+
+  async function handleOwnerPinSubmit(e) {
+    e.preventDefault();
+    if (pinChecking) return;
+    setPinError('');
+    setPinChecking(true);
+    try {
+      const ok = await verifyLocalSecret(ownerPin, ownerPinConfig?.hash, ownerPinConfig?.salt);
+      if (!ok) {
+        setPinError('PIN incorrecto.');
+        setPinChecking(false);
+        return;
+      }
+      setPinModalOpen(false);
+      setOwnerPin('');
+      releaseDeviceAndGoToOwner('/');
+    } catch {
+      setPinError('No se pudo verificar el PIN.');
+    } finally {
+      setPinChecking(false);
+    }
   }
 
   if (!desktopAllowed) {
     return (
-      <div className="mx-auto max-w-xl p-4 sm:p-6">
-        <div className="rounded-3xl border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] p-6 text-center">
-          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--mg-gold)] text-white"><AppIcon name="seguro" size={24} /></span>
-          <h1 className="mt-4 text-xl font-black text-[var(--mg-text-primary)]">Modo cajero solo en PC</h1>
-          <p className="mt-2 text-sm font-semibold text-[var(--mg-text-secondary)]">
-            Los cajeros solo pueden ingresar desde una computadora. El dueño puede usar la app desde celular, tablet o PC.
+      <div className="min-h-screen flex items-center justify-center bg-[#f3f6f4] p-4 sm:p-6">
+        <div className="w-full max-w-md rounded-3xl border border-[var(--mg-gold-border)] bg-white p-6 text-center shadow-lg">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--mg-gold)] text-white">
+            <AppIcon name="seguro" size={24} />
+          </span>
+          <h1 className="mt-4 text-xl font-black text-[#12261e]">Acceso de cajeros solo en PC</h1>
+          <p className="mt-2 text-sm font-semibold text-[#5a6b63]">
+            Los cajeros solo operan en la computadora autorizada del negocio. El dueño puede usar la app desde celular o PC.
           </p>
-          <button type="button" onClick={() => navigate('/equipo')} className="mt-4 min-h-[44px] rounded-xl bg-[var(--mg-brand)] px-4 text-sm font-black text-[var(--mg-brand-contrast)]">Volver a Equipo</button>
+          <button
+            type="button"
+            onClick={() => navigate('/', { replace: true })}
+            className="mt-5 min-h-[46px] w-full rounded-full bg-[#113f32] px-5 text-sm font-bold text-white"
+          >
+            Ir al inicio
+          </button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 p-4 sm:p-6 pb-28">
-      <section className="overflow-hidden rounded-[28px] border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] shadow-[var(--mg-shadow-sm)]">
-        <div className="border-b border-[var(--mg-separator)] bg-[linear-gradient(135deg,var(--mg-brand)_0%,var(--mg-brand-hover)_100%)] px-5 py-5 text-[var(--mg-brand-contrast)] sm:px-6">
-          <p className="text-[10px] font-black uppercase tracking-[0.16em] text-white/75">Terminal de caja</p>
-          <h1 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">Modo Cajero en PC</h1>
-          <p className="mt-1 text-sm font-semibold text-white/80">
-            Ingreso local con usuario y contraseña. Entrada al iniciar sesión, salida al realizar el arqueo.
-          </p>
-        </div>
+    <div className="min-h-screen bg-[#f3f6f4] text-[#12261e] flex flex-col items-center justify-center px-4 py-6 sm:px-8">
+      <div className="w-full max-w-[920px] overflow-hidden rounded-[24px] border border-[#dbe4de] bg-white shadow-[0_24px_65px_rgba(17,63,50,0.10)]">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e6ece8] bg-white px-5 py-4 sm:px-7">
+          <div className="flex items-center gap-2.5">
+            {!logoError ? (
+              <img
+                src="/logo-horizontal.png"
+                alt="Mi Ganancia"
+                onError={() => setLogoError(true)}
+                className="h-7 w-auto object-contain object-left"
+              />
+            ) : (
+              <span className="text-base font-extrabold tracking-tight text-[#113f32]">Mi Ganancia</span>
+            )}
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d6e4dc] bg-[#eef5f0] px-3 py-1 text-xs font-semibold text-[#184c3d]">
+            <span className="h-2 w-2 rounded-full bg-[#1b7a58]" aria-hidden="true" />
+            Negocio: {businessName} ({deviceAuthorized ? 'Autorizado' : 'PC vinculada'})
+          </span>
+        </header>
 
-        <div className="p-4 sm:p-6">
-          {terminalSession ? (
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-              <div className="rounded-2xl border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] p-5">
-                <div className="flex items-start gap-3">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-success)] text-white"><AppIcon name="check" size={20} /></span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-black uppercase tracking-wider text-[var(--mg-success-text)]">Cajero activo</p>
-                    <h2 className="mt-1 text-xl font-black text-[var(--mg-text-primary)]">{terminalSession.cashierName}</h2>
-                    <p className="mt-1 text-xs font-semibold text-[var(--mg-text-secondary)]">
-                      Usuario: {terminalSession.username} · Entrada: {formatDateTime(terminalSession.checkInAt)}
-                    </p>
-                    <p className="mt-0.5 text-xs font-semibold text-[var(--mg-text-muted)]">
-                      Sucursal: {branch?.name || '—'} · Fondo: {formatBs(activeSession?.opening_cash ?? 0)}
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-5 flex flex-wrap gap-2">
-                  <button type="button" onClick={() => navigate('/ventas')} className="min-h-[44px] rounded-xl bg-[var(--mg-brand)] px-4 text-sm font-black text-[var(--mg-brand-contrast)]">Ir a Ventas</button>
-                  <button type="button" onClick={() => navigate('/equipo/arqueo')} className="min-h-[44px] rounded-xl bg-[var(--mg-gold)] px-4 text-sm font-black text-white">Cerrar caja / Arqueo</button>
-                  <button type="button" onClick={handleExitTerminalMode} className="min-h-[44px] rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-4 text-sm font-black text-[var(--mg-text-secondary)]">Salir de pantalla</button>
-                </div>
-                <p className="mt-3 text-[11px] font-semibold text-[var(--mg-text-muted)]">
-                  La salida se registra cuando se realiza el arqueo y cierre de caja. "Salir de pantalla" solo oculta este modo en esta PC; la caja sigue abierta hasta el arqueo.
+        <div className="grid grid-cols-1 md:grid-cols-[340px_minmax(0,1fr)] min-h-[450px]">
+          <section
+            aria-label="Lista de cajeros"
+            className="border-b md:border-b-0 md:border-r border-[#e6ece8] bg-[#f5f8f6] p-5 sm:p-7 flex flex-col"
+          >
+            <h1 className="text-xl sm:text-[23px] font-black tracking-tight text-[#12261e]">
+              Acceso de Cajeros
+            </h1>
+
+            {activeCashiers.length === 0 ? (
+              <div className="mt-6 rounded-2xl border border-dashed border-[#cdd8d1] bg-white/80 p-5 text-center">
+                <p className="text-sm font-bold text-[#1f352c]">No hay cajeros activos</p>
+                <p className="mt-1 text-xs font-medium text-[#66776f]">
+                  Crea al menos un cajero local en Equipo para habilitar esta pantalla.
                 </p>
               </div>
-
-              <div className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-4">
-                <p className="text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Estado</p>
-                <div className="mt-3 space-y-2 text-xs">
-                  <div className="flex justify-between gap-3"><span className="text-[var(--mg-text-muted)]">Sesión</span><span className="font-bold text-[var(--mg-success-text)]">{activeSession ? 'Caja abierta' : 'Activa localmente'}</span></div>
-                  <div className="flex justify-between gap-3"><span className="text-[var(--mg-text-muted)]">Apertura</span><span className="font-bold text-[var(--mg-text-secondary)]">{formatDateTime(activeSession?.opened_at || terminalSession.openedAt)}</span></div>
-                  <div className="flex justify-between gap-3"><span className="text-[var(--mg-text-muted)]">Cajero</span><span className="font-bold text-[var(--mg-text-secondary)]">{terminalSession.cashierName}</span></div>
-                </div>
+            ) : (
+              <div className="mt-5 space-y-2.5">
+                {activeCashiers.map((cashier, idx) => {
+                  const selected = selectedCashier?.id === cashier.id;
+                  const subtitle = cashier.roleLabel ? ` (${cashier.roleLabel})` : '';
+                  return (
+                    <button
+                      key={cashier.id}
+                      type="button"
+                      onClick={() => handleSelectCashier(cashier.id)}
+                      aria-pressed={selected}
+                      className={`flex w-full items-center gap-3.5 rounded-2xl border px-3.5 py-3 text-left transition ${
+                        selected
+                          ? 'border-[#184839] bg-[#dcebe2] text-[#0e3026] shadow-[0_2px_10px_rgba(17,63,50,0.08)]'
+                          : 'border-transparent bg-transparent text-[#243830] hover:bg-[#e9f0ec]'
+                      }`}
+                    >
+                      <ProfileAvatar name={cashier.displayName} index={idx} />
+                      <span className="min-w-0 flex-1 truncate text-[15px] font-bold">
+                        {cashier.displayName}{subtitle}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-            </div>
-          ) : (
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-              <form onSubmit={handleLogin} className="space-y-4 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-5">
-                <div>
-                  <h2 className="text-lg font-black text-[var(--mg-text-primary)]">Entrar como cajero</h2>
-                  <p className="mt-1 text-xs font-semibold text-[var(--mg-text-muted)]">Usa el usuario y contraseña creados por el dueño.</p>
-                </div>
+            )}
+          </section>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block">
-                    <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Usuario</span>
-                    <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" className="mg-input min-h-[44px] !rounded-xl text-sm font-bold" placeholder="ej. cajero1" />
-                  </label>
-                  <label className="block">
-                    <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Contraseña</span>
-                    <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" className="mg-input min-h-[44px] !rounded-xl text-sm font-bold" placeholder="Tu contraseña" />
-                  </label>
-                </div>
+          <section className="flex flex-col justify-center bg-white p-6 sm:p-10">
+            {activeCashiers.length === 0 ? (
+              <div className="mx-auto max-w-sm text-center">
+                <p className="text-lg font-extrabold text-[#142a21]">Configura tus perfiles de cajero</p>
+                <p className="mt-2 text-sm text-[#61736b]">
+                  Antes de operar en modo cajero debes crear al menos un perfil activo en Equipo.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => (hasOwnerPin ? setPinModalOpen(true) : releaseDeviceAndGoToOwner('/equipo'))}
+                  className="mt-5 min-h-[48px] w-full rounded-full bg-[#113f32] px-5 text-sm font-bold text-white transition hover:bg-[#0c352a]"
+                >
+                  Ir a Equipo para crear cajeros
+                </button>
+              </div>
+            ) : !selectedCashier ? (
+              <div className="mx-auto max-w-sm text-center">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eef5f0] text-[#175542]">
+                  <AppIcon name="equipo" size={22} />
+                </span>
+                <h2 className="mt-4 text-lg font-extrabold text-[#142a21]">Selecciona tu perfil de cajero</h2>
+                <p className="mt-1.5 text-sm text-[#62746c]">
+                  Haz clic sobre tu nombre en Acceso de Cajeros para ingresar tu contraseña y abrir caja con {formatBs(DEFAULT_TERMINAL_OPENING_CASH)}.
+                </p>
+              </div>
+            ) : (
+              <form onSubmit={handleLogin} className="mx-auto w-full max-w-[400px] space-y-4">
+                <h2 className="text-[19px] font-bold leading-snug text-[#162821]">
+                  Hola, {firstWord(selectedCashier.displayName)}, ingresa tu contraseña para acceder:
+                </h2>
 
-                <div className="grid gap-3 sm:grid-cols-2">
+                {availableBranchesForCashier.length > 1 && !(selectedCashier.branchIds?.length === 1) ? (
                   <label className="block">
-                    <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Sucursal</span>
-                    <select value={activeBranchId || ''} onChange={(e) => selectBranch(e.target.value)} className="mg-input min-h-[44px] !rounded-xl text-sm font-bold">
-                      {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                    <span className="mb-1 block text-xs font-semibold text-[#5a6c64]">Sucursal</span>
+                    <select
+                      value={selectedBranchId}
+                      onChange={(e) => setSelectedBranchId(e.target.value)}
+                      className="w-full rounded-xl border border-[#cfd9d3] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#162821] focus:border-[#113f32] focus:outline-none"
+                    >
+                      {availableBranchesForCashier.map((b) => (
+                        <option key={b.id} value={b.id}>{b.name}</option>
+                      ))}
                     </select>
                   </label>
-                  <label className="block">
-                    <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Fondo inicial (Bs)</span>
-                    <input type="number" min="0" step="0.01" value={openingCash} onChange={(e) => setOpeningCash(e.target.value)} className="mg-input min-h-[44px] !rounded-xl text-sm font-black tabular-nums" />
-                  </label>
-                </div>
-
-                {error ? <p role="alert" className="rounded-xl border border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] px-3 py-2 text-xs font-bold text-[var(--mg-danger)]">{error}</p> : null}
-
-                <button type="submit" disabled={loading || activeCashiers.length === 0} className="min-h-[46px] w-full rounded-xl bg-[var(--mg-brand)] px-4 text-sm font-black text-[var(--mg-brand-contrast)] disabled:opacity-50">
-                  {loading ? 'Entrando…' : 'Entrar y registrar entrada'}
-                </button>
-                {activeCashiers.length === 0 ? (
-                  <p className="text-[11px] font-semibold text-[var(--mg-gold-text)]">No hay cajeros locales activos. Crea uno en Equipo.</p>
                 ) : null}
-              </form>
 
-              <div className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4">
-                <p className="text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Cajeros disponibles</p>
-                <div className="mt-3 space-y-2">
-                  {activeCashiers.length === 0 ? (
-                    <p className="text-xs font-semibold text-[var(--mg-text-muted)]">Crea cajeros desde Equipo.</p>
-                  ) : activeCashiers.map((c) => (
-                    <div key={c.id} className="rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-3 py-2">
-                      <p className="text-xs font-black text-[var(--mg-text-primary)]">{c.displayName}</p>
-                      <p className="text-[10px] font-semibold text-[var(--mg-text-muted)]">@{c.username}</p>
-                    </div>
-                  ))}
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Contraseña"
+                    autoComplete="current-password"
+                    autoFocus
+                    className="h-[52px] w-full rounded-xl border border-[#c8d3cc] bg-white pl-4 pr-12 text-[15px] font-medium text-[#14261f] placeholder:text-[#8fa097] focus:border-[#113f32] focus:outline-none focus:ring-2 focus:ring-[#113f32]/15"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-lg text-[#6a7d74] hover:bg-[#f0f5f2] hover:text-[#113f32]"
+                  >
+                    <EyeIcon visible={showPassword} />
+                  </button>
                 </div>
-              </div>
-            </div>
-          )}
+
+                <p className="flex items-center gap-1.5 text-xs font-medium text-[#587065]">
+                  <AppIcon name="caja" size={14} color="#17664f" />
+                  Al ingresar entras directo a Ventas con caja inicial de {formatBs(DEFAULT_TERMINAL_OPENING_CASH)}.
+                </p>
+
+                {error ? (
+                  <p role="alert" className="rounded-xl border border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] px-3.5 py-2.5 text-xs font-bold text-[var(--mg-danger)]">
+                    {error}
+                  </p>
+                ) : null}
+
+                <div className="space-y-2.5 pt-1">
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="flex min-h-[50px] w-full items-center justify-center rounded-full bg-[#113f32] px-5 text-[15px] font-bold text-white transition hover:bg-[#0c352a] active:scale-[0.99] disabled:opacity-60"
+                  >
+                    {loading ? 'Ingresando…' : 'Ingresar al sistema'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleBackToList}
+                    disabled={loading}
+                    className="flex min-h-[46px] w-full items-center justify-center rounded-full border border-[#a5b5ac] bg-white px-5 text-sm font-semibold text-[#1a342a] transition hover:bg-[#f5f8f6] active:scale-[0.99]"
+                  >
+                    ¿No eres tú? Volver a la lista
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
         </div>
-      </section>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-4 text-xs font-semibold text-[#5f7268]">
+        {hasOwnerPin ? (
+          <button
+            type="button"
+            onClick={() => { setPinError(''); setOwnerPin(''); setPinModalOpen(true); }}
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 hover:bg-white hover:text-[#113f32] transition"
+          >
+            <AppIcon name="seguro" size={13} />
+            Panel de dueño
+          </button>
+        ) : !deviceAuthorized ? (
+          <button
+            type="button"
+            onClick={() => navigate('/equipo', { replace: true })}
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 hover:bg-white hover:text-[#113f32] transition"
+          >
+            <AppIcon name="volver" size={13} />
+            Volver a Equipo
+          </button>
+        ) : null}
+
+        <button
+          type="button"
+          onClick={handleSignOutToStep1}
+          disabled={signingOutStep1}
+          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 hover:bg-white hover:text-[#9c2b2b] transition disabled:opacity-50"
+        >
+          {signingOutStep1 ? 'Cerrando autorización…' : 'Desautorizar PC (Paso 1 · Google)'}
+        </button>
+      </div>
+
+      {pinModalOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" role="dialog" aria-modal="true" aria-label="Verificar PIN de dueño">
+          <form onSubmit={handleOwnerPinSubmit} className="w-full max-w-sm rounded-2xl border border-[#dbe4de] bg-white p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-black text-[#12261e]">Panel de dueño</h3>
+                <p className="mt-1 text-xs text-[#60726a]">Ingresa tu PIN de dueño para salir del modo cajeros en esta PC.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPinModalOpen(false)}
+                className="rounded-lg p-1 text-[#6b7d75] hover:bg-[#f2f6f4]"
+                aria-label="Cerrar"
+              >
+                ✕
+              </button>
+            </div>
+
+            <input
+              type="password"
+              inputMode="numeric"
+              value={ownerPin}
+              onChange={(e) => setOwnerPin(e.target.value)}
+              placeholder="PIN de dueño"
+              autoFocus
+              className="h-11 w-full rounded-xl border border-[#c8d3cc] px-3.5 text-sm font-bold text-[#14261f] focus:border-[#113f32] focus:outline-none"
+            />
+
+            {pinError ? (
+              <p role="alert" className="text-xs font-bold text-[var(--mg-danger)]">{pinError}</p>
+            ) : null}
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setPinModalOpen(false)}
+                className="min-h-[42px] flex-1 rounded-xl border border-[#cfd9d3] bg-white text-xs font-bold text-[#2b3f36]"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={pinChecking}
+                className="min-h-[42px] flex-1 rounded-xl bg-[#113f32] text-xs font-bold text-white disabled:opacity-50"
+              >
+                {pinChecking ? 'Verificando…' : 'Entrar al panel'}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
     </div>
   );
 }

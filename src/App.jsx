@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
+import { useTerminal } from './context/TerminalContext';
 import { isSupabaseConfigured, supabaseConfigError } from './services/supabaseClient';
 import Layout from './components/Layout';
 import Login from './pages/Login';
@@ -117,7 +118,9 @@ export default function App() {
     );
   }
 
-  const { user, loading, needsSetup, userStatus, admin, businessId } = useAuth();
+  const { user, loading, needsSetup, userStatus, admin, businessId, isLocalCashier } = useAuth();
+  const { desktopAllowed, isDeviceAuthorizedFor } = useTerminal();
+  const terminalGateActive = !!(desktopAllowed && businessId && isDeviceAuthorizedFor(businessId) && !isLocalCashier);
   const navigate = useNavigate();
   const [showSplash, setShowSplash] = useState(!splashShown.done);
 
@@ -155,7 +158,7 @@ export default function App() {
 
   // Detectar setup recién completado para mostrar Tutorial
   useEffect(() => {
-    if (user && !needsSetup && businessId) {
+    if (user && !needsSetup && businessId && !isLocalCashier && !terminalGateActive) {
       const tutorialKey = `mg_tutorial_${user.uid}`;
       if (!lsGet(tutorialKey) && !lsGet('mg_tutorial_done')) {
         setShowTutorial(true);
@@ -224,12 +227,27 @@ export default function App() {
     // 3. Setup de admin sin negocio
     if (admin && needsSetup) return <Setup isAdmin />;
 
+    if (terminalGateActive && businessId && (admin || (!needsSetup && userStatus === 'active'))) {
+      return (
+        <>
+          <UpdateBanner />
+          <Routes>
+            <Route path="/terminal" element={isLocalCashier ? <Navigate to="/ventas" replace /> : <Terminal />} />
+            {admin && <Route path="/admin" element={<AdminPanel />} />}
+            <Route path="/terminal" element={<Terminal />} />
+            <Route path="*" element={<Navigate to="/terminal" replace />} />
+          </Routes>
+        </>
+      );
+    }
+
     // 6. Admin con negocio
     if (admin && businessId) {
       return (
         <>
           <UpdateBanner />
           <Routes>
+            <Route path="/terminal" element={isLocalCashier ? <Navigate to="/ventas" replace /> : <Terminal />} />
             <Route path="/admin" element={<AdminPanel />} />
             <Route path="/" element={<Layout />}>
               <Route index element={<Dashboard />} />
@@ -243,7 +261,7 @@ export default function App() {
               <Route path="configuracion" element={<Settings />} />
               <Route path="sucursales" element={<Branches />} />
               <Route path="equipo" element={<Team />} />
-              <Route path="terminal" element={<Terminal />} />
+
               <Route path="equipo/arqueo" element={<CashRegister />} />
               <Route path="equipo/arqueo/historial" element={<CashHistory />} />
               <Route path="clientes" element={<Customers />} />
@@ -287,7 +305,7 @@ export default function App() {
             <Route path="configuracion" element={<Settings />} />
             <Route path="sucursales" element={<Branches />} />
             <Route path="equipo" element={<Team />} />
-            <Route path="terminal" element={<Terminal />} />
+
             <Route path="equipo/arqueo" element={<CashRegister />} />
             <Route path="equipo/arqueo/historial" element={<CashHistory />} />
             <Route path="clientes" element={<Customers />} />

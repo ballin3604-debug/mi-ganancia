@@ -8,10 +8,20 @@ import { startClientHealthReporter } from '../services/healthWatchdog';
 import { saveLastAuthUser, getOfflineAuthUser, clearLastAuthUser, isOfflineNow } from '../services/offlineSession';
 import { withTimeout } from '../utils/withTimeout';
 import { isShiftConfigured, normalizeShift } from '../utils/shifts';
+import { TerminalContext } from './TerminalContext';
+import { registerAuthorizedTerminalDevice } from '../services/businessSettings';
+import {
+  clearAuthorizedTerminalBusiness,
+  clearTerminalSession,
+  getOrCreateTerminalDeviceId,
+  getPendingTerminalAuthorize,
+  setPendingTerminalAuthorize,
+} from '../services/terminalSession';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  const terminalCtx = useContext(TerminalContext);
   const [user, setUser] = useState(null);
   const [businessId, setBusinessId] = useState(null);
   const [userStatus, setUserStatus] = useState(null); // 'pending' | 'active' | 'rejected' | 'suspended'
@@ -25,6 +35,8 @@ export function AuthProvider({ children }) {
   const [authError, setAuthError] = useState(null);
 
   const activeSessionIdRef = useRef(0);
+  const unauthorizeDeviceRef = useRef(terminalCtx?.unauthorizeDevice);
+  unauthorizeDeviceRef.current = terminalCtx?.unauthorizeDevice;
 
   const handleUserSession = useCallback(async (supabaseUser) => {
     const thisSessionId = ++activeSessionIdRef.current;
@@ -183,6 +195,10 @@ export function AuthProvider({ children }) {
           if (cachedUser) return;
         }
         clearLastAuthUser();
+        clearTerminalSession();
+        clearAuthorizedTerminalBusiness();
+        setPendingTerminalAuthorize(false);
+        unauthorizeDeviceRef.current?.();
         await handleUserSession(null);
         return;
       }
@@ -298,14 +314,40 @@ export function AuthProvider({ children }) {
     return startClientHealthReporter({ businessId });
   }, [businessId, user?.id]);
 
+  useEffect(() => {
+    if (loading || !businessId || !user?.id) return;
+    if (role !== 'owner' || !terminalCtx?.desktopAllowed) return;
+    if (!getPendingTerminalAuthorize()) return;
+    setPendingTerminalAuthorize(false);
+    terminalCtx.authorizeDevice?.(businessId);
+    const deviceId = getOrCreateTerminalDeviceId();
+    registerAuthorizedTerminalDevice(businessId, {
+      deviceId,
+      label: navigator?.platform || 'PC del negocio',
+      authorizedBy: user.id,
+    }).catch(() => {});
+  }, [loading, businessId, user?.id, role, terminalCtx]);
+
   const admin = user ? isAdmin(user.id) : false;
 
-  // ¿Puede este miembro hacer X? Dueño = todo. Cajero = sus permisos
-  // personalizados o los de defecto (cobrar, scanner, exportar).
+  const activeTerminalSession = terminalCtx?.terminalSession && terminalCtx.terminalSession.businessId === businessId
+    ? terminalCtx.terminalSession
+    : null;
+  const effectiveRole = activeTerminalSession ? 'cashier' : role;
+  const effectiveSellerName = activeTerminalSession ? activeTerminalSession.cashierName : sellerName;
+  const effectiveBranches = activeTerminalSession
+    ? (Array.isArray(activeTerminalSession.branchIds) && activeTerminalSession.branchIds.length > 0 ? activeTerminalSession.branchIds : null)
+    : memberBranches;
+  const effectivePermissions = activeTerminalSession
+    ? ['cobrar', 'scanner', 'exportar']
+    : memberPermissions;
+  const localCashierId = activeTerminalSession ? activeTerminalSession.cashierId : null;
+  const isLocalCashier = !!activeTerminalSession;
+
   function hasPermission(permId) {
-    if (role !== 'cashier') return true;
-    const list = Array.isArray(memberPermissions)
-      ? memberPermissions
+    if (effectiveRole !== 'cashier') return true;
+    const list = Array.isArray(effectivePermissions)
+      ? effectivePermissions
       : ['cobrar', 'scanner', 'exportar'];
     return list.includes(permId);
   }
@@ -313,13 +355,12 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider value={{
       user, businessId, loading, needsSetup,
-      userStatus, admin, role, sellerName, authError,
-      memberPermissions, hasPermission, memberBranches, memberShift,
+      userStatus, admin, role: effectiveRole, accountRole: role,
+      sellerName: effectiveSellerName, authError,
+      memberPermissions: effectivePermissions, hasPermission,
+      memberBranches: effectiveBranches, memberShift,
+      localCashierId, isLocalCashier,
       completeSetup, setRequestSent, refreshSession,
-      // Para cuando el usuario cambia su PROPIO rol desde Ajustes (p.ej. un
-      // dueño se autodegrada a cajero, o viceversa) — sin esto, el rol de la
-      // sesión activa quedaba desactualizado hasta recargar, y toda la UI de
-      // permisos (menú, rutas owner-only) seguía mostrando el rol viejo.
       updateOwnRole: setRole,
     }}>
       {children}

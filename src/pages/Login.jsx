@@ -12,6 +12,11 @@ import {
 import { supabase, isSupabaseConfigured, supabaseConfigError } from '../services/supabaseClient';
 import { AppIcon } from '../components/icons';
 import { normalizeBolivianPhone, formatPhoneDisplay } from '../utils/phone';
+import {
+  getPendingTerminalAuthorize,
+  isDesktopTerminalDevice,
+  setPendingTerminalAuthorize,
+} from '../services/terminalSession';
 
 function traducirError(message = '') {
   const msg = message.toLowerCase();
@@ -571,6 +576,25 @@ export default function Login({ onShowOnboarding } = {}) {
                 </>
               )}
             </button>
+
+            {!isRegister && isDesktopTerminalDevice() && (
+              <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-2xl border border-[#dfe7e2] bg-[#f6faf7] px-3.5 py-3 text-left transition hover:border-[#b7d3c3]">
+                <input
+                  type="checkbox"
+                  defaultChecked={getPendingTerminalAuthorize()}
+                  onChange={(e) => setPendingTerminalAuthorize(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#9fb5a8] text-[#113f32] focus:ring-[#17664f]"
+                />
+                <span>
+                  <span className="block text-xs font-bold text-[#143d30]">
+                    Autorizar esta computadora para Acceso de Cajeros
+                  </span>
+                  <span className="mt-0.5 block text-[11px] leading-snug text-[#5f7268]">
+                    Paso 1 para PC del negocio: al entrar como dueño, se abrirá la pantalla de perfiles para tus cajeros.
+                  </span>
+                </span>
+              </label>
+            )}
 
             <p className="mt-6 text-center text-sm text-[#737b76]">
               {isRegister ? '¿Ya tienes una cuenta?' : '¿Primera vez por aquí?'}{' '}

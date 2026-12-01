@@ -112,7 +112,7 @@ export function CashierHome({
     () => user?.displayName || user?.email || ''
   );
   const { branches, activeBranch, selectBranch } = useBranches();
-  const { memberShift } = useAuth();
+  const { memberShift, sellerName, isLocalCashier } = useAuth();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30000);
@@ -121,8 +121,8 @@ export function CashierHome({
   const shiftStatus = memberShift ? getShiftStatus(memberShift, now) : null;
   const inWarehouse = activeBranch?.type === 'almacen';
   const sellBranches = branches.filter((b) => b.type !== 'almacen');
-  const firstName = prettyName(displayName);
-  const looksLikeEmail = (displayName || '').includes('@');
+  const firstName = prettyName(isLocalCashier ? (sellerName || 'Cajero') : displayName);
+  const looksLikeEmail = !isLocalCashier && (displayName || '').includes('@');
 
   async function handleSaveName() {
     const clean = nameDraft.trim().replace(/\s+/g, ' ').slice(0, 40);
@@ -187,7 +187,7 @@ export function CashierHome({
                 type="button"
                 onClick={() => { setNameDraft(looksLikeEmail ? '' : firstName); setEditingName(true); }}
                 title={looksLikeEmail ? 'Pon tu nombre' : 'Cambiar nombre'}
-                className="w-8 h-8 rounded-full bg-[var(--mg-bg-elevated)] border border-[var(--mg-border)] flex items-center justify-center text-[var(--mg-text-muted)] hover:text-[var(--mg-brand-text)] hover:border-[var(--mg-brand-border)] shrink-0 transition-colors"
+                className={`w-8 h-8 rounded-full bg-[var(--mg-bg-elevated)] border border-[var(--mg-border)] ${isLocalCashier ? 'hidden' : 'flex items-center justify-center'} text-[var(--mg-text-muted)] hover:text-[var(--mg-brand-text)] hover:border-[var(--mg-brand-border)] shrink-0 transition-colors`}
               >
                 <AppIcon name="editar" size={13} />
               </button>
@@ -196,7 +196,11 @@ export function CashierHome({
           <p className="text-xs text-[var(--mg-text-muted)] font-medium mt-1">
             {businessName} · {todayStr}
           </p>
-          {user?.email && (
+          {isLocalCashier ? (
+            <p className="text-[11px] text-[var(--mg-text-faint)] font-medium mt-0.5 truncate">
+              Acceso de Cajero · Computadora autorizada
+            </p>
+          ) : user?.email && (
             <p className="text-[11px] text-[var(--mg-text-faint)] font-medium mt-0.5 truncate">
               Cuenta vinculada: {user.email}
             </p>
