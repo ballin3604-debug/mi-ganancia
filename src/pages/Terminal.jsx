@@ -5,18 +5,17 @@ import { useBusiness } from '../context/BusinessContext';
 import { useBranches } from '../context/BranchContext';
 import { useTerminal } from '../context/TerminalContext';
 import { AppIcon } from '../components/icons';
-import { signOut } from '../services/auth';
 import {
   authenticateLocalCashierById,
   recordLocalCashierLogin,
   subscribeLocalCashiers,
-  verifyLocalSecret,
 } from '../services/localCashiers';
 import { getCashSessions, openCashSession } from '../services/cashRegister';
 import { revokeAuthorizedTerminalDevice } from '../services/businessSettings';
 import {
   DEFAULT_TERMINAL_OPENING_CASH,
   getOrCreateTerminalDeviceId,
+  verifyOwnerAccessPassword,
 } from '../services/terminalSession';
 import { formatBs } from '../utils/currency';
 
@@ -61,7 +60,15 @@ export default function Terminal() {
   const { businessId, user, sellerName } = useAuth();
   const { business, settings } = useBusiness();
   const { branches, activeBranchId, selectBranch } = useBranches();
-  const { desktopAllowed, isDeviceAuthorizedFor, activateTerminalSession, unauthorizeDevice } = useTerminal();
+  const {
+    desktopAllowed,
+    isDeviceAuthorizedFor,
+    isOwnerUnlockedFor,
+    activateTerminalSession,
+    unauthorizeDevice,
+    unlockOwnerMode,
+    lockToTerminalMode,
+  } = useTerminal();
 
   const [cashiers, setCashiers] = useState([]);
   const [selectedCashierId, setSelectedCashierId] = useState(null);
@@ -72,11 +79,17 @@ export default function Terminal() {
   const [error, setError] = useState('');
   const [logoError, setLogoError] = useState(false);
 
-  const [pinModalOpen, setPinModalOpen] = useState(false);
-  const [ownerPin, setOwnerPin] = useState('');
-  const [pinError, setPinError] = useState('');
-  const [pinChecking, setPinChecking] = useState(false);
-  const [signingOutStep1, setSigningOutStep1] = useState(false);
+  const [ownerModalAction, setOwnerModalAction] = useState(null);
+  const [ownerTargetPath, setOwnerTargetPath] = useState('/');
+  const [ownerPassword, setOwnerPassword] = useState('');
+  const [ownerError, setOwnerError] = useState('');
+  const [ownerChecking, setOwnerChecking] = useState(false);
+
+  useEffect(() => {
+    if (businessId && isDeviceAuthorizedFor?.(businessId) && isOwnerUnlockedFor?.(businessId)) {
+      lockToTerminalMode?.();
+    }
+  }, []);
 
   useEffect(() => {
     if (!businessId) return undefined;
@@ -127,7 +140,6 @@ export default function Terminal() {
 
   const sectorCfg = settings?.sector_config || settings?.sectorConfig || {};
   const ownerPinConfig = sectorCfg?.terminalOwnerPin;
-  const hasOwnerPin = !!(ownerPinConfig?.hash && ownerPinConfig?.salt);
   const deviceAuthorized = isDeviceAuthorizedFor(businessId);
   const businessName = business?.name || settings?.legalName || settings?.legal_name || 'Mi Negocio';
   const rawOpening = Number(sectorCfg?.terminalOpeningCash);
@@ -223,39 +235,54 @@ export default function Terminal() {
     navigate(path, { replace: true });
   }
 
-  async function handleSignOutToStep1() {
-    if (signingOutStep1) return;
-    setSigningOutStep1(true);
-    try {
-      const deviceId = getOrCreateTerminalDeviceId();
-      await revokeAuthorizedTerminalDevice(businessId, deviceId).catch(() => {});
-      try { sessionStorage.setItem('mg_prelogin_dismissed', '1'); } catch {}
-      unauthorizeDevice();
-      await signOut();
-    } catch {
-      setSigningOutStep1(false);
-    }
+  function openOwnerPasswordModal(action = 'enterOwner', targetPath = '/') {
+    setOwnerModalAction(action);
+    setOwnerTargetPath(targetPath);
+    setOwnerPassword('');
+    setOwnerError('');
   }
 
-  async function handleOwnerPinSubmit(e) {
+  function handleGoToOwner(targetPath = '/') {
+    if (deviceAuthorized) {
+      openOwnerPasswordModal('enterOwner', targetPath);
+      return;
+    }
+    navigate(targetPath, { replace: true });
+  }
+
+  function handleRequestUnauthorize() {
+    if (deviceAuthorized) {
+      openOwnerPasswordModal('unauthorize', '/');
+      return;
+    }
+    releaseDeviceAndGoToOwner('/');
+  }
+
+  async function handleOwnerPasswordSubmit(e) {
     e.preventDefault();
-    if (pinChecking) return;
-    setPinError('');
-    setPinChecking(true);
+    if (ownerChecking) return;
+    setOwnerError('');
+    setOwnerChecking(true);
     try {
-      const ok = await verifyLocalSecret(ownerPin, ownerPinConfig?.hash, ownerPinConfig?.salt);
+      const ok = await verifyOwnerAccessPassword(ownerPassword, ownerPinConfig);
       if (!ok) {
-        setPinError('PIN incorrecto.');
-        setPinChecking(false);
+        setOwnerError('Contraseña incorrecta.');
         return;
       }
-      setPinModalOpen(false);
-      setOwnerPin('');
-      releaseDeviceAndGoToOwner('/');
+      const action = ownerModalAction;
+      const target = ownerTargetPath || '/';
+      setOwnerModalAction(null);
+      setOwnerPassword('');
+      if (action === 'unauthorize') {
+        releaseDeviceAndGoToOwner('/');
+        return;
+      }
+      unlockOwnerMode?.(businessId);
+      navigate(target, { replace: true });
     } catch {
-      setPinError('No se pudo verificar el PIN.');
+      setOwnerError('No se pudo verificar la contraseña.');
     } finally {
-      setPinChecking(false);
+      setOwnerChecking(false);
     }
   }
 
@@ -357,7 +384,7 @@ export default function Terminal() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => (hasOwnerPin ? setPinModalOpen(true) : releaseDeviceAndGoToOwner('/equipo'))}
+                  onClick={() => handleGoToOwner('/equipo')}
                   className="mt-5 min-h-[48px] w-full rounded-full bg-[#113f32] px-5 text-sm font-bold text-white transition hover:bg-[#0c352a]"
                 >
                   Ir a Equipo para crear cajeros
@@ -449,47 +476,53 @@ export default function Terminal() {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-center gap-4 text-xs font-semibold text-[#5f7268]">
-        {hasOwnerPin ? (
+        {deviceAuthorized ? (
+          <>
+            <button
+              type="button"
+              onClick={() => handleGoToOwner('/')}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 hover:bg-white hover:text-[#113f32] transition"
+            >
+              <AppIcon name="seguro" size={13} />
+              Entrar como dueño
+            </button>
+            <button
+              type="button"
+              onClick={handleRequestUnauthorize}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 hover:bg-white hover:text-[#9c2b2b] transition"
+            >
+              Desautorizar PC
+            </button>
+          </>
+        ) : (
           <button
             type="button"
-            onClick={() => { setPinError(''); setOwnerPin(''); setPinModalOpen(true); }}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 hover:bg-white hover:text-[#113f32] transition"
-          >
-            <AppIcon name="seguro" size={13} />
-            Panel de dueño
-          </button>
-        ) : !deviceAuthorized ? (
-          <button
-            type="button"
-            onClick={() => navigate('/equipo', { replace: true })}
+            onClick={() => handleGoToOwner('/equipo')}
             className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 hover:bg-white hover:text-[#113f32] transition"
           >
             <AppIcon name="volver" size={13} />
             Volver a Equipo
           </button>
-        ) : null}
-
-        <button
-          type="button"
-          onClick={handleSignOutToStep1}
-          disabled={signingOutStep1}
-          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 hover:bg-white hover:text-[#9c2b2b] transition disabled:opacity-50"
-        >
-          {signingOutStep1 ? 'Cerrando autorización…' : 'Desautorizar PC (Paso 1 · Google)'}
-        </button>
+        )}
       </div>
 
-      {pinModalOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" role="dialog" aria-modal="true" aria-label="Verificar PIN de dueño">
-          <form onSubmit={handleOwnerPinSubmit} className="w-full max-w-sm rounded-2xl border border-[#dbe4de] bg-white p-6 shadow-2xl space-y-4">
+      {ownerModalAction ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" role="dialog" aria-modal="true" aria-label="Contraseña de dueño">
+          <form onSubmit={handleOwnerPasswordSubmit} className="w-full max-w-sm rounded-2xl border border-[#dbe4de] bg-white p-6 shadow-2xl space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-black text-[#12261e]">Panel de dueño</h3>
-                <p className="mt-1 text-xs text-[#60726a]">Ingresa tu PIN de dueño para salir del modo cajeros en esta PC.</p>
+                <h3 className="text-base font-black text-[#12261e]">
+                  {ownerModalAction === 'unauthorize' ? 'Desautorizar esta PC' : 'Entrar como dueño'}
+                </h3>
+                <p className="mt-1 text-xs text-[#60726a]">
+                  {ownerModalAction === 'unauthorize'
+                    ? 'Ingresa la contraseña de dueño para desautorizar esta PC.'
+                    : 'Ingresa tu contraseña para entrar al panel como dueño.'}
+                </p>
               </div>
               <button
                 type="button"
-                onClick={() => setPinModalOpen(false)}
+                onClick={() => setOwnerModalAction(null)}
                 className="rounded-lg p-1 text-[#6b7d75] hover:bg-[#f2f6f4]"
                 aria-label="Cerrar"
               >
@@ -499,32 +532,35 @@ export default function Terminal() {
 
             <input
               type="password"
-              inputMode="numeric"
-              value={ownerPin}
-              onChange={(e) => setOwnerPin(e.target.value)}
-              placeholder="PIN de dueño"
+              value={ownerPassword}
+              onChange={(e) => setOwnerPassword(e.target.value)}
+              placeholder="Contraseña de dueño"
               autoFocus
               className="h-11 w-full rounded-xl border border-[#c8d3cc] px-3.5 text-sm font-bold text-[#14261f] focus:border-[#113f32] focus:outline-none"
             />
 
-            {pinError ? (
-              <p role="alert" className="text-xs font-bold text-[var(--mg-danger)]">{pinError}</p>
+            {ownerError ? (
+              <p role="alert" className="text-xs font-bold text-[var(--mg-danger)]">{ownerError}</p>
             ) : null}
 
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => setPinModalOpen(false)}
+                onClick={() => setOwnerModalAction(null)}
                 className="min-h-[42px] flex-1 rounded-xl border border-[#cfd9d3] bg-white text-xs font-bold text-[#2b3f36]"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                disabled={pinChecking}
+                disabled={ownerChecking}
                 className="min-h-[42px] flex-1 rounded-xl bg-[#113f32] text-xs font-bold text-white disabled:opacity-50"
               >
-                {pinChecking ? 'Verificando…' : 'Entrar al panel'}
+                {ownerChecking
+                  ? 'Verificando…'
+                  : ownerModalAction === 'unauthorize'
+                    ? 'Desautorizar PC'
+                    : 'Entrar como dueño'}
               </button>
             </div>
           </form>

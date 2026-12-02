@@ -12,8 +12,10 @@ import {
   ensureMobileCashierSession,
   getCashSessions,
   isSessionOwnedByActor,
+  openCashSession,
   subscribeCashSessions,
 } from '../services/cashRegister';
+import { DEFAULT_TERMINAL_OPENING_CASH } from '../services/terminalSession';
 import CashArqueoModal from './CashArqueoModal';
 import { AppIcon } from './icons';
 import { formatBs } from '../utils/currency';
@@ -30,11 +32,18 @@ function formatTime(value) {
   return date ? date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }) : '—';
 }
 
+function getGreetingForHour(date = new Date()) {
+  const hour = date.getHours();
+  if (hour >= 5 && hour < 12) return 'Que tengas un buen día';
+  if (hour >= 12 && hour < 19) return 'Que tengas buenas tardes';
+  return 'Que tengas buenas noches';
+}
+
 export default function CashierCashSessionPanel({ compact = false }) {
   const { businessId, user, sellerName, memberShift, localCashierId, isLocalCashier } = useAuth();
   const { sectorConfig } = useBusiness();
   const { activeBranch, activeBranchId } = useBranches();
-  const { clearTerminalMode } = useTerminal();
+  const { terminalSession, clearTerminalMode, activateTerminalSession } = useTerminal() || {};
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [sessions, setSessions] = useState([]);
@@ -45,6 +54,9 @@ export default function CashierCashSessionPanel({ compact = false }) {
   const [openingShift, setOpeningShift] = useState(false);
   const [openError, setOpenError] = useState('');
   const [savedMessage, setSavedMessage] = useState('');
+  const [postArqueoModal, setPostArqueoModal] = useState(null);
+  const [reopeningCash, setReopeningCash] = useState(false);
+  const [reopenError, setReopenError] = useState('');
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -107,6 +119,10 @@ export default function CashierCashSessionPanel({ compact = false }) {
   const periodStart = toDate(assignedSession?.opened_at) || now;
   const isMainBranch = !!(activeBranch?.isMain || activeBranch?.is_main);
   const isWarehouse = activeBranch?.type === 'almacen';
+  const rawTerminalOpening = Number(sectorConfig?.terminalOpeningCash);
+  const terminalOpeningCash = Number.isFinite(rawTerminalOpening) && rawTerminalOpening >= 0
+    ? rawTerminalOpening
+    : DEFAULT_TERMINAL_OPENING_CASH;
   const movements = useMemo(() => calculateCashMovements({
     sales,
     expenses,
@@ -116,6 +132,52 @@ export default function CashierCashSessionPanel({ compact = false }) {
     periodEnd: now,
     openingCash: Number(assignedSession?.opening_cash || 0),
   }), [sales, expenses, activeBranchId, isMainBranch, periodStart, now, assignedSession?.opening_cash]);
+
+  async function handleOpenNewPcCashSession() {
+    if (reopeningCash || !businessId || !activeBranchId || !localCashierId) return;
+    setReopeningCash(true);
+    setReopenError('');
+    try {
+      const openingAmount = postArqueoModal?.openingCash ?? terminalOpeningCash;
+      const cashierLabel = sellerName || terminalSession?.cashierName || user?.displayName || 'Cajero';
+      const session = await openCashSession(businessId, user?.uid, sellerName || user?.displayName || user?.email, {
+        branchId: activeBranchId,
+        localCashierId,
+        cashierName: cashierLabel,
+        openingCash: openingAmount,
+        checkInAt: new Date().toISOString(),
+      });
+      if (session?.id) {
+        activateTerminalSession?.({
+          ...(terminalSession || {}),
+          businessId,
+          branchId: activeBranchId,
+          cashierId: localCashierId,
+          cashierName: cashierLabel,
+          cashSessionId: session.id,
+          openingCash: Number(session.opening_cash ?? openingAmount),
+          checkInAt: session.check_in_at || session.opened_at,
+          openedAt: session.opened_at,
+        });
+      }
+      const refreshed = await getCashSessions(businessId);
+      setSessions(refreshed);
+      setPostArqueoModal(null);
+      setSavedMessage(`Nueva caja abierta con ${formatBs(openingAmount)}.`);
+      navigate('/ventas', { replace: true });
+    } catch (err) {
+      setReopenError(err?.message || 'No se pudo abrir la nueva caja.');
+    } finally {
+      setReopeningCash(false);
+    }
+  }
+
+  function handleExitAfterArqueo() {
+    setPostArqueoModal(null);
+    setReopenError('');
+    clearTerminalMode?.();
+    navigate('/terminal', { replace: true });
+  }
 
   async function handleManualMobileCheckIn(allowReentry = false) {
     if (openingShift || isLocalCashier || !businessId || !activeBranchId || !user?.uid || isWarehouse) return;
@@ -338,13 +400,76 @@ export default function CashierCashSessionPanel({ compact = false }) {
           onSaved={(arqueo) => {
             setModalOpen(false);
             if (isLocalCashier) {
-              clearTerminalMode();
-              navigate('/terminal', { replace: true });
+              const closedDate = toDate(arqueo?.closed_at) || new Date();
+              setReopenError('');
+              setPostArqueoModal({
+                arqueo,
+                greeting: getGreetingForHour(closedDate),
+                openingCash: terminalOpeningCash,
+                closedAt: closedDate.toISOString(),
+              });
               return;
             }
             setSavedMessage(`Arqueo guardado y caja cerrada. Salida registrada a las ${formatTime(arqueo?.closed_at || new Date())}.`);
           }}
         />
+      ) : null}
+
+      {postArqueoModal ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Arqueo realizado"
+        >
+          <div className="w-full max-w-md rounded-3xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-6 shadow-2xl space-y-5">
+            <div className="flex items-start gap-3.5">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]">
+                <AppIcon name="check" size={24} />
+              </span>
+              <div className="min-w-0">
+                <h3 className="text-lg font-black text-[var(--mg-text-primary)]">Arqueo realizado</h3>
+                <p className="mt-1 text-sm font-bold text-[var(--mg-text-secondary)]">
+                  {postArqueoModal.greeting}.
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] p-4">
+              <p className="text-xs font-black uppercase tracking-wider text-[var(--mg-gold-text)]">
+                Fondo para la siguiente caja
+              </p>
+              <p className="mt-1 text-sm font-bold text-[var(--mg-text-primary)]">
+                Recuerda dejar <span className="font-black text-[var(--mg-brand-text)]">{formatBs(postArqueoModal.openingCash)}</span> en caja para la siguiente vez que se abra caja.
+              </p>
+            </div>
+
+            {reopenError ? (
+              <p role="alert" className="rounded-xl border border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] px-3 py-2 text-xs font-bold text-[var(--mg-danger)]">
+                {reopenError}
+              </p>
+            ) : null}
+
+            <div className="flex flex-col-reverse gap-2.5 sm:flex-row">
+              <button
+                type="button"
+                disabled={reopeningCash}
+                onClick={handleExitAfterArqueo}
+                className="min-h-[46px] flex-1 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-4 text-sm font-black text-[var(--mg-text-secondary)] transition hover:opacity-90 disabled:opacity-50"
+              >
+                Salir
+              </button>
+              <button
+                type="button"
+                disabled={reopeningCash}
+                onClick={handleOpenNewPcCashSession}
+                className="min-h-[46px] flex-1 rounded-2xl bg-[var(--mg-brand)] px-4 text-sm font-black text-[var(--mg-brand-contrast)] transition hover:bg-[var(--mg-brand-hover)] disabled:opacity-50"
+              >
+                {reopeningCash ? 'Abriendo caja…' : 'Abrir nueva caja'}
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
     </>
   );

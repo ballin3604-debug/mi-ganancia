@@ -12,6 +12,7 @@ import { TerminalContext } from './TerminalContext';
 import { registerAuthorizedTerminalDevice } from '../services/businessSettings';
 import {
   clearAuthorizedTerminalBusiness,
+  clearOwnerTerminalUnlock,
   clearTerminalSession,
   getOrCreateTerminalDeviceId,
   getPendingTerminalAuthorize,
@@ -187,9 +188,6 @@ export function AuthProvider({ children }) {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === 'SIGNED_OUT') {
-        // Un fallo de red al renovar el token no debe expulsar al usuario que
-        // está trabajando sin internet. El logout explícito limpia el marcador
-        // antes de llegar acá, así que este caso sí cierra la sesión.
         if (isOfflineNow()) {
           const cachedUser = await getOfflineAuthUser();
           if (cachedUser) return;
@@ -197,6 +195,7 @@ export function AuthProvider({ children }) {
         clearLastAuthUser();
         clearTerminalSession();
         clearAuthorizedTerminalBusiness();
+        clearOwnerTerminalUnlock();
         setPendingTerminalAuthorize(false);
         unauthorizeDeviceRef.current?.();
         await handleUserSession(null);

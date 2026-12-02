@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { authenticateLocalCashierById, recordLocalCashierLogin, subscribeLocalCashiers } from '../services/localCashiers';
+import { authenticateLocalCashierById, recordLocalCashierLogin, subscribeLocalCashiers, verifyLocalSecret } from '../services/localCashiers';
 import { getCashSessions, openCashSession } from '../services/cashRegister';
 import { DEFAULT_TERMINAL_OPENING_CASH } from '../services/terminalSession';
 
@@ -11,8 +11,12 @@ const state = vi.hoisted(() => ({
     { id: 'c-2', businessId: 'b1', displayName: 'María', roleLabel: 'Turno Tarde', username: 'maria', active: true, branchIds: null },
   ],
   sessions: [],
+  authorized: true,
+  settings: {},
   activateTerminalSession: vi.fn(),
   unauthorizeDevice: vi.fn(),
+  unlockOwnerMode: vi.fn(),
+  lockToTerminalMode: vi.fn(),
   selectBranch: vi.fn(),
 }));
 
@@ -21,7 +25,7 @@ vi.mock('../context/AuthContext', () => ({
 }));
 
 vi.mock('../context/BusinessContext', () => ({
-  useBusiness: () => ({ business: { id: 'b1', name: 'La Esquina' }, settings: {} }),
+  useBusiness: () => ({ business: { id: 'b1', name: 'La Esquina' }, settings: state.settings }),
 }));
 
 vi.mock('../context/BranchContext', () => ({
@@ -35,9 +39,12 @@ vi.mock('../context/BranchContext', () => ({
 vi.mock('../context/TerminalContext', () => ({
   useTerminal: () => ({
     desktopAllowed: true,
-    isDeviceAuthorizedFor: (id) => id === 'b1',
+    isDeviceAuthorizedFor: (id) => state.authorized && id === 'b1',
+    isOwnerUnlockedFor: () => false,
     activateTerminalSession: state.activateTerminalSession,
     unauthorizeDevice: state.unauthorizeDevice,
+    unlockOwnerMode: state.unlockOwnerMode,
+    lockToTerminalMode: state.lockToTerminalMode,
   }),
 }));
 
@@ -79,6 +86,8 @@ function renderTerminal() {
   return render(
     <MemoryRouter initialEntries={['/terminal']}>
       <Routes>
+        <Route path="/" element={<div>Panel Dueño Home</div>} />
+        <Route path="/equipo" element={<div>Panel Equipo</div>} />
         <Route path="/terminal" element={<Terminal />} />
         <Route path="/ventas" element={<div>POS Ventas Directo</div>} />
       </Routes>
@@ -90,6 +99,8 @@ describe('Terminal (Paso 2: Acceso de Cajeros)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.sessions = [];
+    state.authorized = true;
+    state.settings = {};
     vi.mocked(getCashSessions).mockImplementation(async () => state.sessions);
     vi.mocked(subscribeLocalCashiers).mockImplementation((businessId, cb) => {
       cb(state.cashiers);
@@ -167,5 +178,53 @@ describe('Terminal (Paso 2: Acceso de Cajeros)', () => {
     });
     expect(openCashSession).not.toHaveBeenCalled();
     expect(state.activateTerminalSession).not.toHaveBeenCalled();
+  });
+
+  it('en PC autorizada obliga contraseña al dueño (y acepta la maestra 7266005800) sin desautorizar', async () => {
+    renderTerminal();
+    fireEvent.click(screen.getByText('Entrar como dueño'));
+
+    const dialog = screen.getByRole('dialog', { name: 'Contraseña de dueño' });
+    const input = within(dialog).getByPlaceholderText('Contraseña de dueño');
+    fireEvent.change(input, { target: { value: 'mala' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Entrar como dueño' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('Contraseña incorrecta');
+    });
+
+    fireEvent.change(input, { target: { value: '7266005800' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Entrar como dueño' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Panel Dueño Home')).toBeTruthy();
+    });
+    expect(state.unlockOwnerMode).toHaveBeenCalledWith('b1');
+    expect(state.unauthorizeDevice).not.toHaveBeenCalled();
+  });
+
+  it('exige contraseña de dueño para desautorizar PC autorizada', async () => {
+    state.settings = { sector_config: { terminalOwnerPin: { hash: 'h', salt: 's' } } };
+    vi.mocked(verifyLocalSecret).mockResolvedValueOnce(true);
+
+    renderTerminal();
+    fireEvent.click(screen.getByRole('button', { name: 'Desautorizar PC' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Contraseña de dueño' });
+    const input = within(dialog).getByPlaceholderText('Contraseña de dueño');
+    fireEvent.change(input, { target: { value: 'miClave' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Desautorizar PC' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Panel Dueño Home')).toBeTruthy();
+    });
+    expect(state.unauthorizeDevice).toHaveBeenCalledTimes(1);
+  });
+
+  it('si la PC no está autorizada permite volver a Equipo sin contraseña', () => {
+    state.authorized = false;
+    renderTerminal();
+    fireEvent.click(screen.getByText('Volver a Equipo'));
+    expect(screen.getByText('Panel Equipo')).toBeTruthy();
   });
 });

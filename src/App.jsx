@@ -134,8 +134,9 @@ export default function App() {
   const { user, loading, needsSetup, userStatus, admin, businessId, role, sellerName, isLocalCashier, memberShift, refreshSession } = useAuth();
   const { business, sectorConfig, refreshBusiness } = useBusiness();
   const { branches, activeBranch, loading: branchesLoading } = useBranches();
-  const { desktopAllowed, isDeviceAuthorizedFor } = useTerminal();
-  const terminalGateActive = !!(desktopAllowed && businessId && isDeviceAuthorizedFor(businessId) && !isLocalCashier);
+  const { desktopAllowed, isDeviceAuthorizedFor, isOwnerUnlockedFor } = useTerminal();
+  const ownerUnlockedOnTerminal = !!isOwnerUnlockedFor?.(businessId);
+  const terminalGateActive = !!(desktopAllowed && businessId && isDeviceAuthorizedFor(businessId) && !isLocalCashier && !ownerUnlockedOnTerminal);
   const [cashSessions, setCashSessions] = useState([]);
   const [now, setNow] = useState(() => new Date());
   const [refreshingAccess, setRefreshingAccess] = useState(false);

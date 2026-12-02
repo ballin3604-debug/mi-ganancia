@@ -42,6 +42,7 @@ import {
 import {
   DEFAULT_TERMINAL_OPENING_CASH,
   getOrCreateTerminalDeviceId,
+  verifyOwnerAccessPassword,
 } from '../services/terminalSession';
 import { MOBILE_ACCESS_MODES, normalizeMobileAccessMode } from '../utils/mobileAccess';
 import { getCashSessions, subscribeCashSessions } from '../services/cashRegister';
@@ -82,6 +83,10 @@ export default function Team() {
   const [pinSaving, setPinSaving] = useState(false);
   const [pinMessage, setPinMessage] = useState('');
   const [pinError, setPinError] = useState('');
+  const [revokeModalOpen, setRevokeModalOpen] = useState(false);
+  const [revokePassword, setRevokePassword] = useState('');
+  const [revokeError, setRevokeError] = useState('');
+  const [revokeChecking, setRevokeChecking] = useState(false);
 
   const [members, setMembers] = useState([]);
   const [membersLoading, setMembersLoading] = useState(false);
@@ -275,7 +280,7 @@ export default function Team() {
     if (pinSaving) return;
     const cleaned = String(ownerPinInput || '').trim();
     if (cleaned.length < 4) {
-      setPinError('El PIN de dueño debe tener al menos 4 dígitos o caracteres.');
+      setPinError('La contraseña de dueño debe tener al menos 4 caracteres.');
       setPinMessage('');
       return;
     }
@@ -294,9 +299,9 @@ export default function Team() {
       }));
       refreshSettings({ sector_config: nextSector, sectorConfig: nextSector });
       setOwnerPinInput('');
-      setPinMessage('PIN de dueño guardado. Protege el regreso al panel desde Acceso de Cajeros.');
+      setPinMessage('Contraseña de dueño guardada. Protege el acceso al panel y la desautorización de esta PC.');
     } catch (err) {
-      setPinError(err?.message || 'No se pudo guardar el PIN.');
+      setPinError(err?.message || 'No se pudo guardar la contraseña.');
     } finally {
       setPinSaving(false);
     }
@@ -304,6 +309,11 @@ export default function Team() {
 
   async function handleClearOwnerPin() {
     if (pinSaving) return;
+    if (deviceAuthorized) {
+      setPinMessage('');
+      setPinError('Desautoriza primero esta PC antes de quitar la contraseña de dueño.');
+      return;
+    }
     setPinSaving(true);
     setPinError('');
     setPinMessage('');
@@ -314,15 +324,20 @@ export default function Team() {
         return copy;
       });
       refreshSettings({ sector_config: nextSector, sectorConfig: nextSector });
-      setPinMessage('PIN de dueño eliminado.');
+      setPinMessage('Contraseña de dueño eliminada.');
     } catch (err) {
-      setPinError(err?.message || 'No se pudo eliminar el PIN.');
+      setPinError(err?.message || 'No se pudo eliminar la contraseña.');
     } finally {
       setPinSaving(false);
     }
   }
 
   function handleAuthorizePcAndOpenTerminal() {
+    if (!hasOwnerPin) {
+      setPinMessage('');
+      setPinError('Guarda primero tu contraseña de dueño para autorizar esta PC.');
+      return;
+    }
     authorizeDevice(businessId);
     const deviceId = getOrCreateTerminalDeviceId();
     registerAuthorizedTerminalDevice(businessId, {
@@ -339,6 +354,16 @@ export default function Team() {
   }
 
   function handleRevokePc() {
+    if (deviceAuthorized) {
+      setRevokePassword('');
+      setRevokeError('');
+      setRevokeModalOpen(true);
+      return;
+    }
+    executeRevokePc();
+  }
+
+  function executeRevokePc() {
     const deviceId = getOrCreateTerminalDeviceId();
     unauthorizeDevice();
     revokeAuthorizedTerminalDevice(businessId, deviceId).then((authorizedTerminals) => {
@@ -347,6 +372,28 @@ export default function Team() {
         sectorConfig: { ...sectorCfg, authorizedTerminals },
       });
     }).catch(() => {});
+  }
+
+  async function handleConfirmRevokePc(e) {
+    e.preventDefault();
+    if (revokeChecking) return;
+    setRevokeError('');
+    setRevokeChecking(true);
+    try {
+      const ok = await verifyOwnerAccessPassword(revokePassword, sectorCfg?.terminalOwnerPin);
+      if (!ok) {
+        setRevokeError('Contraseña incorrecta.');
+        return;
+      }
+      setRevokeModalOpen(false);
+      setRevokePassword('');
+      executeRevokePc();
+      setPinMessage('Autorización de esta PC quitada.');
+    } catch {
+      setRevokeError('No se pudo verificar la contraseña.');
+    } finally {
+      setRevokeChecking(false);
+    }
   }
 
   async function handleCopyCode() {
@@ -660,17 +707,16 @@ export default function Team() {
               <div className="min-w-[220px] flex-1 max-w-sm">
                 <label className="block">
                   <span className="mb-1 flex items-center gap-2 text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">
-                    PIN de dueño para volver desde Cajeros
+                    Contraseña de dueño (PC autorizada)
                     <span className={`rounded-full px-2 py-0.5 text-[9px] font-black ${hasOwnerPin ? 'bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]' : 'bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]'}`}>
-                      {hasOwnerPin ? 'Configurado' : 'Sin configurar'}
+                      {hasOwnerPin ? 'Configurada' : 'Sin configurar'}
                     </span>
                   </span>
                   <input
                     type="password"
-                    inputMode="numeric"
                     value={ownerPinInput}
                     onChange={(e) => setOwnerPinInput(e.target.value)}
-                    placeholder={hasOwnerPin ? 'Nuevo PIN (4+ caracteres)' : 'Crea un PIN de 4+ dígitos'}
+                    placeholder={hasOwnerPin ? 'Nueva contraseña (4+ caracteres)' : 'Crea tu contraseña (4+ caracteres)'}
                     className="mg-input min-h-[40px] !rounded-xl text-xs font-bold"
                     autoComplete="off"
                   />
@@ -678,11 +724,11 @@ export default function Team() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <button type="submit" disabled={pinSaving} className="min-h-[40px] rounded-xl border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] px-3.5 text-xs font-black text-[var(--mg-brand-text)] disabled:opacity-50">
-                  {pinSaving ? 'Guardando…' : hasOwnerPin ? 'Cambiar PIN' : 'Guardar PIN'}
+                  {pinSaving ? 'Guardando…' : hasOwnerPin ? 'Cambiar contraseña' : 'Guardar contraseña'}
                 </button>
                 {hasOwnerPin ? (
                   <button type="button" onClick={handleClearOwnerPin} disabled={pinSaving} className="min-h-[40px] rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-3 text-xs font-bold text-[var(--mg-text-muted)]">
-                    Quitar PIN
+                    Quitar contraseña
                   </button>
                 ) : null}
               </div>
@@ -901,6 +947,52 @@ export default function Team() {
           />
         </div>
       )}
+
+      {revokeModalOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Desautorizar esta PC">
+          <form onSubmit={handleConfirmRevokePc} className="w-full max-w-sm rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-black text-[var(--mg-text-primary)]">Desautorizar esta PC</h3>
+                <p className="mt-1 text-xs text-[var(--mg-text-muted)]">Ingresa tu contraseña de dueño para quitar la autorización.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRevokeModalOpen(false)}
+                className="rounded-lg p-1 text-[var(--mg-text-muted)] hover:bg-[var(--mg-bg-elevated)]"
+                aria-label="Cerrar"
+              >
+                ✕
+              </button>
+            </div>
+            <input
+              type="password"
+              value={revokePassword}
+              onChange={(e) => setRevokePassword(e.target.value)}
+              placeholder="Contraseña de dueño"
+              autoFocus
+              className="mg-input min-h-[42px] !rounded-xl text-sm font-bold"
+            />
+            {revokeError ? <p role="alert" className="text-xs font-bold text-[var(--mg-danger)]">{revokeError}</p> : null}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setRevokeModalOpen(false)}
+                className="min-h-[40px] flex-1 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-xs font-bold text-[var(--mg-text-secondary)]"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={revokeChecking}
+                className="min-h-[40px] flex-1 rounded-xl bg-[var(--mg-brand)] text-xs font-bold text-[var(--mg-brand-contrast)] disabled:opacity-50"
+              >
+                {revokeChecking ? 'Verificando…' : 'Desautorizar PC'}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
     </div>
   );
 }

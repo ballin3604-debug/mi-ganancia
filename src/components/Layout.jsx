@@ -184,17 +184,14 @@ function isChildActive(location, childTo) {
 export default function Layout() {
   const { user, businessId, role, sellerName, isLocalCashier, localCashierId } = useAuth();
   const { activeBranchId } = useBranches();
-  const { clearTerminalMode } = useTerminal();
+  const { clearTerminalMode, desktopAllowed, isDeviceAuthorizedFor, lockToTerminalMode } = useTerminal();
   const navigate = useNavigate();
   const { business, settings, sectorConfig } = useBusiness();
   const [cashSessions, setCashSessions] = useState([]);
   const [showTerminalExitPrompt, setShowTerminalExitPrompt] = useState(false);
-  // Logo del negocio: si subió uno en Ajustes, se muestra en toda la app.
   const businessLogo = settings?.logoData || '/logo-icon.png?v=2';
   const businessLogoAlt = business?.name ? `Logo de ${business.name}` : 'Logo Mi Ganancia';
-  // Restaurante: sin sucursales ni reportes de inventario; las compras sí están disponibles.
   const isRestaurantMode = !!sectorConfig?.features?.dishes;
-  // Agencia de licorería: módulo de clientes y cuentas por cobrar.
   const hasReceivables = !!sectorConfig?.features?.receivables;
   const { online, pendingCount, errorCount } = useSyncStatus();
   const { can } = usePlan();
@@ -505,6 +502,22 @@ export default function Layout() {
         ) : null}
 
         <div className={`px-3 py-3 border-t border-[var(--mg-separator)] overflow-hidden ${sidebarOpen ? '' : 'flex flex-col items-center px-0'}`}>
+          {!isLocalCashier && role === 'owner' && desktopAllowed && isDeviceAuthorizedFor?.(businessId) ? (
+            <button
+              type="button"
+              onClick={() => {
+                lockToTerminalMode?.();
+                navigate('/terminal', { replace: true });
+              }}
+              title="Volver a Acceso de Cajeros"
+              className={`mb-2 flex items-center gap-2 rounded-xl border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] font-black text-[var(--mg-brand-text)] transition hover:opacity-90 ${
+                sidebarOpen ? 'w-full min-h-[36px] px-3 text-xs' : 'w-10 h-10 justify-center'
+              }`}
+            >
+              <AppIcon name="seguro" size={15} />
+              {sidebarOpen ? <span className="truncate">Volver a Cajeros</span> : null}
+            </button>
+          ) : null}
           <div className={`flex items-center gap-2.5 ${sidebarOpen ? '' : 'flex-col justify-center px-0'}`}>
             {!isLocalCashier && user?.photoURL ? (
               <img
@@ -550,7 +563,6 @@ export default function Layout() {
         </div>
       </aside>
 
-      {/* ── MAIN ── */}
       <div className="flex-1 flex flex-col min-h-screen lg:min-h-0 lg:h-screen lg:overflow-hidden">
 
         {/* Mobile header — compacto, con marca y estado */}
@@ -797,14 +809,12 @@ export default function Layout() {
         )}
       </AnimatePresence>
 
-      {/* Modal de Errores de Sincronización */}
       <SyncErrorPanel
         businessId={business?.id}
         isOpen={isErrorPanelOpen}
         onClose={() => setIsErrorPanelOpen(false)}
       />
 
-      {/* Confirmación de cierre de sesión */}
       <LogoutModal
         isOpen={showLogout}
         onClose={() => setShowLogout(false)}
