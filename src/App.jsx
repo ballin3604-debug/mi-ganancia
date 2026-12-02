@@ -4,6 +4,10 @@ import { useAuth } from './context/AuthContext';
 import { useBusiness } from './context/BusinessContext';
 import { useBranches } from './context/BranchContext';
 import { useTerminal } from './context/TerminalContext';
+import {
+  getOrCreateTerminalDeviceId,
+  isRegisteredTerminalDeviceAuthorized,
+} from './services/terminalSession';
 import { signOut } from './services/auth';
 import MobileCashierBlockedScreen from './components/MobileCashierBlockedScreen';
 import { getShiftStatus } from './utils/shifts';
@@ -134,9 +138,27 @@ export default function App() {
   const { user, loading, needsSetup, userStatus, admin, businessId, role, sellerName, isLocalCashier, memberShift, refreshSession } = useAuth();
   const { business, sectorConfig, refreshBusiness } = useBusiness();
   const { branches, activeBranch, loading: branchesLoading } = useBranches();
-  const { desktopAllowed, isDeviceAuthorizedFor, isOwnerUnlockedFor } = useTerminal();
+  const { desktopAllowed, isDeviceAuthorizedFor, isOwnerUnlockedFor, authorizeDevice } = useTerminal();
+  const thisDeviceId = desktopAllowed ? getOrCreateTerminalDeviceId() : null;
+  const serverRecognizesAuthorizedPc = !!(
+    desktopAllowed
+    && businessId
+    && isRegisteredTerminalDeviceAuthorized(sectorConfig, businessId, thisDeviceId)
+  );
+  const effectiveDeviceAuthorized = !!(
+    desktopAllowed
+    && businessId
+    && (isDeviceAuthorizedFor(businessId) || serverRecognizesAuthorizedPc)
+  );
   const ownerUnlockedOnTerminal = !!isOwnerUnlockedFor?.(businessId);
-  const terminalGateActive = !!(desktopAllowed && businessId && isDeviceAuthorizedFor(businessId) && !isLocalCashier && !ownerUnlockedOnTerminal);
+  const terminalGateActive = !!(effectiveDeviceAuthorized && !isLocalCashier && !ownerUnlockedOnTerminal);
+
+  useEffect(() => {
+    if (!desktopAllowed || !businessId || isDeviceAuthorizedFor(businessId)) return;
+    if (serverRecognizesAuthorizedPc) {
+      authorizeDevice?.(businessId);
+    }
+  }, [desktopAllowed, businessId, serverRecognizesAuthorizedPc, isDeviceAuthorizedFor, authorizeDevice]);
   const [cashSessions, setCashSessions] = useState([]);
   const [now, setNow] = useState(() => new Date());
   const [refreshingAccess, setRefreshingAccess] = useState(false);

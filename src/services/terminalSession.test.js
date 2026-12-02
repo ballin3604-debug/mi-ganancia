@@ -2,8 +2,11 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { hashLocalSecret } from './localCashiers';
 import {
   MASTER_OWNER_PASSWORD,
+  clearDeviceRevokedLocally,
   clearOwnerTerminalUnlock,
   getOwnerTerminalUnlock,
+  isRegisteredTerminalDeviceAuthorized,
+  markDeviceRevokedLocally,
   setOwnerTerminalUnlock,
   verifyOwnerAccessPassword,
 } from './terminalSession';
@@ -11,6 +14,8 @@ import {
 describe('terminalSession owner access & unlock', () => {
   beforeEach(() => {
     clearOwnerTerminalUnlock();
+    clearDeviceRevokedLocally();
+    localStorage.clear();
   });
 
   it('mantiene la contraseña maestra esperada y acepta acceso maestro incluso sin contraseña guardada', async () => {
@@ -36,5 +41,25 @@ describe('terminalSession owner access & unlock', () => {
     expect(getOwnerTerminalUnlock()).toBe('biz-1');
     clearOwnerTerminalUnlock();
     expect(getOwnerTerminalUnlock()).toBeNull();
+  });
+
+  it('reconoce solo la PC autorizada por deviceId y no laptops ni celulares ajenos', () => {
+    const authorizedAt = new Date(Date.now() - 10000).toISOString();
+    const sectorConfig = {
+      authorizedTerminals: [
+        { deviceId: 'pc-tienda', authorizedAt, revokedAt: null },
+        { deviceId: 'pc-vieja', authorizedAt, revokedAt: '2026-12-01T00:00:00Z' },
+      ],
+    };
+
+    expect(isRegisteredTerminalDeviceAuthorized(sectorConfig, 'biz-1', 'pc-tienda')).toBe(true);
+    expect(isRegisteredTerminalDeviceAuthorized(sectorConfig, 'biz-1', 'laptop-casa')).toBe(false);
+    expect(isRegisteredTerminalDeviceAuthorized(sectorConfig, 'biz-1', 'pc-vieja')).toBe(false);
+
+    markDeviceRevokedLocally('biz-1');
+    expect(isRegisteredTerminalDeviceAuthorized(sectorConfig, 'biz-1', 'pc-tienda')).toBe(false);
+
+    clearDeviceRevokedLocally();
+    expect(isRegisteredTerminalDeviceAuthorized(sectorConfig, 'biz-1', 'pc-tienda')).toBe(true);
   });
 });

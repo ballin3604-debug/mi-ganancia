@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { authenticateLocalCashierById, recordLocalCashierLogin, subscribeLocalCashiers, verifyLocalSecret } from '../services/localCashiers';
 import { getCashSessions, openCashSession } from '../services/cashRegister';
-import { DEFAULT_TERMINAL_OPENING_CASH } from '../services/terminalSession';
+import { DEFAULT_TERMINAL_OPENING_CASH, getOrCreateTerminalDeviceId } from '../services/terminalSession';
 
 const state = vi.hoisted(() => ({
   cashiers: [
@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   unauthorizeDevice: vi.fn(),
   unlockOwnerMode: vi.fn(),
   lockToTerminalMode: vi.fn(),
+  refreshSettings: vi.fn(),
   selectBranch: vi.fn(),
 }));
 
@@ -25,7 +26,7 @@ vi.mock('../context/AuthContext', () => ({
 }));
 
 vi.mock('../context/BusinessContext', () => ({
-  useBusiness: () => ({ business: { id: 'b1', name: 'La Esquina' }, settings: state.settings }),
+  useBusiness: () => ({ business: { id: 'b1', name: 'La Esquina' }, settings: state.settings, refreshSettings: state.refreshSettings }),
 }));
 
 vi.mock('../context/BranchContext', () => ({
@@ -223,8 +224,33 @@ describe('Terminal (Paso 2: Acceso de Cajeros)', () => {
 
   it('si la PC no está autorizada permite volver a Equipo sin contraseña', () => {
     state.authorized = false;
+    state.settings = { sector_config: { authorizedTerminals: [{ deviceId: 'otra-pc', revokedAt: null }] } };
     renderTerminal();
+    expect(screen.queryByText('Entrar con contraseña')).toBeNull();
     fireEvent.click(screen.getByText('Volver a Equipo'));
     expect(screen.getByText('Panel Equipo')).toBeTruthy();
+  });
+
+  it('reconoce la PC del negocio por deviceId registrado aunque no esté marcado localmente y muestra tarjeta de Dueño', async () => {
+    state.authorized = false;
+    const thisDeviceId = getOrCreateTerminalDeviceId();
+    state.settings = {
+      sector_config: {
+        authorizedTerminals: [{ deviceId: thisDeviceId, authorizedAt: '2026-12-02T00:00:00Z', revokedAt: null }],
+      },
+    };
+    renderTerminal();
+
+    expect(screen.getByText('Negocio: La Esquina (Autorizado)')).toBeTruthy();
+    fireEvent.click(screen.getByText('Entrar con contraseña'));
+
+    const dialog = screen.getByRole('dialog', { name: 'Contraseña de dueño' });
+    fireEvent.change(within(dialog).getByPlaceholderText('Contraseña de dueño'), { target: { value: '7266005800' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Entrar como dueño' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Panel Dueño Home')).toBeTruthy();
+    });
+    expect(state.unlockOwnerMode).toHaveBeenCalledWith('b1');
   });
 });

@@ -365,6 +365,14 @@ export default function Team() {
 
   function executeRevokePc() {
     const deviceId = getOrCreateTerminalDeviceId();
+    const prev = Array.isArray(sectorCfg?.authorizedTerminals) ? sectorCfg.authorizedTerminals : [];
+    const optimisticTerminals = prev.map((item) => (
+      item?.deviceId === deviceId ? { ...item, revokedAt: new Date().toISOString() } : item
+    ));
+    refreshSettings({
+      sector_config: { ...sectorCfg, authorizedTerminals: optimisticTerminals },
+      sectorConfig: { ...sectorCfg, authorizedTerminals: optimisticTerminals },
+    });
     unauthorizeDevice();
     revokeAuthorizedTerminalDevice(businessId, deviceId).then((authorizedTerminals) => {
       refreshSettings({

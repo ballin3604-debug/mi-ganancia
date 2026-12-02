@@ -1,12 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   clearAuthorizedTerminalBusiness,
+  clearDeviceRevokedLocally,
   clearOwnerTerminalUnlock,
+  clearOwnerUnlockOnFreshRootLaunch,
   clearTerminalSession,
   getAuthorizedTerminalBusiness,
   getOwnerTerminalUnlock,
   getTerminalSession,
   isDesktopTerminalDevice,
+  markDeviceRevokedLocally,
   setAuthorizedTerminalBusiness,
   setOwnerTerminalUnlock,
   setPendingTerminalAuthorize,
@@ -18,7 +21,10 @@ export const TerminalContext = createContext(null);
 export function TerminalProvider({ children }) {
   const [session, setSession] = useState(() => getTerminalSession());
   const [authorizedBusinessId, setAuthorizedBusinessId] = useState(() => getAuthorizedTerminalBusiness());
-  const [ownerUnlockedBusinessId, setOwnerUnlockedBusinessId] = useState(() => getOwnerTerminalUnlock());
+  const [ownerUnlockedBusinessId, setOwnerUnlockedBusinessId] = useState(() => {
+    clearOwnerUnlockOnFreshRootLaunch();
+    return getOwnerTerminalUnlock();
+  });
   const [desktopAllowed] = useState(() => isDesktopTerminalDevice());
 
   useEffect(() => {
@@ -55,6 +61,7 @@ export function TerminalProvider({ children }) {
 
   const authorizeDevice = useCallback((businessId) => {
     if (!businessId) return;
+    clearDeviceRevokedLocally();
     setAuthorizedTerminalBusiness(businessId);
     clearOwnerTerminalUnlock();
     setPendingTerminalAuthorize(false);
@@ -64,6 +71,19 @@ export function TerminalProvider({ children }) {
   }, []);
 
   const unauthorizeDevice = useCallback(() => {
+    const prevBiz = getAuthorizedTerminalBusiness();
+    if (prevBiz) markDeviceRevokedLocally(prevBiz);
+    clearTerminalSession();
+    clearAuthorizedTerminalBusiness();
+    clearOwnerTerminalUnlock();
+    setPendingTerminalAuthorize(false);
+    setSession(null);
+    setAuthorizedBusinessId(null);
+    setOwnerUnlockedBusinessId(null);
+    window.dispatchEvent(new Event('tuganancia-terminal-session'));
+  }, []);
+
+  const clearTerminalOnSignOut = useCallback(() => {
     clearTerminalSession();
     clearAuthorizedTerminalBusiness();
     clearOwnerTerminalUnlock();
@@ -103,9 +123,10 @@ export function TerminalProvider({ children }) {
     clearTerminalMode,
     authorizeDevice,
     unauthorizeDevice,
+    clearTerminalOnSignOut,
     unlockOwnerMode,
     lockToTerminalMode,
-  }), [session, desktopAllowed, authorizedBusinessId, ownerUnlockedBusinessId, activateTerminalSession, clearTerminalMode, authorizeDevice, unauthorizeDevice, unlockOwnerMode, lockToTerminalMode]);
+  }), [session, desktopAllowed, authorizedBusinessId, ownerUnlockedBusinessId, activateTerminalSession, clearTerminalMode, authorizeDevice, unauthorizeDevice, clearTerminalOnSignOut, unlockOwnerMode, lockToTerminalMode]);
 
   return <TerminalContext.Provider value={value}>{children}</TerminalContext.Provider>;
 }

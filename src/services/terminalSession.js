@@ -8,6 +8,9 @@ const AUTHORIZED_BIZ_KEY = 'mg_terminal_authorized_business';
 const PENDING_AUTHORIZE_KEY = 'mg_terminal_pending_authorize';
 const DEVICE_ID_KEY = 'mg_terminal_device_id';
 const OWNER_UNLOCK_KEY = 'mg_terminal_owner_unlocked';
+const REVOKED_BIZ_KEY = 'mg_terminal_revoked_business';
+
+let bootUnlockChecked = false;
 
 export function isDesktopTerminalDevice() {
   if (typeof window === 'undefined') return false;
@@ -111,6 +114,67 @@ export function setOwnerTerminalUnlock(businessId) {
 
 export function clearOwnerTerminalUnlock() {
   setOwnerTerminalUnlock(null);
+}
+
+export function clearOwnerUnlockOnFreshRootLaunch() {
+  if (bootUnlockChecked) return false;
+  bootUnlockChecked = true;
+  try {
+    if (typeof window === 'undefined') return false;
+    const navEntry = window.performance?.getEntriesByType?.('navigation')?.[0];
+    if (navEntry?.type === 'navigate' && window.location.pathname === '/') {
+      clearOwnerTerminalUnlock();
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export function markDeviceRevokedLocally(businessId) {
+  try {
+    if (!businessId) return;
+    localStorage.setItem(REVOKED_BIZ_KEY, JSON.stringify({
+      businessId: String(businessId),
+      at: Date.now(),
+    }));
+  } catch {
+  }
+}
+
+export function clearDeviceRevokedLocally() {
+  try {
+    localStorage.removeItem(REVOKED_BIZ_KEY);
+  } catch {
+  }
+}
+
+export function wasDeviceRevokedLocally(businessId, authorizedAtIso) {
+  try {
+    if (!businessId) return false;
+    const raw = localStorage.getItem(REVOKED_BIZ_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    if (!parsed || parsed.businessId !== String(businessId)) return false;
+    if (!authorizedAtIso) return true;
+    const authorizedMs = new Date(authorizedAtIso).getTime();
+    if (!Number.isFinite(authorizedMs)) return true;
+    return Number(parsed.at || 0) >= authorizedMs;
+  } catch {
+    return false;
+  }
+}
+
+export function findAuthorizedTerminalEntry(sectorConfig, deviceId) {
+  if (!deviceId || !Array.isArray(sectorConfig?.authorizedTerminals)) return null;
+  return sectorConfig.authorizedTerminals.find((item) => item?.deviceId === deviceId) || null;
+}
+
+export function isRegisteredTerminalDeviceAuthorized(sectorConfig, businessId, deviceId) {
+  const entry = findAuthorizedTerminalEntry(sectorConfig, deviceId);
+  if (!entry || entry.revokedAt) return false;
+  return !wasDeviceRevokedLocally(businessId, entry.authorizedAt);
 }
 
 export async function verifyOwnerAccessPassword(secret, ownerPinConfig) {

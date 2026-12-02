@@ -15,6 +15,7 @@ import { revokeAuthorizedTerminalDevice } from '../services/businessSettings';
 import {
   DEFAULT_TERMINAL_OPENING_CASH,
   getOrCreateTerminalDeviceId,
+  isRegisteredTerminalDeviceAuthorized,
   verifyOwnerAccessPassword,
 } from '../services/terminalSession';
 import { formatBs } from '../utils/currency';
@@ -58,7 +59,7 @@ function ProfileAvatar({ name, index }) {
 export default function Terminal() {
   const navigate = useNavigate();
   const { businessId, user, sellerName } = useAuth();
-  const { business, settings } = useBusiness();
+  const { business, settings, refreshSettings } = useBusiness();
   const { branches, activeBranchId, selectBranch } = useBranches();
   const {
     desktopAllowed,
@@ -140,7 +141,10 @@ export default function Terminal() {
 
   const sectorCfg = settings?.sector_config || settings?.sectorConfig || {};
   const ownerPinConfig = sectorCfg?.terminalOwnerPin;
-  const deviceAuthorized = isDeviceAuthorizedFor(businessId);
+  const deviceAuthorized = !!(
+    isDeviceAuthorizedFor(businessId)
+    || isRegisteredTerminalDeviceAuthorized(sectorCfg, businessId, getOrCreateTerminalDeviceId())
+  );
   const businessName = business?.name || settings?.legalName || settings?.legal_name || 'Mi Negocio';
   const rawOpening = Number(sectorCfg?.terminalOpeningCash);
   const terminalOpeningCash = Number.isFinite(rawOpening) && rawOpening >= 0
@@ -228,10 +232,16 @@ export default function Terminal() {
     }
   }
 
-  function releaseDeviceAndGoToOwner(path = '/') {
+  async function releaseDeviceAndGoToOwner(path = '/') {
     const deviceId = getOrCreateTerminalDeviceId();
+    const prev = Array.isArray(sectorCfg?.authorizedTerminals) ? sectorCfg.authorizedTerminals : [];
+    const nextTerminals = prev.map((item) => (
+      item?.deviceId === deviceId ? { ...item, revokedAt: new Date().toISOString() } : item
+    ));
+    const nextSector = { ...sectorCfg, authorizedTerminals: nextTerminals };
+    refreshSettings?.({ sector_config: nextSector, sectorConfig: nextSector });
     unauthorizeDevice();
-    revokeAuthorizedTerminalDevice(businessId, deviceId).catch(() => {});
+    await revokeAuthorizedTerminalDevice(businessId, deviceId).catch(() => {});
     navigate(path, { replace: true });
   }
 
@@ -373,6 +383,27 @@ export default function Terminal() {
                 })}
               </div>
             )}
+
+            {deviceAuthorized ? (
+              <div className="mt-5 border-t border-[#dde7e1] pt-4">
+                <p className="mb-2 text-[10px] font-black uppercase tracking-[0.14em] text-[#5e7369]">
+                  Administración
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleGoToOwner('/')}
+                  className="flex w-full items-center gap-3.5 rounded-2xl border border-[#d4e0d9] bg-white px-3.5 py-3 text-left transition hover:border-[#184839] hover:bg-[#eef5f0]"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#113f32] text-white">
+                    <AppIcon name="seguro" size={16} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-bold text-[#0e3026]">Dueño</span>
+                    <span className="block truncate text-[11px] font-semibold text-[#5f7268]">Entrar con contraseña</span>
+                  </span>
+                </button>
+              </div>
+            ) : null}
           </section>
 
           <section className="flex flex-col justify-center bg-white p-6 sm:p-10">

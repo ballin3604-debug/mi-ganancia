@@ -36,8 +36,8 @@ export function AuthProvider({ children }) {
   const [authError, setAuthError] = useState(null);
 
   const activeSessionIdRef = useRef(0);
-  const unauthorizeDeviceRef = useRef(terminalCtx?.unauthorizeDevice);
-  unauthorizeDeviceRef.current = terminalCtx?.unauthorizeDevice;
+  const clearTerminalOnSignOutRef = useRef(terminalCtx?.clearTerminalOnSignOut || terminalCtx?.unauthorizeDevice);
+  clearTerminalOnSignOutRef.current = terminalCtx?.clearTerminalOnSignOut || terminalCtx?.unauthorizeDevice;
 
   const handleUserSession = useCallback(async (supabaseUser) => {
     const thisSessionId = ++activeSessionIdRef.current;
@@ -197,7 +197,7 @@ export function AuthProvider({ children }) {
         clearAuthorizedTerminalBusiness();
         clearOwnerTerminalUnlock();
         setPendingTerminalAuthorize(false);
-        unauthorizeDeviceRef.current?.();
+        clearTerminalOnSignOutRef.current?.();
         await handleUserSession(null);
         return;
       }
