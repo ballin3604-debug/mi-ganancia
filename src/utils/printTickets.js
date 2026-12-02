@@ -1,4 +1,5 @@
 import { amountToWords } from './numberToWords';
+import { isRestaurantSettings, restaurantTotalLine } from './receiptTotals';
 
 const PAY_LABELS = {
   qr: 'QR / Transferencia',
@@ -69,6 +70,7 @@ export function buildCustomerTicket({
   const clientName = sale?.clientName || 'S/N';
   const clientNit = sale?.clientNit || '0';
   const sellerName = sale?.sellerName || '';
+  const isRestaurant = isRestaurantSettings(settings);
 
   const lines = [];
   if (logo) {
@@ -111,27 +113,46 @@ export function buildCustomerTicket({
   });
 
   lines.push({ type: 'divider' });
-  lines.push({ type: 'row', left: 'Subtotal:', right: `Bs ${money(total)}` });
-  lines.push({ type: 'row', left: 'Descuento:', right: 'Bs 0.00' });
-  lines.push({ type: 'row', left: 'Pago:', right: payLabel });
-  lines.push({ type: 'text', text: `TOTAL  Bs ${money(total)}`, align: 'center', bold: true, big: true });
-
   const received = sale?.montoRecibido !== undefined && sale?.montoRecibido !== null
     ? Number(sale.montoRecibido)
     : (sale?.paymentMethod === 'mixto' ? Number(sale?.montoEfectivo || 0) : null);
   const change = sale?.cambio !== undefined && sale?.cambio !== null ? Number(sale.cambio) : null;
-  if (received !== null) {
-    lines.push({ type: 'row', left: 'Recibido:', right: `Bs ${money(received)}` });
-  }
-  if (change !== null) {
-    lines.push({ type: 'row', left: 'Cambio:', right: `Bs ${money(change)}` });
-  }
-  if (sale?.paymentMethod === 'mixto') {
-    lines.push({ type: 'row', left: '  Efectivo:', right: `Bs ${money(sale?.montoEfectivo)}` });
-    lines.push({ type: 'row', left: '  QR:', right: `Bs ${money(sale?.montoQR)}` });
-  }
-  if (sale?.paymentMethod === 'fiado') {
-    lines.push({ type: 'row', left: 'Saldo pendiente:', right: `Bs ${money(total)}`, bold: true });
+
+  if (isRestaurant) {
+    lines.push({
+      type: 'text',
+      text: restaurantTotalLine({
+        total,
+        paymentMethod: sale?.paymentMethod,
+        montoEfectivo: sale?.montoEfectivo,
+        montoQR: sale?.montoQR,
+      }),
+      align: 'center',
+      bold: true,
+      big: true,
+    });
+    if (sale?.paymentMethod === 'cash' && change !== null && change > 0) {
+      lines.push({ type: 'row', left: 'Cambio:', right: `Bs ${money(change)}` });
+    }
+  } else {
+    lines.push({ type: 'row', left: 'Subtotal:', right: `Bs ${money(total)}` });
+    lines.push({ type: 'row', left: 'Descuento:', right: 'Bs 0.00' });
+    lines.push({ type: 'row', left: 'Pago:', right: payLabel });
+    lines.push({ type: 'text', text: `TOTAL  Bs ${money(total)}`, align: 'center', bold: true, big: true });
+
+    if (received !== null) {
+      lines.push({ type: 'row', left: 'Recibido:', right: `Bs ${money(received)}` });
+    }
+    if (change !== null) {
+      lines.push({ type: 'row', left: 'Cambio:', right: `Bs ${money(change)}` });
+    }
+    if (sale?.paymentMethod === 'mixto') {
+      lines.push({ type: 'row', left: '  Efectivo:', right: `Bs ${money(sale?.montoEfectivo)}` });
+      lines.push({ type: 'row', left: '  QR:', right: `Bs ${money(sale?.montoQR)}` });
+    }
+    if (sale?.paymentMethod === 'fiado') {
+      lines.push({ type: 'row', left: 'Saldo pendiente:', right: `Bs ${money(total)}`, bold: true });
+    }
   }
 
   lines.push({ type: 'text', text: `SON: ${amountToWords(total)}` });

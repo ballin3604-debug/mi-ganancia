@@ -521,6 +521,10 @@ export default function Dashboard() {
         clientNit: sale.clientNit || '0',
         sellerName: sale.sellerName || '',
         paymentMethod: sale.paymentMethod || 'cash',
+        montoRecibido: sale.montoRecibido,
+        cambio: sale.cambio,
+        montoEfectivo: sale.montoEfectivo,
+        montoQR: sale.montoQR,
         defaultFormat: sectorConfig?.defaultReceiptFormat,
         formatCategory: tipoNegocio,
       });

@@ -4,6 +4,7 @@ import { useBusiness } from '../../context/BusinessContext';
 import { formatBs } from '../../utils/currency';
 import { printReceipt } from '../Receipt';
 import { AppIcon } from '../icons';
+import { restaurantTotalLine } from '../../utils/receiptTotals';
 
 function getPaymentMethodLabel(method) {
   if (method === 'qr') return '📲 QR';
@@ -65,6 +66,8 @@ export function SaleDetailModal({ sale, businessId, business, settings, saleNumb
   const date = sale.createdAt?.toDate ? sale.createdAt.toDate() : new Date(sale.createdAt || Date.now());
   const totalQty = items.reduce((sum, it) => sum + Number(it.quantity || 0), 0);
   const total = Number(sale.total || 0);
+  const isRestaurantReceipt = !!sectorConfig?.features?.dishes;
+  const cashChange = sale.paymentMethod === 'cash' ? Number(sale.cambio || 0) : 0;
 
   // ── Datos del recibo desde Ajustes ──
   const logo = settings?.logoData || settings?.logo_data || '';
@@ -103,6 +106,9 @@ export function SaleDetailModal({ sale, businessId, business, settings, saleNumb
       paymentMethod: sale.paymentMethod || 'cash',
       montoRecibido: sale.montoRecibido,
       cambio: sale.cambio,
+      montoEfectivo: sale.montoEfectivo,
+      montoQR: sale.montoQR,
+      restaurantMode: isRestaurantReceipt,
       defaultFormat: sectorConfig?.defaultReceiptFormat,
       formatCategory: tipoNegocio,
     });
@@ -265,16 +271,36 @@ export function SaleDetailModal({ sale, businessId, business, settings, saleNumb
                   </div>
 
                   <div className="mt-2 pt-2 border-t border-slate-200 space-y-1 text-right">
-                    <p className="text-sm text-slate-600">
-                      Subtotal: <span className="font-semibold tabular-nums ml-6">{formatBs(total)}</span>
-                    </p>
-                    <p className="inline-flex items-center gap-6 bg-blue-50 rounded-xl px-4 py-2 mt-1">
-                      <span className="text-base font-black text-[#1670C2]">Total:</span>
-                      <span className="text-base font-black text-[#1670C2] tabular-nums">{formatBs(total)}</span>
-                    </p>
-                    <p className="text-sm text-slate-600 pt-1">
-                      {getPaymentMethodShort(sale.paymentMethod)}: <span className="font-semibold tabular-nums ml-6">{formatBs(total)}</span>
-                    </p>
+                    {isRestaurantReceipt ? (
+                      <>
+                        <p className="text-[15px] font-black text-[#1670C2] leading-snug">
+                          {restaurantTotalLine({
+                            total,
+                            paymentMethod: sale.paymentMethod,
+                            montoEfectivo: sale.montoEfectivo,
+                            montoQR: sale.montoQR,
+                          })}
+                        </p>
+                        {cashChange > 0 && (
+                          <p className="text-xs text-slate-600 tabular-nums">
+                            Recibido: {formatBs(sale.montoRecibido)} · Cambio: {formatBs(sale.cambio)}
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-sm text-slate-600">
+                          Subtotal: <span className="font-semibold tabular-nums ml-6">{formatBs(total)}</span>
+                        </p>
+                        <p className="inline-flex items-center gap-6 bg-blue-50 rounded-xl px-4 py-2 mt-1">
+                          <span className="text-base font-black text-[#1670C2]">Total:</span>
+                          <span className="text-base font-black text-[#1670C2] tabular-nums">{formatBs(total)}</span>
+                        </p>
+                        <p className="text-sm text-slate-600 pt-1">
+                          {getPaymentMethodShort(sale.paymentMethod)}: <span className="font-semibold tabular-nums ml-6">{formatBs(total)}</span>
+                        </p>
+                      </>
+                    )}
                   </div>
 
                   <div className="mt-4 bg-blue-50/60 rounded-2xl p-4 text-center">

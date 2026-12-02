@@ -1032,6 +1032,7 @@ export default function Settings() {
                   legalName={legalName} nit={nit} footerMessage={footerMessage}
                   showQrOnTicket={showQrOnTicket} logoData={logoData} qrData={qrData}
                   format={receiptFormat}
+                  restaurantMode={isRestaurantMode}
                 />
               </div>
             </motion.div>

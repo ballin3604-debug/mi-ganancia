@@ -1518,6 +1518,8 @@ export default function Sales() {
       paymentMethod: sale.paymentMethod || sale.payment_method || 'cash',
       montoRecibido: sale.montoRecibido ?? sale.monto_recibido,
       cambio: sale.cambio,
+      montoEfectivo: sale.montoEfectivo,
+      montoQR: sale.montoQR,
       defaultFormat: sectorConfig?.defaultReceiptFormat,
       formatCategory: tipoNegocio,
     });
@@ -2084,6 +2086,8 @@ export default function Sales() {
       paymentMethod: showSuccessModal.paymentMethod,
       montoRecibido: showSuccessModal.paymentMethod === 'cash' ? showSuccessModal.montoRecibido : showSuccessModal.montoEfectivo,
       cambio: showSuccessModal.cambio,
+      montoEfectivo: showSuccessModal.montoEfectivo,
+      montoQR: showSuccessModal.montoQR,
       ...receiptDefaults,
     });
   }

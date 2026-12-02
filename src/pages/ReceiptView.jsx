@@ -8,6 +8,7 @@ import { printReceipt } from '../components/Receipt';
 import { getPrintAgentConfig, printSaleTickets } from '../services/printAgent';
 import { AppIcon } from '../components/icons';
 import { canModifySaleByRole } from '../utils/saleWindow';
+import { restaurantTotalLine } from '../utils/receiptTotals';
 
 function getPaymentMethodShort(method) {
   if (method === 'qr') return 'QR';
@@ -108,6 +109,7 @@ export default function ReceiptView() {
     ? `#${String(resolvedNumber).padStart(4, '0')}`
     : `#${String(sale.id || '').replace(/-/g, '').slice(-6).toUpperCase()}`;
   const fullDate = `${date.toLocaleDateString('es-BO', { day: 'numeric', month: 'long', year: 'numeric' })} ${date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}`;
+  const isRestaurantReceipt = !!sectorConfig?.features?.dishes;
 
   async function handlePrint() {
     const printItems = items.map((it) => ({
@@ -160,6 +162,9 @@ export default function ReceiptView() {
       paymentMethod: sale.paymentMethod || 'cash',
       montoRecibido: sale.montoRecibido,
       cambio: sale.cambio,
+      montoEfectivo: sale.montoEfectivo,
+      montoQR: sale.montoQR,
+      restaurantMode: isRestaurantReceipt,
       defaultFormat: sectorConfig?.defaultReceiptFormat,
       formatCategory: tipoNegocio,
     });
@@ -195,6 +200,7 @@ export default function ReceiptView() {
   const showQr = (settings?.show_qr ?? settings?.showQrOnTicket ?? true) && !!settings?.qrData;
   const totalQty = items.reduce((sum, it) => sum + Number(it.quantity || 0), 0);
   const canChangePayment = canModifySaleByRole(sale, role, nowTick);
+  const cashChange = sale.paymentMethod === 'cash' ? Number(sale.cambio || 0) : 0;
 
   return (
     <div className="mx-auto pb-28 space-y-3 sm:p-6 sm:max-w-[380px]">
@@ -290,18 +296,38 @@ export default function ReceiptView() {
         )}
 
         <div className="mt-2 space-y-0.5 text-right">
-          <p className="text-[var(--mg-text-secondary)]">Subtotal: <span className="tabular-nums">{formatBs(total)}</span></p>
-          <p className="font-black text-[15px]">Total: <span className="tabular-nums">{formatBs(total)}</span></p>
-          <p className="text-[var(--mg-text-secondary)]">{getPaymentMethodShort(sale.paymentMethod)}: <span className="tabular-nums">{formatBs(total)}</span></p>
-          {sale.paymentMethod === 'mixto' && (
-            <p className="text-[11px] text-[var(--mg-text-muted)] tabular-nums">
-              Efectivo: {formatBs(sale.montoEfectivo)} · QR: {formatBs(sale.montoQR)}
-            </p>
-          )}
-          {sale.paymentMethod === 'cash' && sale.montoRecibido !== undefined && sale.montoRecibido !== null && (
-            <p className="text-[11px] text-[var(--mg-text-muted)] tabular-nums">
-              Recibido: {formatBs(sale.montoRecibido)} · Cambio: {formatBs(sale.cambio)}
-            </p>
+          {isRestaurantReceipt ? (
+            <>
+              <p className="font-black text-[15px] leading-snug">
+                {restaurantTotalLine({
+                  total,
+                  paymentMethod: sale.paymentMethod,
+                  montoEfectivo: sale.montoEfectivo,
+                  montoQR: sale.montoQR,
+                })}
+              </p>
+              {cashChange > 0 && (
+                <p className="text-[11px] text-[var(--mg-text-muted)] tabular-nums">
+                  Recibido: {formatBs(sale.montoRecibido)} · Cambio: {formatBs(sale.cambio)}
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="text-[var(--mg-text-secondary)]">Subtotal: <span className="tabular-nums">{formatBs(total)}</span></p>
+              <p className="font-black text-[15px]">Total: <span className="tabular-nums">{formatBs(total)}</span></p>
+              <p className="text-[var(--mg-text-secondary)]">{getPaymentMethodShort(sale.paymentMethod)}: <span className="tabular-nums">{formatBs(total)}</span></p>
+              {sale.paymentMethod === 'mixto' && (
+                <p className="text-[11px] text-[var(--mg-text-muted)] tabular-nums">
+                  Efectivo: {formatBs(sale.montoEfectivo)} · QR: {formatBs(sale.montoQR)}
+                </p>
+              )}
+              {sale.paymentMethod === 'cash' && sale.montoRecibido !== undefined && sale.montoRecibido !== null && (
+                <p className="text-[11px] text-[var(--mg-text-muted)] tabular-nums">
+                  Recibido: {formatBs(sale.montoRecibido)} · Cambio: {formatBs(sale.cambio)}
+                </p>
+              )}
+            </>
           )}
         </div>
 

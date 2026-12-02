@@ -1,5 +1,6 @@
 import { amountToWords } from '../utils/numberToWords';
 import { getReceiptFormat, RECEIPT_FORMATS } from '../utils/receiptFormat';
+import { isRestaurantSettings, restaurantPaymentSummary, restaurantTotalLine } from '../utils/receiptTotals';
 
 function escapeHtml(str) {
   return String(str ?? '').replace(/[&<>"']/g, (c) => ({
@@ -23,6 +24,7 @@ function buildThermalHtml(ctx) {
     business, settings, isPurchase, items, total, receiptNum, day, month, year, time,
     clientName, clientNit, sellerName, supplier, payLabel,
     montoRecibido, cambio, cleanExtraRows, productsSubtotal, orderNumber,
+    isRestaurant, montoEfectivo, montoQR, paymentMethod,
   } = ctx;
   const legalName = settings?.legal_name || settings?.legalName || '';
   const bizNit = settings?.nit || '';
@@ -153,6 +155,10 @@ function buildThermalHtml(ctx) {
       <span>TOTAL COMPRA:</span>
       <span>Bs ${Number(total).toFixed(2)}</span>
     </div>
+    ` : isRestaurant ? `
+    <div class="total-row main-total">
+      <span style="font-size:11.5px;">${escapeHtml(restaurantTotalLine({ total, paymentMethod, montoEfectivo, montoQR }))}</span>
+    </div>
     ` : `
     <div class="total-row">
       <span>Subtotal:</span>
@@ -171,12 +177,18 @@ function buildThermalHtml(ctx) {
       <span>Bs ${Number(total).toFixed(2)}</span>
     </div>
     `}
-    ${!isPurchase && montoRecibido !== undefined && montoRecibido !== null ? `
+    ${!isPurchase && !isRestaurant && montoRecibido !== undefined && montoRecibido !== null ? `
     <div class="total-row" style="margin-top: 1.5mm;">
       <span>Efectivo Recibido:</span>
       <span>Bs ${Number(montoRecibido).toFixed(2)}</span>
     </div>
     <div class="total-row">
+      <span>Cambio / Vuelto:</span>
+      <span class="bold">Bs ${Number(cambio).toFixed(2)}</span>
+    </div>
+    ` : ''}
+    ${!isPurchase && isRestaurant && paymentMethod === 'cash' && Number(cambio) > 0 ? `
+    <div class="total-row" style="margin-top: 1.5mm;">
       <span>Cambio / Vuelto:</span>
       <span class="bold">Bs ${Number(cambio).toFixed(2)}</span>
     </div>
@@ -211,6 +223,7 @@ function buildSheetHtml(ctx) {
     business, settings, isPurchase, items, total, receiptNum, day, month, year, time,
     clientName, clientNit, sellerName, supplier, payLabel, isFiado,
     montoRecibido, cambio, cleanExtraRows, orderNumber,
+    isRestaurant, montoEfectivo, montoQR, paymentMethod,
   } = ctx;
 
   const totalNum = Number(total) || 0;
@@ -497,6 +510,14 @@ function buildSheetHtml(ctx) {
     </table>
 
     <!-- CIERRE -->
+    ${isRestaurant && !isPurchase ? `
+    <div class="cierre">
+      <div class="caja-total" style="flex:1;justify-content:center;gap:18px;">
+        <span class="rot">Total</span>
+        <span class="val" style="font-size:18px;">${escapeHtml(restaurantPaymentSummary({ total, paymentMethod, montoEfectivo, montoQR }))}</span>
+      </div>
+    </div>
+    ` : `
     <div class="cierre">
       <div class="caja ${aCuenta > 0 ? 'caja-verde' : ''}">
         <span class="rot">A Cuenta</span>
@@ -511,13 +532,17 @@ function buildSheetHtml(ctx) {
         <span class="val">Bs ${totalNum.toFixed(2)}</span>
       </div>
     </div>
+    `}
 
     <!-- FORMA DE PAGO -->
     <div class="pago">
-      <span class="chip chip-azul">Pago: <strong>${escapeHtml(payLabel.replace(/[^\p{L}\s/]/gu, '').trim())}</strong></span>
-      ${!isPurchase && montoRecibido !== undefined && montoRecibido !== null
+      ${isRestaurant && !isPurchase ? '' : `<span class="chip chip-azul">Pago: <strong>${escapeHtml(payLabel.replace(/[^\p{L}\s/]/gu, '').trim())}</strong></span>`}
+      ${!isPurchase && !isRestaurant && montoRecibido !== undefined && montoRecibido !== null
         ? `<span class="chip">Recibido: <strong>Bs ${Number(montoRecibido).toFixed(2)}</strong></span>
            <span class="chip">Cambio: <strong>Bs ${Number(cambio).toFixed(2)}</strong></span>`
+        : ''}
+      ${!isPurchase && isRestaurant && paymentMethod === 'cash' && Number(cambio) > 0
+        ? `<span class="chip">Cambio: <strong>Bs ${Number(cambio).toFixed(2)}</strong></span>`
         : ''}
       <span class="chip">${isPurchase ? 'Registrado por' : 'Atendido por'}: <strong>${escapeHtml(sellerName || '—')}</strong></span>
     </div>
@@ -569,10 +594,14 @@ export function printReceipt({
   paymentMethod,
   montoRecibido,
   cambio,
+  montoEfectivo,
+  montoQR,
+  restaurantMode,
   supplier,
   extraCostRows,
 }) {
   const isPurchase = type === 'purchase';
+  const isRestaurant = !isPurchase && (!!restaurantMode || isRestaurantSettings(settings));
   const d = date instanceof Date ? date : new Date();
 
   const pad = (n) => String(n).padStart(2, '0');
@@ -602,6 +631,7 @@ export function printReceipt({
     day, month, year, time, clientName, clientNit, sellerName, supplier,
     payLabel, isFiado: paymentMethod === 'fiado', orderNumber,
     montoRecibido, cambio, cleanExtraRows, productsSubtotal,
+    isRestaurant, montoEfectivo, montoQR, paymentMethod,
   };
 
   const chosen = format || getReceiptFormat(defaultFormat, formatCategory);

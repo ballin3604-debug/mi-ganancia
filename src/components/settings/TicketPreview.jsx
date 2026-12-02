@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { AppIcon } from '../icons';
 import { getReceiptFormat } from '../../utils/receiptFormat';
 import { amountToWords } from '../../utils/numberToWords';
+import { restaurantTotalLine } from '../../utils/receiptTotals';
 import { printReceipt } from '../Receipt';
 
 // Vista previa en vivo del ticket con los datos reales del negocio.
@@ -10,7 +11,7 @@ import { printReceipt } from '../Receipt';
 export function TicketPreview({
   businessName, slogan, phone, address, city,
   legalName, nit, footerMessage, showQrOnTicket = true,
-  logoData, qrData, format,
+  logoData, qrData, format, restaurantMode = false,
 }) {
   const [mode, setMode] = useState(() => {
     if (format) return format === 'sheet' ? 'a4' : 'ticket';
@@ -52,6 +53,7 @@ export function TicketPreview({
       clientNit: '0',
       sellerName: 'Alan',
       paymentMethod: 'cash',
+      restaurantMode,
     });
   }
 
@@ -107,11 +109,19 @@ export function TicketPreview({
             <div className="flex justify-between"><span className="truncate pr-2">1x Collar Reflectivo Canino</span><span className="font-bold">Bs 45.00</span></div>
           </div>
           <div className="space-y-0.5 text-[11px]">
-            <div className="flex justify-between text-slate-600"><span>SUBTOTAL:</span><span>Bs {demoTotal.toFixed(2)}</span></div>
-            <div className="flex justify-between text-slate-600"><span>DESCUENTO (0%):</span><span>Bs 0.00</span></div>
-            <div className="flex justify-between text-sm font-black text-slate-900 pt-1">
-              <span>TOTAL A PAGAR:</span><span>Bs {demoTotal.toFixed(2)}</span>
-            </div>
+            {restaurantMode ? (
+              <div className="flex justify-between text-sm font-black text-slate-900 pt-1">
+                <span>{restaurantTotalLine({ total: demoTotal, paymentMethod: 'cash' })}</span>
+              </div>
+            ) : (
+              <>
+                <div className="flex justify-between text-slate-600"><span>SUBTOTAL:</span><span>Bs {demoTotal.toFixed(2)}</span></div>
+                <div className="flex justify-between text-slate-600"><span>DESCUENTO (0%):</span><span>Bs 0.00</span></div>
+                <div className="flex justify-between text-sm font-black text-slate-900 pt-1">
+                  <span>TOTAL A PAGAR:</span><span>Bs {demoTotal.toFixed(2)}</span>
+                </div>
+              </>
+            )}
             <div className="text-[9px] text-slate-500">SON: {amountToWords(demoTotal)}</div>
           </div>
           {showQr ? (

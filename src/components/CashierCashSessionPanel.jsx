@@ -372,10 +372,21 @@ export default function CashierCashSessionPanel({ compact = false }) {
                 {openingShift ? 'Registrando…' : 'Registrar entrada y abrir caja'}
               </button>
             ) : null}
-            <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--mg-gold-border)] bg-[var(--mg-bg-surface)] px-2 py-1 text-[10px] font-black text-[var(--mg-text-secondary)]">
-              <AppIcon name="reloj" size={11} />
-              {memberShift ? `${memberShift.label} · ${describeShiftStatus(shiftStatus, now)}` : 'Sin turno asignado'}
-            </span>
+            {isLocalCashier && !branchSession && !isWarehouse ? (
+              <button
+                type="button"
+                disabled={reopeningCash}
+                onClick={handleOpenNewPcCashSession}
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-[var(--mg-brand)] px-3 text-[10px] font-black text-[var(--mg-brand-contrast)] disabled:opacity-60"
+              >
+                {reopeningCash ? 'Abriendo…' : `Abrir caja (${formatBs(terminalOpeningCash)})`}
+              </button>
+            ) : !isLocalCashier ? (
+              <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--mg-gold-border)] bg-[var(--mg-bg-surface)] px-2 py-1 text-[10px] font-black text-[var(--mg-text-secondary)]">
+                <AppIcon name="reloj" size={11} />
+                {memberShift ? `${memberShift.label} · ${describeShiftStatus(shiftStatus, now)}` : 'Sin turno asignado'}
+              </span>
+            ) : null}
           </div>
         </section>
       )}
