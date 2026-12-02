@@ -144,8 +144,6 @@ const NAV_ITEMS = [
   {
     label: 'Reportes', Icon: ChartIcon, ownerOnly: true, key: 'reports', basePath: '/reportes',
     children: [
-      { to: '/reportes?type=profit', label: 'Ganancias Diarias', key: 'reports-profit' },
-      { to: '/reportes?type=costoVendido', label: 'Costo de lo Vendido', key: 'reports-costo' },
       { to: '/ventas?tab=reporte', label: 'Reporte de Ventas', key: 'reports-sales' },
       { to: '/ventas?tab=bitacora', label: 'Bitácora de pedidos', key: 'reports-order-log', restaurantOnly: true },
       { to: '/compras?tab=historial', label: 'Reporte de Compras', key: 'reports-purchases' },

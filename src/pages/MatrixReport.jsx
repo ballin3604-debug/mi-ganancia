@@ -32,20 +32,18 @@ function formatReportDate(value) {
     return d.toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-const VALID_REPORT_TYPES = ['ranking', 'expenses', 'inventory', 'profit', 'costoVendido'];
+const VALID_REPORT_TYPES = ['ranking', 'expenses', 'inventory'];
 const REPORT_TYPE_META = {
     ranking: { icon: 'ranking', title: 'Ranking de Productos', subtitle: 'Productos más vendidos por unidades e ingresos.' },
     expenses: { icon: 'gastos', title: 'Reporte de Egresos', subtitle: 'Egresos registrados y su distribución por categoría.' },
     inventory: { icon: 'almacen', title: 'Reporte de Inventario', subtitle: 'Stock actual al día de hoy · entradas y salidas del período elegido.' },
-    profit: { icon: 'reportes', title: 'Ganancias Diarias', subtitle: 'Ventas netas, costo de productos y gastos del período.' },
-    costoVendido: { icon: 'etiqueta', title: 'Costo de lo Vendido', subtitle: 'Costo de proveedor de cada producto vendido en el periodo.' },
 };
 
 export default function MatrixReport() {
     const { businessId } = useAuth();
     const { sectorConfig } = useBusiness();
     // Restaurante: los platos no tienen stock que valorizar; el reporte de
-    // inventario no aplica (Ranking y Ganancias cubren lo necesario).
+    // inventario no aplica (el ranking cubre lo necesario).
     const isRestaurantMode = !!sectorConfig?.features?.dishes;
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
@@ -85,9 +83,9 @@ export default function MatrixReport() {
     const [settings, setSettings] = useState(null);
     const [loading, setLoading] = useState(true);
     const requestedType = searchParams.get('type');
-    // En restaurante el reporte de inventario cae a Ganancias Diarias.
-    const effectiveType = isRestaurantMode && requestedType === 'inventory' ? 'profit' : requestedType;
-    const reportType = VALID_REPORT_TYPES.includes(effectiveType) ? effectiveType : 'profit'; // 'ranking' | 'expenses' | 'inventory' | 'profit' | 'costoVendido'
+    // En restaurante el reporte de inventario no aplica: mostramos el ranking.
+    const effectiveType = isRestaurantMode && requestedType === 'inventory' ? 'ranking' : requestedType;
+    const reportType = VALID_REPORT_TYPES.includes(effectiveType) ? effectiveType : 'ranking'; // 'ranking' | 'expenses' | 'inventory'
     // Solo aplica al reporte de Egresos: llegar con ?flow=daily (desde el
     // botón "Gastos Diarios" de Ganancias Diarias) lo filtra a solo egresos
     // diarios, excluyendo los fijos.

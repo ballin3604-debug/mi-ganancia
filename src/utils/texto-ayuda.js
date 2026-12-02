@@ -233,11 +233,9 @@ export function claveAyudaParaRuta(pathname, search = '') {
   if (pathname === '/equipo') return 'equipo';
   if (pathname === '/configuracion') return 'configuracion';
   if (pathname === '/reportes') {
-    if (type === 'ranking') return 'reportes-ranking';
-    if (type === 'costoVendido') return 'reportes-costo';
     if (type === 'inventory') return 'reportes-inventario';
     if (type === 'expenses') return 'reportes-egresos';
-    return 'reportes-ganancias';
+    return 'reportes-ranking';
   }
   return 'inicio';
 }
