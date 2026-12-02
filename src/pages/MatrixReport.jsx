@@ -10,12 +10,13 @@ import LoadingSpinner from '../components/LoadingSpinner';
 import DataTable from '../components/DataTable';
 import ReportHeader from '../components/ReportHeader';
 import { BranchSelect } from '../components/BranchSelect';
-import { toLocalISODate } from '../utils/dateRanges';
+import { toLocalISODate, getMonthRange } from '../utils/dateRanges';
 import { exportReportToPDF } from '../utils/pdfExport';
 import { AppIcon } from '../components/icons';
 import MetricCard from '../components/ui/MetricCard';
 import EmptyState from '../components/ui/EmptyState';
 import SectionCard from '../components/ui/SectionCard';
+import ProductAnalysisReport from '../components/reports/ProductAnalysisReport';
 import { useBranches } from '../context/BranchContext';
 import { usePlan } from '../hooks/usePlan';
 import { useBranchStocks } from '../hooks/useBranchStocks';
@@ -34,7 +35,7 @@ function formatReportDate(value) {
 
 const VALID_REPORT_TYPES = ['ranking', 'expenses', 'inventory'];
 const REPORT_TYPE_META = {
-    ranking: { icon: 'ranking', title: 'Ranking de Productos', subtitle: 'Productos más vendidos por unidades e ingresos.' },
+    ranking: { icon: 'reportes', title: 'Análisis de Productos', subtitle: 'Rendimiento detallado, ganancia e histórico por producto.' },
     expenses: { icon: 'gastos', title: 'Reporte de Egresos', subtitle: 'Egresos registrados y su distribución por categoría.' },
     inventory: { icon: 'almacen', title: 'Reporte de Inventario', subtitle: 'Stock actual al día de hoy · entradas y salidas del período elegido.' },
 };
@@ -86,6 +87,12 @@ export default function MatrixReport() {
     // En restaurante el reporte de inventario no aplica: mostramos el ranking.
     const effectiveType = isRestaurantMode && requestedType === 'inventory' ? 'ranking' : requestedType;
     const reportType = VALID_REPORT_TYPES.includes(effectiveType) ? effectiveType : 'ranking'; // 'ranking' | 'expenses' | 'inventory'
+    const requestedStart = searchParams.get('start');
+    const requestedEnd = searchParams.get('end');
+    const todayIso = toLocalISODate(new Date());
+    const defaultDateRange = (!requestedStart && !requestedEnd && (!requestedType || requestedType === 'ranking'))
+        ? getMonthRange()
+        : { start: requestedStart || todayIso, end: requestedEnd || todayIso };
     // Solo aplica al reporte de Egresos: llegar con ?flow=daily (desde el
     // botón "Gastos Diarios" de Ganancias Diarias) lo filtra a solo egresos
     // diarios, excluyendo los fijos.
@@ -269,16 +276,10 @@ export default function MatrixReport() {
         }
     }
 
-    // Fechas por defecto: solo el día de hoy (salvo que se llegue con
-    // ?start=&end= desde otro reporte, en cuyo caso se respeta ese rango).
-    const [startDate, setStartDate] = useState(() => {
-        const fromUrl = searchParams.get('start');
-        if (fromUrl) return fromUrl;
-        return toLocalISODate(new Date());
-    });
-    const [endDate, setEndDate] = useState(() => {
-        return searchParams.get('end') || toLocalISODate(new Date());
-    });
+    // Fechas por defecto: el mes actual para Análisis de Productos y el día
+    // de hoy para los demás reportes (salvo que llegue start/end por URL).
+    const [startDate, setStartDate] = useState(() => defaultDateRange.start);
+    const [endDate, setEndDate] = useState(() => defaultDateRange.end);
 
     // Filtro por categoría + kardex (solo reporte de inventario)
     const [inventoryCategory, setInventoryCategory] = useState('Todas');
@@ -732,6 +733,28 @@ export default function MatrixReport() {
     const maxDailyProfitActivity = profitChartDays.reduce((max, day) => (
         Math.max(max, day.vendido, day.costoVendido, day.egresosDiarios + day.egresosFijos)
     ), 1);
+
+    if (reportType === 'ranking') {
+        return (
+            <div className="p-4 lg:p-6 pb-24 mg-fade-in w-full mx-auto">
+                <ProductAnalysisReport
+                    sales={sales}
+                    saleItems={allSaleItems}
+                    products={invProducts}
+                    startDate={startDate}
+                    endDate={endDate}
+                    onStartDateChange={setStartDate}
+                    onEndDateChange={setEndDate}
+                    saleNumberById={saleNumberById}
+                    businessName={settings?.businessName}
+                    branches={branches}
+                    reportBranch={reportBranch}
+                    onReportBranchChange={setReportBranch}
+                    canSelectBranch={canBranches}
+                />
+            </div>
+        );
+    }
 
     return (
         <div className="p-4 lg:p-6 pb-24 mg-fade-in w-full mx-auto">

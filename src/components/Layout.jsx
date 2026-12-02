@@ -147,7 +147,7 @@ const NAV_ITEMS = [
       { to: '/ventas?tab=reporte', label: 'Reporte de Ventas', key: 'reports-sales' },
       { to: '/ventas?tab=bitacora', label: 'Bitácora de pedidos', key: 'reports-order-log', restaurantOnly: true },
       { to: '/compras?tab=historial', label: 'Reporte de Compras', key: 'reports-purchases' },
-      { to: '/reportes?type=ranking', label: 'Ranking de Productos', key: 'reports-ranking' },
+      { to: '/reportes?type=ranking', label: 'Análisis de Productos', key: 'reports-ranking' },
       { to: '/reportes?type=expenses', label: 'Reporte de Egresos', key: 'reports-expenses' },
       { to: '/reportes?type=inventory', label: 'Reporte de Inventario', key: 'reports-inventory' },
     ],

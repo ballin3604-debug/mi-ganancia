@@ -134,12 +134,12 @@ export const AYUDA = {
 
   'reportes-ranking': {
     emoji: '🏆',
-    titulo: 'Ranking: qué deja más plata',
-    linea: 'Tus productos más vendidos y los que más dinero generan.',
-    explicacion: 'Ordena tus productos por unidades vendidas e ingresos. Así sabes qué nunca debe faltarte y qué no se mueve.',
-    pasos: ['Elige el período.', 'Los primeros 5 son tus estrellas: nunca te quedes sin ellos.'],
-    ejemplo: 'La Coca 2L es #1 en unidades y el queso es #1 en dinero: pides más de ambos.',
-    tip: 'Lo que está al final del ranking, pide menos o ponlo en oferta.',
+    titulo: 'Análisis de Productos',
+    linea: 'Rendimiento, ganancia e histórico de cada producto.',
+    explicacion: 'Elige un producto y mira cuánto vendiste, cuánta ganancia dejó, cuánto stock queda y en qué fechas se vendió. Abajo tienes el resumen de todos los productos del período.',
+    pasos: ['Elige el producto arriba.', 'Revisa la tendencia y el desglose de ganancia.', 'Toca el ojo para ver cada venta con su fecha y forma de pago.'],
+    ejemplo: 'BLACK vendió 6 unidades, dejó Bs 18 de ganancia y todavía quedan 14 en stock.',
+    tip: 'Si un producto no tiene precio de compra, su ganancia aparece sin calcular: anótalo para verla exacta.',
   },
 
   'reportes-costo': {
