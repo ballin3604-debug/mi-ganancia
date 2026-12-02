@@ -27,6 +27,7 @@ describe('mobileAccess', () => {
     expect(evaluateMobileCashierAccess({ role: 'cashier', mobileAccessMode: 'disabled' })).toEqual({ allowed: false, reason: 'disabled' });
     expect(evaluateMobileCashierAccess({ role: 'cashier', mobileAccessMode: 'shift_only', memberShift: null })).toEqual({ allowed: false, reason: 'no_shift' });
     expect(evaluateMobileCashierAccess({ role: 'cashier', mobileAccessMode: 'shift_only', memberShift: shift, isShiftActive: false })).toEqual({ allowed: false, reason: 'outside_shift' });
+    expect(evaluateMobileCashierAccess({ role: 'cashier', mobileAccessMode: 'shift_only', memberShift: shift, isShiftActive: false, hasOpenSession: true })).toEqual({ allowed: true, reason: null, pendingClose: true });
     expect(evaluateMobileCashierAccess({ role: 'cashier', mobileAccessMode: 'shift_only', memberShift: shift, isShiftActive: true })).toEqual({ allowed: true, reason: null });
   });
 

@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, generateUUID } from './localDb';
-import { calculateCashMovements, createCashArqueo, openCashSession } from './cashRegister';
+import {
+  calculateCashMovements,
+  createCashArqueo,
+  ensureMobileCashierSession,
+  openCashSession,
+} from './cashRegister';
 import { getPendingOperations } from './syncEngine';
 
 vi.mock('./supabaseClient', () => ({
@@ -172,6 +177,7 @@ describe('cash register arqueos', () => {
 
     const closedSession = await db.cash_sessions.get(session.id);
     expect(closedSession.status).toBe('closed');
+    expect(closedSession.check_out_at).toBe(arqueo.closed_at);
     expect(closedSession.closed_arqueo_id).toBe(arqueo.id);
     expect(arqueo.cashier_id).toBe(cashierId);
     expect(arqueo.cashier_name).toBe('Cajera Test');
@@ -181,6 +187,122 @@ describe('cash register arqueos', () => {
       'ADD_CASH_ARQUEO',
       'CLOSE_CASH_SESSION',
     ]);
+  });
+
+  it('registra entrada automática del cajero móvil dentro de su horario, reanuda y no reabre tras cierre en el mismo turno', async () => {
+    const businessId = generateUUID();
+    const branchId = generateUUID();
+    const cashierId = generateUUID();
+    const shift = { label: 'Mañana', start: '08:00', end: '14:00', days: [1, 2] };
+
+    const outside = await ensureMobileCashierSession({
+      businessId,
+      branchId,
+      cashierId,
+      cashierName: 'María Móvil',
+      memberShift: shift,
+      now: new Date(2026, 10, 9, 15, 0),
+    });
+    expect(outside.status).toBe('outside_shift');
+    expect(outside.session).toBeNull();
+
+    const checkInTime = new Date(2026, 10, 9, 8, 5);
+    const opened = await ensureMobileCashierSession({
+      businessId,
+      branchId,
+      cashierId,
+      cashierName: 'María Móvil',
+      memberShift: shift,
+      openingCash: 100,
+      now: checkInTime,
+    });
+    expect(opened.status).toBe('opened');
+    expect(opened.created).toBe(true);
+    expect(opened.session.cashier_id).toBe(cashierId);
+    expect(opened.session.local_cashier_id).toBeNull();
+    expect(opened.session.check_in_at).toBe(checkInTime.toISOString());
+    expect(opened.session.opening_cash).toBe(100);
+
+    const resumed = await ensureMobileCashierSession({
+      businessId,
+      branchId,
+      cashierId,
+      cashierName: 'María Móvil',
+      memberShift: shift,
+      now: new Date(2026, 10, 9, 10, 0),
+    });
+    expect(resumed.status).toBe('active');
+    expect(resumed.created).toBe(false);
+    expect(resumed.session.id).toBe(opened.session.id);
+
+    await createCashArqueo(businessId, cashierId, 'María Móvil', {
+      branchId,
+      cashSessionId: opened.session.id,
+      periodStart: opened.session.opened_at,
+      openingCash: 100,
+      cashSales: 50,
+      qrSales: 0,
+      cashExpenses: 0,
+      expectedCash: 150,
+      countedCash: 150,
+      notes: '',
+    });
+
+    const closed = await db.cash_sessions.get(opened.session.id);
+    expect(closed.status).toBe('closed');
+    expect(closed.check_in_at).toBe(checkInTime.toISOString());
+    expect(closed.check_out_at).toBeTruthy();
+
+    const sameShiftAfterClose = await ensureMobileCashierSession({
+      businessId,
+      branchId,
+      cashierId,
+      cashierName: 'María Móvil',
+      memberShift: shift,
+      now: new Date(2026, 10, 9, 13, 30),
+    });
+    expect(sameShiftAfterClose.status).toBe('completed_shift');
+    expect(sameShiftAfterClose.created).toBe(false);
+
+    const nextDay = await ensureMobileCashierSession({
+      businessId,
+      branchId,
+      cashierId,
+      cashierName: 'María Móvil',
+      memberShift: shift,
+      now: new Date(2026, 10, 10, 8, 2),
+    });
+    expect(nextDay.status).toBe('opened');
+    expect(nextDay.created).toBe(true);
+    expect(nextDay.session.id).not.toBe(opened.session.id);
+  });
+
+  it('impide abrir sesión móvil si otro cajero ya tiene la caja abierta en la sucursal', async () => {
+    const businessId = generateUUID();
+    const ownerId = generateUUID();
+    const branchId = generateUUID();
+    const localCashierId = generateUUID();
+    const mobileCashierId = generateUUID();
+    const shift = { label: 'Mañana', start: '08:00', end: '14:00', days: [1] };
+
+    await openCashSession(businessId, ownerId, 'Dueño', {
+      branchId,
+      localCashierId,
+      cashierName: 'Carlos PC',
+      openingCash: 200,
+      now: new Date(2026, 10, 9, 8, 0),
+    });
+
+    const result = await ensureMobileCashierSession({
+      businessId,
+      branchId,
+      cashierId: mobileCashierId,
+      cashierName: 'María Móvil',
+      memberShift: shift,
+      now: new Date(2026, 10, 9, 9, 0),
+    });
+    expect(result.status).toBe('conflict');
+    expect(result.session.cashier_name).toBe('Carlos PC');
   });
 
   it('exige observación cuando hay diferencia', async () => {

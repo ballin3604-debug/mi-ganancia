@@ -47,6 +47,7 @@ import { isSaleOwnedByActor } from '../utils/saleWindow';
 import { OrderChangeBadge, getOrderChangeMeta } from '../components/OrderChangeBadge';
 import { ConfirmModal } from '../components/settings/ConfirmModal';
 import PaymentChangeModal from '../components/PaymentChangeModal';
+import CashierCashSessionPanel from '../components/CashierCashSessionPanel';
 import { canModifySaleByRole } from '../utils/saleWindow';
 
 function formatBs(amount) {
@@ -2475,6 +2476,12 @@ export default function Sales() {
                   </button>
                 )}
               </div>
+            </div>
+          )}
+
+          {activeTab === 'venta' && !isOwner && (
+            <div className="shrink-0">
+              <CashierCashSessionPanel compact />
             </div>
           )}
 

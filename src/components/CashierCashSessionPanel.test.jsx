@@ -1,0 +1,166 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+
+const state = vi.hoisted(() => ({
+  isLocalCashier: false,
+  localCashierId: null,
+  memberShift: { label: 'Mañana', start: '08:00', end: '14:00', days: [1, 2, 3, 4, 5, 6, 7] },
+  sessions: [],
+  sales: [],
+  expenses: [],
+  clearTerminalMode: vi.fn(),
+  createCashArqueo: vi.fn(async (businessId, userId, userName, data) => ({
+    id: 'arq-1',
+    cash_session_id: data.cashSessionId,
+    difference: 0,
+    closed_at: '2026-12-02T14:02:00.000Z',
+  })),
+  ensureMobileCashierSession: vi.fn(async () => ({ status: 'opened', session: { id: 'cs-mob' }, created: true })),
+}));
+
+vi.mock('../context/AuthContext', () => ({
+  useAuth: () => ({
+    businessId: 'b1',
+    user: { uid: state.isLocalCashier ? 'owner-1' : 'cashier-mob', email: 'cajero@test.com' },
+    sellerName: state.isLocalCashier ? 'Carlos PC' : 'María Móvil',
+    memberShift: state.memberShift,
+    localCashierId: state.localCashierId,
+    isLocalCashier: state.isLocalCashier,
+  }),
+}));
+
+vi.mock('../context/BusinessContext', () => ({
+  useBusiness: () => ({ sectorConfig: { mobileOpeningCash: 0 } }),
+}));
+
+vi.mock('../context/BranchContext', () => ({
+  useBranches: () => ({
+    activeBranch: { id: 'br-1', name: 'Casa matriz', isMain: true },
+    activeBranchId: 'br-1',
+  }),
+}));
+
+vi.mock('../context/TerminalContext', () => ({
+  useTerminal: () => ({
+    clearTerminalMode: state.clearTerminalMode,
+  }),
+}));
+
+vi.mock('../services/expenses', () => ({
+  getAllExpenses: vi.fn(async () => state.expenses),
+  subscribeToExpenses: vi.fn((_, cb) => {
+    cb(state.expenses);
+    return () => {};
+  }),
+}));
+
+vi.mock('../services/sales', () => ({
+  getSales: vi.fn(async () => state.sales),
+  subscribeToSales: vi.fn((_, cb) => {
+    cb(state.sales);
+    return () => {};
+  }),
+}));
+
+vi.mock('../services/cashRegister', () => ({
+  CASH_DENOMINATIONS: [200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1],
+  DEFAULT_MOBILE_OPENING_CASH: 0,
+  calculateCashMovements: vi.fn(() => ({ cashSales: 50, qrSales: 0, cashExpenses: 0, expectedCash: 250 })),
+  getCashSessions: vi.fn(async () => state.sessions),
+  subscribeCashSessions: vi.fn((_, cb) => {
+    cb(state.sessions);
+    return () => {};
+  }),
+  isSessionOwnedByActor: (session, { userId, localCashierId, isLocalCashier }) => (
+    isLocalCashier ? session?.local_cashier_id === localCashierId : !session?.local_cashier_id && session?.cashier_id === userId
+  ),
+  ensureMobileCashierSession: state.ensureMobileCashierSession,
+  createCashArqueo: state.createCashArqueo,
+}));
+
+const { default: CashierCashSessionPanel } = await import('./CashierCashSessionPanel');
+
+describe('CashierCashSessionPanel', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.isLocalCashier = false;
+    state.localCashierId = null;
+    state.sessions = [];
+  });
+
+  it('muestra entrada registrada para cajero en PC y limpia modo terminal al cerrar caja', async () => {
+    state.isLocalCashier = true;
+    state.localCashierId = 'lc-1';
+    state.memberShift = null;
+    state.sessions = [{
+      id: 'cs-pc-1',
+      business_id: 'b1',
+      branch_id: 'br-1',
+      local_cashier_id: 'lc-1',
+      cashier_id: null,
+      cashier_name: 'Carlos PC',
+      opening_cash: 200,
+      status: 'open',
+      opened_at: '2026-12-02T12:00:00.000Z',
+      check_in_at: '2026-12-02T12:00:00.000Z',
+    }];
+
+    render(
+      <MemoryRouter>
+        <CashierCashSessionPanel />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Mi caja abierta · PC \(Terminal\)/i)).toBeTruthy();
+    });
+    expect(screen.getByText(/Entrada registrada:/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByText('Cerrar caja / Arqueo'));
+    fireEvent.click(screen.getByText('Ingresar total directamente'));
+    fireEvent.change(screen.getByPlaceholderText('Escribe el total contado'), { target: { value: '250' } });
+    fireEvent.click(screen.getByText('Guardar arqueo'));
+
+    await waitFor(() => {
+      expect(state.createCashArqueo).toHaveBeenCalledTimes(1);
+    });
+    expect(state.clearTerminalMode).toHaveBeenCalledTimes(1);
+  });
+
+  it('muestra hora de salida registrada al cerrar caja de cajero móvil', async () => {
+    state.isLocalCashier = false;
+    state.sessions = [{
+      id: 'cs-mob-1',
+      business_id: 'b1',
+      branch_id: 'br-1',
+      local_cashier_id: null,
+      cashier_id: 'cashier-mob',
+      cashier_name: 'María Móvil',
+      opening_cash: 200,
+      status: 'open',
+      opened_at: '2026-12-02T12:00:00.000Z',
+      check_in_at: '2026-12-02T12:00:00.000Z',
+    }];
+
+    render(
+      <MemoryRouter>
+        <CashierCashSessionPanel />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Mi caja abierta · Celular/i)).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByText('Cerrar caja / Arqueo'));
+    fireEvent.click(screen.getByText('Ingresar total directamente'));
+    fireEvent.change(screen.getByPlaceholderText('Escribe el total contado'), { target: { value: '250' } });
+    fireEvent.click(screen.getByText('Guardar arqueo'));
+
+    await waitFor(() => {
+      expect(screen.getByRole('status').textContent).toContain('Salida registrada');
+    });
+    expect(state.clearTerminalMode).not.toHaveBeenCalled();
+  });
+});

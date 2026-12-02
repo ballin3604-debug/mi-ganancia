@@ -7,7 +7,9 @@ import { getAllExpenses, subscribeToExpenses } from '../services/expenses';
 import { getSales, subscribeToSales } from '../services/sales';
 import {
   calculateCashMovements,
+  formatSessionDuration,
   getCashArqueos,
+  getCashSessionAccessMode,
   getCashSessions,
   subscribeCashArqueos,
   subscribeCashSessions,
@@ -60,6 +62,20 @@ function StatCard({ label, value, hint, icon, tone = 'brand' }) {
         </span>
       </div>
     </div>
+  );
+}
+
+function AccessModeBadge({ mode }) {
+  const isPc = mode === 'pc';
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-black ${
+      isPc
+        ? 'border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]'
+        : 'border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]'
+    }`}>
+      <AppIcon name={isPc ? 'caja' : 'celular'} size={10} />
+      {isPc ? 'PC' : 'Celular'}
+    </span>
   );
 }
 
@@ -119,7 +135,12 @@ export default function CashRegister() {
     const unExpenses = subscribeToExpenses(businessId, setExpenses);
     const unArqueos = subscribeCashArqueos(businessId, setArqueos);
     const unCashSessions = subscribeCashSessions(businessId, setCashSessions);
-    Promise.all([getSales(businessId), getAllExpenses(businessId), getCashArqueos(businessId), getCashSessions(businessId)])
+    Promise.all([
+      getSales(businessId),
+      getAllExpenses(businessId),
+      getCashArqueos(businessId),
+      getCashSessions(businessId, { fresh: true }),
+    ])
       .then(([salesRows, expenseRows, arqueoRows, sessionRows]) => {
         if (!mounted) return;
         setSales(salesRows);
@@ -153,6 +174,24 @@ export default function CashRegister() {
     .filter((arqueo) => arqueo.branch_id === activeBranchId)
     .sort((a, b) => new Date(b.closed_at) - new Date(a.closed_at)), [arqueos, activeBranchId]);
   const lastArqueo = branchArqueos[0] || null;
+  const sessionsById = useMemo(
+    () => new Map(cashSessions.map((session) => [session.id, session])),
+    [cashSessions],
+  );
+  const arqueosById = useMemo(
+    () => new Map(arqueos.map((arqueo) => [arqueo.id, arqueo])),
+    [arqueos],
+  );
+  const branchNames = useMemo(
+    () => Object.fromEntries(branches.map((branch) => [branch.id, branch.name])),
+    [branches],
+  );
+  const branchSessions = useMemo(() => cashSessions
+    .filter((session) => session.branch_id === activeBranchId)
+    .sort((a, b) => new Date(b.check_in_at || b.opened_at) - new Date(a.check_in_at || a.opened_at)), [cashSessions, activeBranchId]);
+  const otherOpenSessions = useMemo(() => cashSessions.filter((session) => (
+    session.status === 'open' && session.branch_id !== activeBranchId
+  )), [cashSessions, activeBranchId]);
   const activeCashSession = cashSessions.find((session) => (
     session.branch_id === activeBranchId && session.status === 'open'
   )) || null;
@@ -209,11 +248,12 @@ export default function CashRegister() {
               <p className="mt-1 text-sm font-semibold text-white/80">
                 {activeBranch?.name || 'Selecciona una sucursal'}
                 {activeCashSession ? ` · ${activeCashSession.cashier_name}` : ''}
+                {activeCashSession ? ` (${getCashSessionAccessMode(activeCashSession) === 'pc' ? 'PC' : 'Celular'})` : ''}
               </p>
               <p className="mt-1 text-[11px] font-medium text-white/70">
                 {activeCashSession
-                  ? `Abierta desde ${formatDate(activeCashSession.opened_at)}`
-                  : 'Abre la caja desde Equipo para iniciar un turno.'}
+                  ? `Entrada: ${formatDate(activeCashSession.check_in_at || activeCashSession.opened_at)}`
+                  : 'En PC se abre al entrar en Acceso de Cajeros; en celular al entrar en su horario (o manualmente desde Equipo).'}
                 {activeCashSession?.shift_label ? ` · Turno ${activeCashSession.shift_label} ${formatShiftRange({ start: activeCashSession.shift_start, end: activeCashSession.shift_end })}` : ''}
               </p>
             </div>
@@ -259,8 +299,28 @@ export default function CashRegister() {
 
       {!activeCashSession && !isWarehouse ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-4 py-3">
-          <p className="text-xs font-bold text-[var(--mg-gold-text)]">No hay una caja abierta en esta sucursal.</p>
-          <button type="button" onClick={() => navigate('/equipo')} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[var(--mg-gold)] px-3 text-[10px] font-black text-white">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-[var(--mg-gold-text)]">No hay una caja abierta en esta sucursal.</p>
+            <p className="mt-0.5 text-[11px] font-medium text-[var(--mg-text-secondary)]">
+              Al entrar un cajero en PC o dentro de su horario desde su celular, se registra su entrada y se abre caja automáticamente.
+            </p>
+            {otherOpenSessions.length > 0 ? (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-black uppercase tracking-wider text-[var(--mg-gold-text)]">Cajas abiertas en otras sedes:</span>
+                {otherOpenSessions.map((session) => (
+                  <button
+                    key={session.id}
+                    type="button"
+                    onClick={() => selectBranch(session.branch_id)}
+                    className="rounded-lg border border-[var(--mg-gold-border)] bg-[var(--mg-bg-surface)] px-2.5 py-1 text-[10px] font-black text-[var(--mg-text-primary)] hover:border-[var(--mg-brand-border)]"
+                  >
+                    {branchNames[session.branch_id] || 'Sucursal'} · {session.cashier_name}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          <button type="button" onClick={() => navigate('/equipo')} className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--mg-gold)] px-3 text-[10px] font-black text-white">
             <AppIcon name="equipo" size={13} /> Ir a Equipo
           </button>
         </div>
@@ -295,17 +355,26 @@ export default function CashRegister() {
             </div>
           ) : (
             <ul className="divide-y divide-[var(--mg-separator)]">
-              {branchArqueos.slice(0, 10).map((arqueo) => (
+              {branchArqueos.slice(0, 10).map((arqueo) => {
+                const session = arqueo.cash_session_id ? sessionsById.get(arqueo.cash_session_id) : null;
+                const mode = getCashSessionAccessMode(session || arqueo);
+                const checkIn = session?.check_in_at || arqueo.period_start;
+                const checkOut = session?.check_out_at || arqueo.closed_at;
+                return (
                 <li key={arqueo.id} className="px-4 py-4 transition-colors hover:bg-[var(--mg-bg-elevated)] sm:px-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-xs font-black text-[var(--mg-text-primary)]">{formatDate(arqueo.closed_at)}</p>
                         <Difference amount={arqueo.difference} />
+                        {(session || arqueo.cashier_id || arqueo.local_cashier_id) ? <AccessModeBadge mode={mode} /> : null}
                       </div>
                       <p className="mt-1 text-[11px] font-medium text-[var(--mg-text-muted)]">
                         {arqueo.cashier_name ? `Caja de ${arqueo.cashier_name}` : 'Caja'}
                         {arqueo.closed_by_name ? ` · Cerró ${arqueo.closed_by_name}` : ''}
+                      </p>
+                      <p className="mt-0.5 text-[10px] font-semibold text-[var(--mg-text-secondary)]">
+                        Entrada: {formatDate(checkIn)} · Salida: {formatDate(checkOut)}
                       </p>
                       {arqueo.notes ? <p className="mt-1 line-clamp-1 text-[11px] text-[var(--mg-text-secondary)]">{arqueo.notes}</p> : null}
                     </div>
@@ -317,7 +386,8 @@ export default function CashRegister() {
                     </div>
                   </div>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </section>
@@ -352,6 +422,8 @@ export default function CashRegister() {
             <div className="mt-3 space-y-2 text-[11px]">
               <div className="flex justify-between gap-3"><span className="text-[var(--mg-text-muted)]">Caja</span><span className={`font-bold ${activeCashSession ? 'text-[var(--mg-success-text)]' : 'text-[var(--mg-text-secondary)]'}`}>{activeCashSession ? 'Abierta' : 'Cerrada'}</span></div>
               <div className="flex justify-between gap-3"><span className="text-[var(--mg-text-muted)]">Cajero</span><span className="font-bold text-[var(--mg-text-secondary)]">{activeCashSession?.cashier_name || '—'}</span></div>
+              <div className="flex justify-between gap-3"><span className="text-[var(--mg-text-muted)]">Modalidad</span><span className="font-bold text-[var(--mg-text-secondary)]">{activeCashSession ? (getCashSessionAccessMode(activeCashSession) === 'pc' ? 'PC (Terminal)' : 'Celular (Google)') : '—'}</span></div>
+              <div className="flex justify-between gap-3"><span className="text-[var(--mg-text-muted)]">Hora de entrada</span><span className="font-bold text-[var(--mg-text-secondary)]">{activeCashSession ? formatDate(activeCashSession.check_in_at || activeCashSession.opened_at) : '—'}</span></div>
               <div className="flex justify-between gap-3"><span className="text-[var(--mg-text-muted)]">Ventas vigentes</span><span className="font-bold tabular-nums text-[var(--mg-text-secondary)]">{branchSalesCount}</span></div>
               <div className="flex justify-between gap-3"><span className="text-[var(--mg-text-muted)]">Último arqueo</span><span className="font-bold text-[var(--mg-text-secondary)]">{lastArqueo ? formatDate(lastArqueo.closed_at) : 'Ninguno'}</span></div>
             </div>
@@ -364,6 +436,70 @@ export default function CashRegister() {
           </section>
         </aside>
       </div>
+
+      <section className="overflow-hidden rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] shadow-[var(--mg-shadow-sm)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--mg-separator)] px-4 py-4 sm:px-5">
+          <div>
+            <h2 className="text-sm font-black tracking-tight text-[var(--mg-text-primary)]">Entradas y salidas de cajeros</h2>
+            <p className="mt-0.5 text-[11px] font-medium text-[var(--mg-text-muted)]">
+              Registro automático de ingreso y cierre de caja en {activeBranch?.name || 'la sucursal'}
+            </p>
+          </div>
+          <span className="rounded-md border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-2.5 py-1 text-[10px] font-black text-[var(--mg-text-secondary)]">
+            {branchSessions.length}
+          </span>
+        </div>
+
+        {branchSessions.length === 0 ? (
+          <div className="px-5 py-8 text-center">
+            <p className="text-xs font-bold text-[var(--mg-text-secondary)]">Sin entradas ni salidas registradas todavía</p>
+            <p className="mt-1 text-[11px] text-[var(--mg-text-muted)]">
+              Cuando un cajero ingrese en PC o en su horario desde celular, aparecerá aquí su entrada y su salida al cerrar caja.
+            </p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-[var(--mg-separator)]">
+            {branchSessions.slice(0, 12).map((session) => {
+              const mode = getCashSessionAccessMode(session);
+              const isOpen = session.status === 'open';
+              const linkedArqueo = session.closed_arqueo_id ? arqueosById.get(session.closed_arqueo_id) : null;
+              const checkIn = session.check_in_at || session.opened_at;
+              const checkOut = isOpen ? null : (session.check_out_at || session.closed_at);
+              return (
+                <li key={session.id} className="px-4 py-3.5 transition-colors hover:bg-[var(--mg-bg-elevated)] sm:px-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-xs font-black text-[var(--mg-text-primary)]">{session.cashier_name || 'Cajero'}</p>
+                        <AccessModeBadge mode={mode} />
+                        <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-black ${
+                          isOpen
+                            ? 'border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]'
+                            : 'border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)]'
+                        }`}>
+                          {isOpen ? 'En turno / Abierta' : 'Cerrada'}
+                        </span>
+                        {linkedArqueo ? <Difference amount={linkedArqueo.difference} /> : null}
+                      </div>
+                      <p className="mt-1 text-[11px] font-medium text-[var(--mg-text-muted)]">
+                        Entrada: <strong className="text-[var(--mg-text-secondary)]">{formatDate(checkIn)}</strong>
+                        {' · '}
+                        Salida: <strong className="text-[var(--mg-text-secondary)]">{isOpen ? 'En curso' : formatDate(checkOut)}</strong>
+                        {' · '}
+                        Duración: <strong className="text-[var(--mg-text-secondary)]">{formatSessionDuration(checkIn, checkOut || now)}</strong>
+                      </p>
+                    </div>
+                    <div className="text-right text-[10px]">
+                      <span className="block text-[var(--mg-text-muted)]">Fondo inicial</span>
+                      <span className="font-black tabular-nums text-[var(--mg-text-primary)]">{formatBs(session.opening_cash)}</span>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
       <CashArqueoModal
         open={modalOpen && !!activeCashSession}

@@ -130,6 +130,10 @@ export default function Terminal() {
   const hasOwnerPin = !!(ownerPinConfig?.hash && ownerPinConfig?.salt);
   const deviceAuthorized = isDeviceAuthorizedFor(businessId);
   const businessName = business?.name || settings?.legalName || settings?.legal_name || 'Mi Negocio';
+  const rawOpening = Number(sectorCfg?.terminalOpeningCash);
+  const terminalOpeningCash = Number.isFinite(rawOpening) && rawOpening >= 0
+    ? rawOpening
+    : DEFAULT_TERMINAL_OPENING_CASH;
 
   function handleSelectCashier(cashierId) {
     setSelectedCashierId(cashierId);
@@ -168,7 +172,7 @@ export default function Terminal() {
       const cashier = await authenticateLocalCashierById(businessId, selectedCashier.id, password);
       await recordLocalCashierLogin(businessId, cashier.id).catch(() => {});
 
-      const freshSessions = await getCashSessions(businessId);
+      const freshSessions = await getCashSessions(businessId, { fresh: true });
       const existingOpen = freshSessions.find(
         (s) => s.branch_id === targetBranchId && s.status === 'open' && s.local_cashier_id === cashier.id
       );
@@ -184,7 +188,7 @@ export default function Terminal() {
           branchId: targetBranchId,
           localCashierId: cashier.id,
           cashierName: cashier.displayName || cashier.username,
-          openingCash: DEFAULT_TERMINAL_OPENING_CASH,
+          openingCash: terminalOpeningCash,
           checkInAt: new Date().toISOString(),
         });
       }
@@ -199,7 +203,7 @@ export default function Terminal() {
         roleLabel: cashier.roleLabel || '',
         username: cashier.username,
         cashSessionId: session.id,
-        openingCash: DEFAULT_TERMINAL_OPENING_CASH,
+        openingCash: Number(session.opening_cash ?? terminalOpeningCash),
         checkInAt: session.check_in_at || session.opened_at || new Date().toISOString(),
         openedAt: session.opened_at,
       });
@@ -366,7 +370,7 @@ export default function Terminal() {
                 </span>
                 <h2 className="mt-4 text-lg font-extrabold text-[#142a21]">Selecciona tu perfil de cajero</h2>
                 <p className="mt-1.5 text-sm text-[#62746c]">
-                  Haz clic sobre tu nombre en Acceso de Cajeros para ingresar tu contraseña y abrir caja con {formatBs(DEFAULT_TERMINAL_OPENING_CASH)}.
+                  Haz clic sobre tu nombre en Acceso de Cajeros para ingresar tu contraseña y abrir caja con {formatBs(terminalOpeningCash)}.
                 </p>
               </div>
             ) : (
@@ -412,7 +416,7 @@ export default function Terminal() {
 
                 <p className="flex items-center gap-1.5 text-xs font-medium text-[#587065]">
                   <AppIcon name="caja" size={14} color="#17664f" />
-                  Al ingresar entras directo a Ventas con caja inicial de {formatBs(DEFAULT_TERMINAL_OPENING_CASH)}.
+                  Al ingresar se registra tu entrada y entras a Ventas con caja de {formatBs(terminalOpeningCash)}. Tu salida se registra al cerrar caja.
                 </p>
 
                 {error ? (

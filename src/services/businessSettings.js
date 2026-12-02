@@ -25,12 +25,25 @@ export async function getBusinessSettings(businessId, { forceServer = false } = 
     const { data, error } = await query.maybeSingle();
 
     if (!error && data) {
-      // Merge: server values as base, but preserve local edits (like offline categories)
-      const merged = {
-        ...data,
-        ...local,
-        _fullySynced: true
-      };
+      const pendingSettings = forceServer
+        ? await db.pending_operations
+          .where('business_id')
+          .equals(businessId)
+          .filter((op) => op.operation_type === 'SAVE_BUSINESS_SETTINGS' && op.status !== 'confirmed')
+          .count()
+          .catch(() => 0)
+        : 1;
+      const merged = forceServer && pendingSettings === 0
+        ? {
+          ...local,
+          ...data,
+          _fullySynced: true,
+        }
+        : {
+          ...data,
+          ...local,
+          _fullySynced: true,
+        };
       await db.business_settings.put(merged);
       return merged;
     }

@@ -2,12 +2,15 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Outlet, NavLink, Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useBranches } from '../context/BranchContext';
 import { useTerminal } from '../context/TerminalContext';
 import { useBusiness } from '../context/BusinessContext';
+import { getCashSessions, isSessionOwnedByActor, subscribeCashSessions } from '../services/cashRegister';
 import { useSyncStatus } from '../hooks/useSyncStatus';
 import { usePlan } from '../hooks/usePlan';
 import { SyncErrorPanel } from './SyncErrorPanel';
 import { LogoutModal } from './LogoutModal';
+import { AppIcon } from './icons';
 import Ayuda from './Ayuda';
 
 // ── Icons (estilo iOS — outline, stroke 1.8) ─────────────────────────────
@@ -179,10 +182,13 @@ function isChildActive(location, childTo) {
 }
 
 export default function Layout() {
-  const { user, role, sellerName, isLocalCashier } = useAuth();
+  const { user, businessId, role, sellerName, isLocalCashier, localCashierId } = useAuth();
+  const { activeBranchId } = useBranches();
   const { clearTerminalMode } = useTerminal();
   const navigate = useNavigate();
   const { business, settings, sectorConfig } = useBusiness();
+  const [cashSessions, setCashSessions] = useState([]);
+  const [showTerminalExitPrompt, setShowTerminalExitPrompt] = useState(false);
   // Logo del negocio: si subió uno en Ajustes, se muestra en toda la app.
   const businessLogo = settings?.logoData || '/logo-icon.png?v=2';
   const businessLogoAlt = business?.name ? `Logo de ${business.name}` : 'Logo Mi Ganancia';
@@ -219,6 +225,35 @@ export default function Layout() {
   });
 
   const isCashier = role === 'cashier';
+
+  useEffect(() => {
+    if (!isCashier || !businessId) {
+      setCashSessions([]);
+      return undefined;
+    }
+    let alive = true;
+    const unsub = subscribeCashSessions(businessId, (rows) => {
+      if (alive) setCashSessions(Array.isArray(rows) ? rows : []);
+    });
+    getCashSessions(businessId)
+      .then((rows) => { if (alive) setCashSessions(Array.isArray(rows) ? rows : []); })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      unsub();
+    };
+  }, [isCashier, businessId]);
+
+  const activeCashierSession = isCashier
+    ? (cashSessions.find((session) => (
+      session.status === 'open'
+      && (!activeBranchId || session.branch_id === activeBranchId)
+      && isSessionOwnedByActor(session, { userId: user?.uid, localCashierId, isLocalCashier })
+    )) || cashSessions.find((session) => (
+      session.status === 'open'
+      && isSessionOwnedByActor(session, { userId: user?.uid, localCashierId, isLocalCashier })
+    )) || null)
+    : null;
 
   useEffect(() => {
     if (!showMenuDrawer) return;
@@ -292,12 +327,23 @@ export default function Layout() {
   function handleExitClick() {
     if (isLocalCashier) {
       setShowMenuDrawer(false);
+      if (activeCashierSession) {
+        setShowTerminalExitPrompt(true);
+        return;
+      }
       clearTerminalMode();
       navigate('/terminal', { replace: true });
       return;
     }
     setShowMenuDrawer(false);
     setShowLogout(true);
+  }
+
+  function handleGoToCloseCash() {
+    setShowMenuDrawer(false);
+    setShowTerminalExitPrompt(false);
+    setShowLogout(false);
+    navigate('/?arqueo=1');
   }
 
   return (
@@ -440,6 +486,23 @@ export default function Layout() {
             );
           })}
         </nav>
+
+        {isCashier && activeCashierSession ? (
+          <div className={`px-3 pb-2 ${sidebarOpen ? '' : 'flex justify-center px-0'}`}>
+            <button
+              type="button"
+              onClick={handleGoToCloseCash}
+              title="Cerrar caja / Arqueo"
+              aria-label="Cerrar caja / Arqueo"
+              className={`flex items-center justify-center gap-2 rounded-xl border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)] font-black transition hover:brightness-95 active:scale-95 ${
+                sidebarOpen ? 'w-full min-h-[38px] px-3 text-xs' : 'w-10 h-10'
+              }`}
+            >
+              <AppIcon name="caja" size={16} />
+              {sidebarOpen ? <span>Cerrar caja / Arqueo</span> : null}
+            </button>
+          </div>
+        ) : null}
 
         <div className={`px-3 py-3 border-t border-[var(--mg-separator)] overflow-hidden ${sidebarOpen ? '' : 'flex flex-col items-center px-0'}`}>
           <div className={`flex items-center gap-2.5 ${sidebarOpen ? '' : 'flex-col justify-center px-0'}`}>
@@ -688,6 +751,18 @@ export default function Layout() {
                 })}
               </nav>
 
+              {isCashier && activeCashierSession ? (
+                <div className="px-4 pb-3">
+                  <button
+                    type="button"
+                    onClick={handleGoToCloseCash}
+                    className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-3 text-xs font-black text-[var(--mg-gold-text)]"
+                  >
+                    <AppIcon name="caja" size={15} /> Cerrar caja / Arqueo
+                  </button>
+                </div>
+              ) : null}
+
               {/* Usuario */}
               <div className="border-t border-[var(--mg-separator)] px-4 py-3 flex items-center gap-2.5">
                 {!isLocalCashier && user?.photoURL ? (
@@ -735,7 +810,67 @@ export default function Layout() {
         onClose={() => setShowLogout(false)}
         user={user}
         business={business}
+        openSession={activeCashierSession}
+        onGoCloseCash={handleGoToCloseCash}
       />
+
+      {showTerminalExitPrompt && activeCashierSession ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cerrar caja antes de salir"
+          onClick={() => setShowTerminalExitPrompt(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-[24px] border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]">
+                <AppIcon name="caja" size={19} />
+              </span>
+              <div className="min-w-0">
+                <h3 className="text-base font-black text-[var(--mg-text-primary)]">Tu caja sigue abierta</h3>
+                <p className="mt-1 text-xs font-medium leading-relaxed text-[var(--mg-text-muted)]">
+                  Entraste a las{' '}
+                  <strong className="text-[var(--mg-text-primary)]">
+                    {new Date(activeCashierSession.check_in_at || activeCashierSession.opened_at).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}
+                  </strong>
+                  . Haz el arqueo para cerrar caja y registrar tu salida.
+                </p>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={handleGoToCloseCash}
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--mg-brand)] px-4 text-xs font-black text-[var(--mg-brand-contrast)]"
+              >
+                <AppIcon name="cash" size={15} /> Hacer arqueo y registrar salida
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowTerminalExitPrompt(false);
+                  clearTerminalMode();
+                  navigate('/terminal', { replace: true });
+                }}
+                className="flex min-h-[40px] w-full items-center justify-center rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-4 text-xs font-bold text-[var(--mg-text-secondary)]"
+              >
+                Solo cambiar de pantalla (caja sigue abierta)
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowTerminalExitPrompt(false)}
+                className="flex min-h-[36px] w-full items-center justify-center text-xs font-semibold text-[var(--mg-text-muted)]"
+              >
+                Seguir trabajando
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* Ayuda contextual "?" — una sola vez aquí, sirve para todas las pantallas */}
       <Ayuda />

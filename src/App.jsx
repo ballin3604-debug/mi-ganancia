@@ -2,10 +2,18 @@ import { useState, useEffect, useCallback } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import { useBusiness } from './context/BusinessContext';
+import { useBranches } from './context/BranchContext';
 import { useTerminal } from './context/TerminalContext';
 import { signOut } from './services/auth';
 import MobileCashierBlockedScreen from './components/MobileCashierBlockedScreen';
 import { getShiftStatus } from './utils/shifts';
+import {
+  DEFAULT_MOBILE_OPENING_CASH,
+  ensureMobileCashierSession,
+  getCashSessions,
+  isSessionOwnedByActor,
+  subscribeCashSessions,
+} from './services/cashRegister';
 import { capturePendingJoinCode, evaluateMobileCashierAccess } from './utils/mobileAccess';
 import { isSupabaseConfigured, supabaseConfigError } from './services/supabaseClient';
 import Layout from './components/Layout';
@@ -123,10 +131,13 @@ export default function App() {
     );
   }
 
-  const { user, loading, needsSetup, userStatus, admin, businessId, role, isLocalCashier, memberShift, refreshSession } = useAuth();
+  const { user, loading, needsSetup, userStatus, admin, businessId, role, sellerName, isLocalCashier, memberShift, refreshSession } = useAuth();
   const { business, sectorConfig, refreshBusiness } = useBusiness();
+  const { branches, activeBranch, loading: branchesLoading } = useBranches();
   const { desktopAllowed, isDeviceAuthorizedFor } = useTerminal();
   const terminalGateActive = !!(desktopAllowed && businessId && isDeviceAuthorizedFor(businessId) && !isLocalCashier);
+  const [cashSessions, setCashSessions] = useState([]);
+  const [now, setNow] = useState(() => new Date());
   const [refreshingAccess, setRefreshingAccess] = useState(false);
   const navigate = useNavigate();
   const [showSplash, setShowSplash] = useState(!splashShown.done);
@@ -151,6 +162,98 @@ export default function App() {
   // Onboarding de bienvenida al negocio: una sola vez por usuario, después
   // de que el admin aprueba el acceso. Se marca el paso por la pantalla de
   // espera para no mostrárselo a quien ya era miembro activo.
+  useEffect(() => {
+    const syncTime = () => setNow(new Date());
+    const timer = window.setInterval(syncTime, 30000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') syncTime();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
+
+  const isMobileGoogleCashier = !!(
+    user
+    && businessId
+    && !loading
+    && !needsSetup
+    && userStatus === 'active'
+    && role === 'cashier'
+    && !isLocalCashier
+    && !admin
+    && !terminalGateActive
+  );
+
+  useEffect(() => {
+    if (!isMobileGoogleCashier) {
+      setCashSessions([]);
+      return undefined;
+    }
+    let alive = true;
+    const unsub = subscribeCashSessions(businessId, (rows) => {
+      if (alive) setCashSessions(Array.isArray(rows) ? rows : []);
+    });
+    getCashSessions(businessId, { fresh: true })
+      .then((rows) => { if (alive) setCashSessions(Array.isArray(rows) ? rows : []); })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      unsub();
+    };
+  }, [isMobileGoogleCashier, businessId]);
+
+  const currentShiftStatus = memberShift ? getShiftStatus(memberShift, now) : null;
+  const hasOpenMobileSession = isMobileGoogleCashier && cashSessions.some((session) => (
+    session.status === 'open'
+    && isSessionOwnedByActor(session, { userId: user?.uid, isLocalCashier: false })
+  ));
+  const currentMobileAccess = evaluateMobileCashierAccess({
+    role,
+    isLocalCashier,
+    admin,
+    mobileAccessMode: sectorConfig?.mobileCashierAccess,
+    memberShift,
+    isShiftActive: !!currentShiftStatus?.active,
+    hasOpenSession: hasOpenMobileSession,
+  });
+  const targetMobileBranchId = activeBranch && activeBranch.type !== 'almacen'
+    ? activeBranch.id
+    : (branches.find((b) => b.type !== 'almacen')?.id || null);
+  const shiftWindowKey = currentShiftStatus?.windowStart ? currentShiftStatus.windowStart.getTime() : 0;
+
+  useEffect(() => {
+    if (!isMobileGoogleCashier || branchesLoading || !targetMobileBranchId) return;
+    if (!currentMobileAccess.allowed || !currentShiftStatus?.active) return;
+    ensureMobileCashierSession({
+      businessId,
+      branchId: targetMobileBranchId,
+      cashierId: user?.uid,
+      cashierName: sellerName || user?.displayName || user?.email || 'Cajero',
+      memberShift,
+      openingCash: Number(sectorConfig?.mobileOpeningCash ?? DEFAULT_MOBILE_OPENING_CASH),
+      now: new Date(),
+    }).catch((err) => {
+      console.warn('No se pudo registrar automáticamente la entrada del cajero móvil:', err);
+    });
+  }, [
+    isMobileGoogleCashier,
+    branchesLoading,
+    targetMobileBranchId,
+    businessId,
+    user?.uid,
+    user?.displayName,
+    user?.email,
+    sellerName,
+    memberShift,
+    currentMobileAccess.allowed,
+    currentShiftStatus?.active,
+    shiftWindowKey,
+    sectorConfig?.mobileOpeningCash,
+  ]);
+
   const [businessWelcomeDoneFor, setBusinessWelcomeDoneFor] = useState(null);
 
   const handleSplashDone = useCallback(() => {
@@ -295,25 +398,17 @@ export default function App() {
       return <Onboarding onFinish={handleBusinessOnboardingFinish} />;
     }
 
-    const shiftStatus = memberShift ? getShiftStatus(memberShift, new Date()) : null;
-    const mobileAccess = evaluateMobileCashierAccess({
-      role,
-      isLocalCashier,
-      admin,
-      mobileAccessMode: sectorConfig?.mobileCashierAccess,
-      memberShift,
-      isShiftActive: !!shiftStatus?.active,
-    });
-    if (!mobileAccess.allowed) {
+    if (!currentMobileAccess.allowed) {
       return (
         <MobileCashierBlockedScreen
-          reason={mobileAccess.reason}
+          reason={currentMobileAccess.reason}
           businessName={business?.name}
           memberShift={memberShift}
           refreshing={refreshingAccess}
           onRefresh={async () => {
             setRefreshingAccess(true);
             try {
+              setNow(new Date());
               await Promise.all([refreshSession(), refreshBusiness()]);
             } finally {
               setRefreshingAccess(false);

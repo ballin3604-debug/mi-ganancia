@@ -44,7 +44,16 @@ import {
   getOrCreateTerminalDeviceId,
 } from '../services/terminalSession';
 import { MOBILE_ACCESS_MODES, normalizeMobileAccessMode } from '../utils/mobileAccess';
+import { getCashSessions, subscribeCashSessions } from '../services/cashRegister';
 import { formatBs } from '../utils/currency';
+
+function formatSessionStamp(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? '—'
+    : date.toLocaleString('es-BO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
 
 function emptyForm() {
   return { displayName: '', roleLabel: '', username: '', password: '', branchId: '' };
@@ -87,6 +96,8 @@ export default function Team() {
   const [mobilePolicySaving, setMobilePolicySaving] = useState(false);
   const [mobilePolicyMessage, setMobilePolicyMessage] = useState('');
   const [mobilePolicyError, setMobilePolicyError] = useState('');
+  const [cashSessions, setCashSessions] = useState([]);
+  const [openingPresetSaving, setOpeningPresetSaving] = useState(false);
 
   useEffect(() => {
     const paramTab = searchParams.get('tab');
@@ -122,6 +133,24 @@ export default function Team() {
       .then((rows) => { if (alive) setInvites(rows); })
       .catch(() => { if (alive) setInvites([]); });
     return () => { alive = false; };
+  }, [businessId]);
+
+  useEffect(() => {
+    if (!businessId) {
+      setCashSessions([]);
+      return undefined;
+    }
+    let alive = true;
+    const unsub = subscribeCashSessions(businessId, (rows) => {
+      if (alive) setCashSessions(Array.isArray(rows) ? rows : []);
+    });
+    getCashSessions(businessId, { fresh: true })
+      .then((rows) => { if (alive) setCashSessions(Array.isArray(rows) ? rows : []); })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      unsub();
+    };
   }, [businessId]);
 
   function switchTab(next) {
@@ -198,6 +227,28 @@ export default function Team() {
   const mobileAccessMode = normalizeMobileAccessMode(sectorCfg?.mobileCashierAccess);
   const mobileAccessLabel = MOBILE_ACCESS_MODES.find((m) => m.id === mobileAccessMode)?.title || 'Permitido siempre';
   const googleCashiersCount = members.filter((m) => m.role === 'cashier').length;
+  const terminalOpeningCash = Number.isFinite(Number(sectorCfg?.terminalOpeningCash)) && Number(sectorCfg?.terminalOpeningCash) >= 0
+    ? Number(sectorCfg.terminalOpeningCash)
+    : DEFAULT_TERMINAL_OPENING_CASH;
+  const mobileOpeningCash = Number.isFinite(Number(sectorCfg?.mobileOpeningCash)) && Number(sectorCfg?.mobileOpeningCash) >= 0
+    ? Number(sectorCfg.mobileOpeningCash)
+    : 0;
+
+  async function handleOpeningCashPreset(key, amount) {
+    if (openingPresetSaving || !Number.isFinite(amount) || amount < 0) return;
+    setOpeningPresetSaving(true);
+    try {
+      const nextSector = await updateBusinessSectorConfig(businessId, (sector) => ({
+        ...sector,
+        [key]: amount,
+      }));
+      refreshSettings({ sector_config: nextSector, sectorConfig: nextSector });
+    } catch (err) {
+      setMobilePolicyError(err?.message || 'No se pudo guardar el fondo inicial.');
+    } finally {
+      setOpeningPresetSaving(false);
+    }
+  }
 
   async function handleMobilePolicyChange(nextMode) {
     if (mobilePolicySaving || nextMode === mobileAccessMode) return;
@@ -511,7 +562,7 @@ export default function Team() {
               </span>
             </div>
             <p className="mt-0.5 text-[11px] font-semibold text-[var(--mg-text-muted)]">
-              Perfiles locales en la computadora del negocio con caja de {formatBs(DEFAULT_TERMINAL_OPENING_CASH)}.
+              Perfiles locales en la computadora del negocio con caja de {formatBs(terminalOpeningCash)}.
             </p>
           </div>
           <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black ${
@@ -572,8 +623,26 @@ export default function Team() {
                 </div>
                 <h2 className="mt-1 text-base font-black text-[var(--mg-text-primary)]">Acceso de Cajeros en PC del negocio</h2>
                 <p className="mt-1 text-xs font-semibold text-[var(--mg-text-muted)] max-w-2xl">
-                  Autoriza esta computadora para que quede en la pantalla de perfiles de cajeros. Al entrar con su contraseña, el cajero va directo a Ventas y abre caja automáticamente con {formatBs(DEFAULT_TERMINAL_OPENING_CASH)}.
+                  Autoriza esta computadora para que quede en la pantalla de perfiles de cajeros. Al entrar con su contraseña se registra su entrada, va directo a Ventas y abre caja con {formatBs(terminalOpeningCash)}. Su salida se registra al hacer el arqueo.
                 </p>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Fondo inicial al entrar en PC:</span>
+                  {[0, 100, 200].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      disabled={openingPresetSaving}
+                      onClick={() => handleOpeningCashPreset('terminalOpeningCash', preset)}
+                      className={`rounded-lg px-2.5 py-1 text-[10px] font-black transition ${
+                        terminalOpeningCash === preset
+                          ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]'
+                          : 'border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)]'
+                      }`}
+                    >
+                      {formatBs(preset)}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="flex flex-wrap gap-2">
                 {deviceAuthorized ? (
@@ -642,7 +711,11 @@ export default function Team() {
                 </div>
               ) : (
                 <div className="divide-y divide-[var(--mg-separator)]">
-                  {cashiers.map((c) => (
+                  {cashiers.map((c) => {
+                    const cashierSessions = cashSessions.filter((s) => s.local_cashier_id === c.id);
+                    const openSession = cashierSessions.find((s) => s.status === 'open') || null;
+                    const latestSession = cashierSessions[0] || null;
+                    return (
                     <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
@@ -652,8 +725,20 @@ export default function Team() {
                           <span className={`rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wide ${c.active ? 'bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]' : 'bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]'}`}>
                             {c.active ? 'Activo' : 'Inactivo'}
                           </span>
+                          {openSession ? (
+                            <span className="rounded-full bg-[var(--mg-brand-bg)] px-2 py-0.5 text-[9px] font-black text-[var(--mg-brand-text)]">
+                              En caja desde {formatSessionStamp(openSession.check_in_at || openSession.opened_at)}
+                            </span>
+                          ) : null}
                         </div>
-                        <p className="text-[11px] font-semibold text-[var(--mg-text-muted)]">@{c.username}{c.lastLoginAt ? ` · Última entrada: ${new Date(c.lastLoginAt).toLocaleString('es-BO')}` : ''}</p>
+                        <p className="text-[11px] font-semibold text-[var(--mg-text-muted)]">
+                          @{c.username}
+                          {latestSession
+                            ? ` · Entrada: ${formatSessionStamp(latestSession.check_in_at || latestSession.opened_at)}${latestSession.status === 'closed' ? ` · Salida: ${formatSessionStamp(latestSession.check_out_at || latestSession.closed_at)}` : ' · En turno'}`
+                            : c.lastLoginAt
+                              ? ` · Última entrada: ${formatSessionStamp(c.lastLoginAt)}`
+                              : ''}
+                        </p>
                       </div>
                       <div className="flex items-center gap-2">
                         <button type="button" onClick={() => startEdit(c)} className="min-h-[34px] rounded-lg border border-[var(--mg-border)] px-3 text-[10px] font-black text-[var(--mg-text-secondary)]">Editar</button>
@@ -662,7 +747,8 @@ export default function Team() {
                         </button>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -722,7 +808,7 @@ export default function Team() {
                 <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[var(--mg-accent-text)]">Control de acceso por Google</p>
                 <h2 className="mt-0.5 text-base font-black text-[var(--mg-text-primary)]">¿Cuándo pueden entrar tus cajeros desde su móvil?</h2>
                 <p className="mt-0.5 text-xs font-semibold text-[var(--mg-text-muted)]">
-                  Tu acceso de dueño siempre funciona desde cualquier dispositivo. Esta regla aplica solo a cajeros con cuenta Google propia.
+                  Tu acceso de dueño siempre funciona desde cualquier dispositivo. Al entrar dentro de su horario en celular, se registra su entrada y se abre su caja; al cerrar caja se registra su salida.
                 </p>
               </div>
               {mobilePolicySaving ? (
@@ -757,6 +843,24 @@ export default function Team() {
                 );
               })}
             </div>
+            <div className="flex flex-wrap items-center gap-2 border-t border-[var(--mg-separator)] pt-3">
+              <span className="text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Fondo inicial automático al entrar en horario (móvil):</span>
+              {[0, 100, 200].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  disabled={openingPresetSaving}
+                  onClick={() => handleOpeningCashPreset('mobileOpeningCash', preset)}
+                  className={`rounded-lg px-2.5 py-1 text-[10px] font-black transition ${
+                    mobileOpeningCash === preset
+                      ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]'
+                      : 'border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)]'
+                  }`}
+                >
+                  {formatBs(preset)}
+                </button>
+              ))}
+            </div>
             {mobilePolicyError ? <p role="alert" className="text-xs font-bold text-[var(--mg-danger)]">{mobilePolicyError}</p> : null}
             {mobilePolicyMessage ? <p role="status" className="text-xs font-bold text-[var(--mg-success-text)]">{mobilePolicyMessage}</p> : null}
           </section>
@@ -765,6 +869,7 @@ export default function Team() {
 
           <TeamSection
             members={members}
+            cashSessions={cashSessions}
             membersLoading={membersLoading}
             roleUpdating={roleUpdating}
             memberBusy={memberBusy}

@@ -118,7 +118,7 @@ export default function CashSessionPanel({ members = [] }) {
             <p className="text-[9px] font-black uppercase tracking-[0.15em] text-[var(--mg-accent-text)]">Control de caja</p>
             <h2 className="text-sm font-black text-[var(--mg-text-primary)]">Abrir caja para un cajero</h2>
             <p className="mt-0.5 max-w-xl text-[11px] font-semibold leading-relaxed text-[var(--mg-text-muted)]">
-              El dueño asigna el cajero responsable y registra el fondo inicial. Solo puede haber una caja abierta por sucursal.
+              Los cajeros con horario asignado registran su entrada y abren caja automáticamente al entrar en su turno desde su celular. También puedes abrir una caja manualmente aquí.
             </p>
           </div>
         </div>
@@ -142,9 +142,11 @@ export default function CashSessionPanel({ members = [] }) {
                 <AppIcon name="check" size={17} />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-black text-[var(--mg-success-text)]">Caja abierta · {activeSession.cashier_name}</p>
+                <p className="text-xs font-black text-[var(--mg-success-text)]">
+                  Caja abierta · {activeSession.cashier_name} ({activeSession.local_cashier_id ? 'PC' : 'Celular'})
+                </p>
                 <p className="mt-0.5 text-[10px] font-semibold text-[var(--mg-text-secondary)]">
-                  Fondo {formatBs(activeSession.opening_cash)} · desde {formatOpenedAt(activeSession.opened_at)} · abrió {activeSession.opened_by_name || 'Dueño'}
+                  Fondo {formatBs(activeSession.opening_cash)} · Entrada {formatOpenedAt(activeSession.check_in_at || activeSession.opened_at)} · abrió {activeSession.opened_by_name || 'Dueño'}
                 </p>
                 {activeSession.shift_label && activeSession.shift_start && activeSession.shift_end ? (
                   <p className="mt-0.5 text-[10px] font-semibold text-[var(--mg-text-muted)]">

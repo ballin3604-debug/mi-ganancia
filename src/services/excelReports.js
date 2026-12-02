@@ -1303,6 +1303,7 @@ function addExpensesByCategorySheet(workbook, ctx) {
 }
 
 function addCashSheets(workbook, ctx) {
+  const sessionsById = new Map((ctx.sessions || []).map((session) => [session.id, session]));
   const columns = [
     { header: 'Fecha cierre', type: 'date', width: 12 },
     { header: 'Hora', type: 'text', width: 8, align: 'center' },
@@ -1316,11 +1317,18 @@ function addCashSheets(workbook, ctx) {
     { header: 'Contado (Bs)', type: 'money', width: 13, total: true },
     { header: 'Diferencia (Bs)', type: 'money', width: 13, total: true },
     { header: 'Observaciones', type: 'text', width: 30, wrapText: true },
+    { header: 'Modalidad', type: 'text', width: 12, align: 'center' },
+    { header: 'Entrada', type: 'datetime', width: 16 },
+    { header: 'Salida', type: 'datetime', width: 16 },
   ];
   const rows = [...ctx.arqueos]
     .sort((a, b) => (toDate(a.closed_at || a.closedAt)?.getTime() || 0) - (toDate(b.closed_at || b.closedAt)?.getTime() || 0))
     .map((row) => {
       const date = toDate(row.closed_at || row.closedAt);
+      const session = row.cash_session_id ? sessionsById.get(row.cash_session_id) : null;
+      const mode = (row.local_cashier_id || session?.local_cashier_id) ? 'PC' : 'Celular';
+      const checkIn = toDate(session?.check_in_at || session?.opened_at || row.period_start || row.periodStart);
+      const checkOut = toDate(session?.check_out_at || row.closed_at || row.closedAt);
       return [
         date,
         date ? `${pad2(date.getHours())}:${pad2(date.getMinutes())}` : '',
@@ -1334,6 +1342,9 @@ function addCashSheets(workbook, ctx) {
         Number(row.counted_cash ?? row.countedCash ?? 0),
         Number(row.difference || 0),
         row.notes || '',
+        mode,
+        checkIn,
+        checkOut,
       ];
     });
 
@@ -1361,9 +1372,10 @@ function addCashSheets(workbook, ctx) {
   const sessionColumns = [
     { header: 'Sede', type: 'text', width: 20, wrapText: true },
     { header: 'Cajero', type: 'text', width: 22, wrapText: true },
+    { header: 'Modalidad', type: 'text', width: 12, align: 'center' },
     { header: 'Turno', type: 'text', width: 18, wrapText: true },
     { header: 'Fondo inicial (Bs)', type: 'money', width: 14, total: true },
-    { header: 'Abierta desde', type: 'datetime', width: 16 },
+    { header: 'Entrada', type: 'datetime', width: 16 },
     { header: 'Estado', type: 'text', width: 12, align: 'center' },
   ];
   const sessionRows = ctx.sessions
@@ -1371,9 +1383,10 @@ function addCashSheets(workbook, ctx) {
     .map((row) => [
       branchLabelOf(row.branch_id || row.branchId, ctx.branches),
       row.cashier_name || row.cashierName || '',
+      row.local_cashier_id ? 'PC' : 'Celular',
       row.shift_label || 'Sin turno',
       Number(row.opening_cash ?? row.openingCash ?? 0),
-      toDate(row.opened_at || row.openedAt),
+      toDate(row.check_in_at || row.opened_at || row.openedAt),
       'Abierta',
     ]);
   addTableSheet(workbook, {

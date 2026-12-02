@@ -30,6 +30,7 @@ export function evaluateMobileCashierAccess({
   mobileAccessMode = 'always',
   memberShift = null,
   isShiftActive = true,
+  hasOpenSession = false,
 } = {}) {
   if (admin || isLocalCashier || role !== 'cashier') {
     return { allowed: true, reason: null };
@@ -39,6 +40,12 @@ export function evaluateMobileCashierAccess({
     return { allowed: false, reason: 'disabled' };
   }
   if (mode === 'shift_only') {
+    if (hasOpenSession) {
+      if (!memberShift || !isShiftActive) {
+        return { allowed: true, reason: null, pendingClose: true };
+      }
+      return { allowed: true, reason: null };
+    }
     if (!memberShift) {
       return { allowed: false, reason: 'no_shift' };
     }

@@ -1,8 +1,40 @@
 import { db, generateUUID } from './localDb';
-import { buildOutboxOp, refreshOutboxState } from './syncEngine';
+import { supabase, isSupabaseConfigured } from './supabaseClient';
+import { buildOutboxOp, getLivePendingRecordIds, refreshOutboxState } from './syncEngine';
 import { formatShiftMoment, getShiftStatus, isShiftConfigured, normalizeShift } from '../utils/shifts';
+import { withTimeout } from '../utils/withTimeout';
 
 export const CASH_DENOMINATIONS = [200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1];
+export const DEFAULT_MOBILE_OPENING_CASH = 0;
+
+const mobileCheckInLocks = new Map();
+
+export function isSessionOwnedByActor(session, { userId, localCashierId, isLocalCashier } = {}) {
+  if (!session) return false;
+  if (isLocalCashier) {
+    return !!localCashierId && session.local_cashier_id === localCashierId;
+  }
+  return !!userId && !session.local_cashier_id && session.cashier_id === userId;
+}
+
+export function getCashSessionAccessMode(session) {
+  if (!session) return 'manual';
+  if (session.local_cashier_id) return 'pc';
+  if (session.cashier_id) return 'mobile';
+  return 'manual';
+}
+
+export function formatSessionDuration(startValue, endValue = null) {
+  const start = dateValue(startValue);
+  if (!start) return '—';
+  const end = endValue ? dateValue(endValue) : new Date();
+  if (!end) return '—';
+  const mins = Math.max(0, Math.round((end.getTime() - start.getTime()) / 60000));
+  const hours = Math.floor(mins / 60);
+  const rest = mins % 60;
+  if (hours === 0) return `${rest}m`;
+  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
+}
 
 function roundMoney(value) {
   return Math.round((Number(value || 0) + Number.EPSILON) * 100) / 100;
@@ -99,8 +131,51 @@ function notifyCashArqueos(businessId) {
   }).catch(console.error);
 }
 
-export async function getCashSessions(businessId) {
+export async function syncLatestCashSessions(businessId) {
   if (!businessId) return [];
+  if (!isSupabaseConfigured || !supabase) return getCashSessions(businessId);
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return getCashSessions(businessId);
+  try {
+    const { data, error } = await withTimeout(
+      supabase
+        .from('cash_sessions')
+        .select('*')
+        .eq('business_id', businessId)
+        .order('opened_at', { ascending: false })
+        .limit(200),
+      4000,
+      'cash sessions sync timeout',
+    );
+    if (error || !Array.isArray(data)) return getCashSessions(businessId);
+    const livePendingIds = await getLivePendingRecordIds();
+    await db.transaction('rw', db.cash_sessions, async () => {
+      const serverById = new Map(data.map((row) => [row.id, row]));
+      if (data.length > 0) {
+        const localRows = await db.cash_sessions.where('business_id').equals(businessId).toArray();
+        const staleOpenIds = localRows
+          .filter((row) => row.status === 'open' && !livePendingIds.has(row.id) && !serverById.has(row.id))
+          .map((row) => row.id);
+        if (staleOpenIds.length > 0) {
+          await db.cash_sessions.bulkDelete(staleOpenIds);
+        }
+      }
+      const toPut = data.filter((row) => !livePendingIds.has(row.id));
+      if (toPut.length > 0) {
+        await db.cash_sessions.bulkPut(toPut);
+      }
+    });
+    notifyCashSessions(businessId);
+  } catch {
+    return getCashSessions(businessId);
+  }
+  return getCashSessions(businessId);
+}
+
+export async function getCashSessions(businessId, options = {}) {
+  if (!businessId) return [];
+  if (options?.fresh) {
+    return syncLatestCashSessions(businessId);
+  }
   const rows = await db.cash_sessions.where('business_id').equals(businessId).toArray();
   return rows.sort((a, b) => new Date(b.opened_at) - new Date(a.opened_at));
 }
@@ -131,22 +206,23 @@ export async function openCashSession(businessId, userId, userName, data) {
     throw new Error('El fondo inicial debe ser un monto válido mayor o igual a cero.');
   }
 
+  const baseNow = data.now instanceof Date ? data.now : new Date();
   const shift = data.shift ? normalizeShift(data.shift) : null;
   if (data.shift && !localCashierId) {
     if (!isShiftConfigured(shift)) {
       throw new Error('El cajero no tiene un turno válido asignado. Asigna su horario en Equipo.');
     }
-    const validationNow = data.now instanceof Date ? data.now : new Date();
-    const shiftStatus = getShiftStatus(shift, validationNow);
+    const shiftStatus = getShiftStatus(shift, baseNow);
     if (!shiftStatus.active) {
       const next = shiftStatus.nextStart
-        ? ` Próximo turno: ${formatShiftMoment(shiftStatus.nextStart, validationNow)}.`
+        ? ` Próximo turno: ${formatShiftMoment(shiftStatus.nextStart, baseNow)}.`
         : '';
       throw new Error(`${String(data.cashierName || 'El cajero')} está fuera de su turno (${shift.start} a ${shift.end}).${next}`);
     }
   }
 
-  const openedAt = new Date().toISOString();
+  const openedAt = baseNow.toISOString();
+  const resolvedUserName = userName || (cashierId && cashierId === userId ? data.cashierName : 'Dueño') || 'Dueño';
   const row = {
     id: generateUUID(),
     business_id: businessId,
@@ -160,7 +236,7 @@ export async function openCashSession(businessId, userId, userName, data) {
     check_in_at: data.checkInAt || openedAt,
     check_out_at: null,
     opened_by: userId,
-    opened_by_name: String(userName || 'Dueño').slice(0, 100),
+    opened_by_name: String(resolvedUserName).slice(0, 100),
     shift_label: shift?.label || null,
     shift_start: shift?.start || null,
     shift_end: shift?.end || null,
@@ -196,6 +272,89 @@ export async function openCashSession(businessId, userId, userName, data) {
     return row;
   }
   return row;
+}
+
+export async function ensureMobileCashierSession({
+  businessId,
+  branchId,
+  cashierId,
+  cashierName,
+  memberShift,
+  openingCash = DEFAULT_MOBILE_OPENING_CASH,
+  now = new Date(),
+  allowReentry = false,
+} = {}) {
+  if (!businessId || !branchId || !cashierId) {
+    return { status: 'missing_context', session: null };
+  }
+  const shift = memberShift ? normalizeShift(memberShift) : null;
+  if (!shift || !isShiftConfigured(shift)) {
+    return { status: 'no_shift', session: null };
+  }
+  const checkNow = now instanceof Date ? now : new Date(now);
+  const shiftStatus = getShiftStatus(shift, checkNow);
+  if (!shiftStatus.active) {
+    return { status: 'outside_shift', session: null, shiftStatus };
+  }
+
+  const lockKey = `${businessId}:${branchId}:${cashierId}`;
+  if (mobileCheckInLocks.has(lockKey)) {
+    return mobileCheckInLocks.get(lockKey);
+  }
+
+  const task = (async () => {
+    const sessions = await getCashSessions(businessId, { fresh: true });
+    const openInBranch = sessions.find((s) => s.branch_id === branchId && s.status === 'open') || null;
+    if (openInBranch) {
+      if (!openInBranch.local_cashier_id && openInBranch.cashier_id === cashierId) {
+        return { status: 'active', session: openInBranch, created: false, shiftStatus };
+      }
+      return { status: 'conflict', session: openInBranch, created: false, shiftStatus };
+    }
+
+    if (!allowReentry && shiftStatus.windowStart && shiftStatus.windowEnd) {
+      const completedInShift = sessions.find((s) => {
+        if (s.branch_id !== branchId || s.status !== 'closed') return false;
+        if (s.local_cashier_id || s.cashier_id !== cashierId) return false;
+        const checkIn = dateValue(s.check_in_at || s.opened_at);
+        return !!checkIn && checkIn >= shiftStatus.windowStart && checkIn < shiftStatus.windowEnd;
+      });
+      if (completedInShift) {
+        return { status: 'completed_shift', session: completedInShift, created: false, shiftStatus };
+      }
+    }
+
+    try {
+      const resolvedOpening = Number.isFinite(Number(openingCash)) && Number(openingCash) >= 0
+        ? Number(openingCash)
+        : DEFAULT_MOBILE_OPENING_CASH;
+      const session = await openCashSession(businessId, cashierId, cashierName, {
+        branchId,
+        cashierId,
+        cashierName: cashierName || 'Cajero',
+        openingCash: resolvedOpening,
+        shift,
+        now: checkNow,
+        checkInAt: checkNow.toISOString(),
+      });
+      return { status: 'opened', session, created: true, shiftStatus };
+    } catch (err) {
+      if (String(err?.message || '').includes('Ya hay una caja abierta')) {
+        const latest = await getCashSessions(businessId);
+        const currentOpen = latest.find((s) => s.branch_id === branchId && s.status === 'open') || null;
+        if (currentOpen && !currentOpen.local_cashier_id && currentOpen.cashier_id === cashierId) {
+          return { status: 'active', session: currentOpen, created: false, shiftStatus };
+        }
+        return { status: 'conflict', session: currentOpen, created: false, shiftStatus };
+      }
+      throw err;
+    }
+  })().finally(() => {
+    mobileCheckInLocks.delete(lockKey);
+  });
+
+  mobileCheckInLocks.set(lockKey, task);
+  return task;
 }
 
 export async function createCashArqueo(businessId, userId, userName, data) {
@@ -278,17 +437,16 @@ export async function createCashArqueo(businessId, userId, userName, data) {
     await db.cash_arqueos.add(row);
     await db.pending_operations.add(operation);
     if (session) {
-      const sessionClosedAt = new Date().toISOString();
       const closePayload = {
         id: session.id,
         business_id: businessId,
         status: 'closed',
-        closed_at: sessionClosedAt,
-        check_out_at: sessionClosedAt,
+        closed_at: closedAt,
+        check_out_at: closedAt,
         closed_by: userId || null,
         closed_by_name: String(userName || 'Usuario').slice(0, 100),
         closed_arqueo_id: row.id,
-        updated_at: sessionClosedAt,
+        updated_at: closedAt,
       };
       await db.cash_sessions.update(session.id, { ...closePayload, sync_status: 'local' });
       closeSessionOperation = buildOutboxOp('CLOSE_CASH_SESSION', closePayload, businessId, {

@@ -2,7 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useBranches } from '../context/BranchContext';
-import { getCashArqueos, subscribeCashArqueos } from '../services/cashRegister';
+import {
+  formatSessionDuration,
+  getCashArqueos,
+  getCashSessionAccessMode,
+  getCashSessions,
+  subscribeCashArqueos,
+  subscribeCashSessions,
+} from '../services/cashRegister';
 import { AppIcon } from '../components/icons';
 import { BranchSelect } from '../components/BranchSelect';
 import { formatBs } from '../utils/currency';
@@ -94,6 +101,7 @@ export default function CashHistory() {
   const { branches } = useBranches();
   const navigate = useNavigate();
   const [arqueos, setArqueos] = useState([]);
+  const [cashSessions, setCashSessions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [branchFilter, setBranchFilter] = useState('all');
@@ -112,19 +120,31 @@ export default function CashHistory() {
     const unsubscribe = subscribeCashArqueos(businessId, (rows) => {
       if (alive) setArqueos(Array.isArray(rows) ? rows : []);
     });
-    getCashArqueos(businessId)
-      .then((rows) => { if (alive) setArqueos(Array.isArray(rows) ? rows : []); })
+    const unsubscribeSessions = subscribeCashSessions(businessId, (rows) => {
+      if (alive) setCashSessions(Array.isArray(rows) ? rows : []);
+    });
+    Promise.all([getCashArqueos(businessId), getCashSessions(businessId, { fresh: true })])
+      .then(([rows, sessionRows]) => {
+        if (!alive) return;
+        setArqueos(Array.isArray(rows) ? rows : []);
+        setCashSessions(Array.isArray(sessionRows) ? sessionRows : []);
+      })
       .catch(console.error)
       .finally(() => { if (alive) setLoading(false); });
     return () => {
       alive = false;
       unsubscribe();
+      unsubscribeSessions();
     };
   }, [businessId]);
 
   const branchNames = useMemo(
     () => Object.fromEntries(branches.map((branch) => [branch.id, branch.name])),
     [branches],
+  );
+  const sessionsById = useMemo(
+    () => new Map(cashSessions.map((session) => [session.id, session])),
+    [cashSessions],
   );
 
   const baseRows = useMemo(() => {
@@ -144,12 +164,16 @@ export default function CashHistory() {
       if (end && (!closedAt || closedAt > end)) return false;
 
       if (term) {
+        const linkedSession = arqueo.cash_session_id ? sessionsById.get(arqueo.cash_session_id) : null;
+        const accessLabel = getCashSessionAccessMode(linkedSession || arqueo) === 'pc' ? 'pc terminal' : 'celular móvil';
         const status = getDifferenceStatus(arqueo.difference);
         const statusLabel = status === 'balanced' ? 'cuadró' : status === 'surplus' ? 'sobrante' : 'faltante';
         const searchable = [
+          arqueo.cashier_name,
           arqueo.closed_by_name,
           arqueo.notes,
           branchName,
+          accessLabel,
           statusLabel,
           formatDate(arqueo.closed_at),
           formatBs(arqueo.counted_cash),
@@ -159,7 +183,7 @@ export default function CashHistory() {
       }
       return true;
     }).sort((a, b) => (toDate(b.closed_at)?.getTime() || 0) - (toDate(a.closed_at)?.getTime() || 0));
-  }, [arqueos, branchNames, branches, branchFilter, dateFrom, dateTo, search]);
+  }, [arqueos, branchNames, branches, branchFilter, dateFrom, dateTo, search, sessionsById]);
 
   const statusCounts = useMemo(() => {
     const counts = { all: baseRows.length, balanced: 0, differences: 0, surplus: 0, shortage: 0 };
@@ -178,6 +202,10 @@ export default function CashHistory() {
   }), [baseRows, statusFilter]);
 
   const selectedArqueo = filteredRows.find((arqueo) => arqueo.id === selectedId) || filteredRows[0] || null;
+  const selectedSession = selectedArqueo?.cash_session_id ? sessionsById.get(selectedArqueo.cash_session_id) : null;
+  const selectedCheckIn = selectedSession?.check_in_at || selectedArqueo?.period_start;
+  const selectedCheckOut = selectedSession?.check_out_at || selectedArqueo?.closed_at;
+  const selectedMode = getCashSessionAccessMode(selectedSession || selectedArqueo);
   const selectedDenominations = selectedArqueo?.denominations
     ? Object.entries(selectedArqueo.denominations)
       .filter(([, count]) => Number(count) > 0)
@@ -357,7 +385,13 @@ export default function CashHistory() {
                   </div>
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pl-1.5">
                     <span className={`text-[9px] font-semibold ${selected ? 'opacity-70' : 'text-[var(--mg-text-muted)]'}`}>
-                      Periodo {formatDate(arqueo.period_start)}
+                      {(() => {
+                        const rowSession = arqueo.cash_session_id ? sessionsById.get(arqueo.cash_session_id) : null;
+                        const rowIn = rowSession?.check_in_at || arqueo.period_start;
+                        const rowOut = rowSession?.check_out_at || arqueo.closed_at;
+                        const rowMode = getCashSessionAccessMode(rowSession || arqueo) === 'pc' ? 'PC' : 'Celular';
+                        return `${rowMode} · Entrada ${formatDate(rowIn)} · Salida ${formatDate(rowOut)}`;
+                      })()}
                       {arqueo.shift_label ? ` · Turno ${arqueo.shift_label} (${formatShiftRange({ start: arqueo.shift_start, end: arqueo.shift_end })})` : ''}
                     </span>
                     {selected ? (
@@ -395,6 +429,8 @@ export default function CashHistory() {
                     <span className="inline-flex items-center gap-1"><AppIcon name="equipo" size={12} /> Caja de {selectedArqueo.cashier_name || 'cajero no asignado'} · cerró {selectedArqueo.closed_by_name || 'Equipo'}</span>
                     <span className="h-1 w-1 rounded-full bg-current opacity-40" />
                     <span>{branchNames[selectedArqueo.branch_id] || 'Sucursal'}</span>
+                    <span className="h-1 w-1 rounded-full bg-current opacity-40" />
+                    <span>{selectedMode === 'pc' ? 'PC (Terminal)' : 'Celular (Google)'}</span>
                     {selectedArqueo.shift_label ? (
                       <>
                         <span className="h-1 w-1 rounded-full bg-current opacity-40" />
@@ -406,7 +442,7 @@ export default function CashHistory() {
                 <div className="flex flex-col items-start gap-2 sm:items-end">
                   <DifferenceBadge amount={selectedArqueo.difference} />
                   <span className="text-[10px] font-semibold text-[var(--mg-text-muted)]">
-                    Periodo: {formatDate(selectedArqueo.period_start)} – {formatDate(selectedArqueo.closed_at)}
+                    Entrada: {formatDate(selectedCheckIn)} · Salida: {formatDate(selectedCheckOut)} ({formatSessionDuration(selectedCheckIn, selectedCheckOut)})
                   </span>
                 </div>
               </div>

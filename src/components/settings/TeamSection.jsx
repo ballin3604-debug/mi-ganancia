@@ -373,7 +373,15 @@ function ActionButton({ icon, label, onClick, disabled, tone = 'neutral' }) {
   );
 }
 
-function MemberCard({ m, isCurrentUser, busy, now, onShift, onPerms, onEdit, onRole, onStatus, onRemove }) {
+function formatAttendanceStamp(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? '—'
+    : date.toLocaleString('es-BO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+function MemberCard({ m, isCurrentUser, busy, now, openSession, lastSession, onShift, onPerms, onEdit, onRole, onStatus, onRemove }) {
   const isSuspended = m.status === 'suspended';
   const status = getShiftStatus(m.shift, now);
   return (
@@ -429,6 +437,15 @@ function MemberCard({ m, isCurrentUser, busy, now, onShift, onPerms, onEdit, onR
                 : 'Fuera de turno'}
           </p>
         ) : null}
+        {openSession ? (
+          <p className="mt-1 text-[10px] font-black text-[var(--mg-success-text)]">
+            En caja · Entrada registrada: {formatAttendanceStamp(openSession.check_in_at || openSession.opened_at)}
+          </p>
+        ) : lastSession ? (
+          <p className="mt-1 text-[10px] font-semibold text-[var(--mg-text-muted)]">
+            Último registro · Entrada: {formatAttendanceStamp(lastSession.check_in_at || lastSession.opened_at)} · Salida: {formatAttendanceStamp(lastSession.check_out_at || lastSession.closed_at)}
+          </p>
+        ) : null}
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
@@ -455,6 +472,7 @@ function MemberCard({ m, isCurrentUser, busy, now, onShift, onPerms, onEdit, onR
 
 export function TeamSection({
   members = [],
+  cashSessions = [],
   membersLoading = false,
   roleUpdating = null,
   memberBusy = null,
@@ -794,6 +812,9 @@ export function TeamSection({
             {filtered.map((m) => {
               const isCurrentUser = m.id === user?.uid;
               const busy = roleUpdating === m.id || memberBusy === m.id;
+              const memberSessions = cashSessions.filter((s) => !s.local_cashier_id && s.cashier_id === m.id);
+              const openSession = memberSessions.find((s) => s.status === 'open') || null;
+              const lastSession = memberSessions.find((s) => s.status === 'closed') || null;
               return (
                 <MemberCard
                   key={m.id}
@@ -801,6 +822,8 @@ export function TeamSection({
                   isCurrentUser={isCurrentUser}
                   busy={busy}
                   now={now}
+                  openSession={openSession}
+                  lastSession={lastSession}
                   onShift={() => setShiftMember(m)}
                   onPerms={() => setPermMember(m)}
                   onEdit={() => setEditMember(m)}
