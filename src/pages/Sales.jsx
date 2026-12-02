@@ -49,6 +49,7 @@ import { ConfirmModal } from '../components/settings/ConfirmModal';
 import PaymentChangeModal from '../components/PaymentChangeModal';
 import CashierCashSessionPanel from '../components/CashierCashSessionPanel';
 import { canModifySaleByRole } from '../utils/saleWindow';
+import { canAccessSalesReport } from '../utils/salesReportAccess';
 
 function formatBs(amount) {
   return `Bs ${Number(amount || 0).toFixed(2)}`;
@@ -133,8 +134,12 @@ export default function Sales() {
     : searchParams.get('tab') === 'auditoria' ? 'auditoria'
     : searchParams.get('tab') === 'pedidos' ? 'pedidos'
     : searchParams.get('tab') === 'bitacora' ? 'bitacora' : 'venta';
+  // En restaurantes el reporte de ventas es solo para el dueño; el cajero no
+  // puede entrar ni por enlace directo (?tab=reporte).
+  const reportAllowed = canAccessSalesReport({ isRestaurantMode, isOwner });
   // Pedidos y bitácora son exclusivos del modo restaurante.
   const activeTab = ((requestedTab === 'pedidos' || requestedTab === 'bitacora') && !isRestaurantMode) ? 'venta'
+    : (requestedTab === 'reporte' && !reportAllowed) ? 'venta'
     : requestedTab;
   const [salesList, setSalesList] = useState([]);
   const [saleItemsList, setSaleItemsList] = useState([]);

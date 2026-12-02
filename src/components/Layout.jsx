@@ -91,7 +91,7 @@ const NAV_ITEMS = [
     children: [
       { to: '/ventas?tab=venta', label: 'Nueva Venta', key: 'sales-new' },
       { to: '/ventas?tab=pedidos', label: 'Pedidos', key: 'sales-orders', restaurantOnly: true },
-      { to: '/ventas?tab=reporte', label: 'Reporte de Ventas', key: 'sales-report' },
+      { to: '/ventas?tab=reporte', label: 'Reporte de Ventas', key: 'sales-report', restaurantOwnerOnly: true },
       { to: '/ventas?tab=bitacora', label: 'Bitácora de pedidos', key: 'sales-order-log', restaurantOnly: true },
     ],
   },
@@ -302,6 +302,7 @@ export default function Layout() {
           ...item,
           children: item.children.filter((child) => {
             if (child.restaurantOnly && !isRestaurantMode) return false;
+            if (child.restaurantOwnerOnly && isRestaurantMode && isCashier) return false;
             if (child.agencyOnly && !hasReceivables) return false;
             if (isRestaurantMode && (
               child.key === 'inventory-report'
