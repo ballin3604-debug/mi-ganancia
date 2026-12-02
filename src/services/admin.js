@@ -2,9 +2,8 @@ import { supabase, assertSupabase, isSupabaseConfigured } from './supabaseClient
 import { createJoinCode } from './cashier';
 import { generateUUID } from './localDb';
 import { getCategoryById, DEFAULT_CATEGORY_ID } from '../config/businessCategories';
-// Fuente única del UID admin (lee VITE_ADMIN_UID). Re-exportado aquí
-// por compatibilidad con imports existentes.
 export { ADMIN_UID, isAdmin } from '../config/admin';
+export { resetBusinessOperations } from './localReset';
 
 // ── Planes por negocio (solo admin, 2 botones: Pro/Premium) ──
 export async function getBusinessPlans() {

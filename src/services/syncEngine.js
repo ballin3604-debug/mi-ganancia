@@ -1,7 +1,7 @@
 import { assertSupabase, isSupabaseConfigured } from './supabaseClient';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config/environment';
 import { db, generateUUID } from './localDb';
-import { applyLocalDataReset } from './localReset';
+import { applyLocalDataReset, applyLocalOperationsReset } from './localReset';
 
 export function getDeviceId() {
   try {
@@ -1917,6 +1917,11 @@ export async function syncCacheFromServer(businessId) {
     } else if (settingsData) {
       const resetToken = settingsData.sector_config?.dataResetAt || settingsData.sector_config?.data_reset_at;
       if (resetToken && await applyLocalDataReset(businessId, resetToken)) {
+        if (typeof window !== 'undefined') window.location.reload();
+        return;
+      }
+      const opsResetToken = settingsData.sector_config?.operationsResetAt || settingsData.sector_config?.operations_reset_at;
+      if (opsResetToken && await applyLocalOperationsReset(businessId, opsResetToken)) {
         if (typeof window !== 'undefined') window.location.reload();
         return;
       }

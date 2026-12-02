@@ -4,8 +4,10 @@ import {
   getAllRequests, getAllBusinesses,
   approveRequest, rejectRequest,
   suspendBusiness, reactivateBusiness, deleteBusiness,
+  resetBusinessOperations,
   getBusinessPlans, setBusinessPlan, findDuplicateBusinessIds,
 } from '../services/admin';
+import { MASTER_OWNER_PASSWORD } from '../services/terminalSession';
 import { signOut } from '../services/auth';
 import {
   getMasterProducts, addMasterProduct, deleteMasterProduct,
@@ -364,6 +366,9 @@ export default function AdminPanel() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deletingBiz, setDeletingBiz] = useState(false);
+  const [resetTarget, setResetTarget] = useState(null);
+  const [resetConfirmText, setResetConfirmText] = useState('');
+  const [resettingBiz, setResettingBiz] = useState(false);
   const [bizPlans, setBizPlans] = useState({});
   const [planBusy, setPlanBusy] = useState('');
 
@@ -504,6 +509,31 @@ export default function AdminPanel() {
       alert(`No se pudo eliminar.\n\n${err?.message || err}`);
     } finally {
       setDeletingBiz(false);
+    }
+  }
+
+  function openReset(biz) {
+    setResetTarget(biz);
+    setResetConfirmText('');
+  }
+
+  async function handleResetConfirmed() {
+    if (!resetTarget) return;
+    const typed = resetConfirmText.trim();
+    if (typed !== (resetTarget.name || '').trim() && typed !== MASTER_OWNER_PASSWORD) return;
+    setResettingBiz(true);
+    try {
+      const targetName = resetTarget.name;
+      const res = await resetBusinessOperations(resetTarget.id);
+      setResetTarget(null);
+      setResetConfirmText('');
+      await fetchAll();
+      alert(`Negocio "${targetName}" reiniciado sin tocar el inventario. Nuevo código: ${res?.joinCode || '—'}.`);
+    } catch (err) {
+      console.error(err);
+      alert(`No se pudo reiniciar.\n\n${err?.message || err}`);
+    } finally {
+      setResettingBiz(false);
     }
   }
 
@@ -794,6 +824,13 @@ export default function AdminPanel() {
                     </button>
                     <button
                       type="button"
+                      onClick={() => openReset(biz)}
+                      className="w-full mt-2 bg-[var(--mg-gold-bg)] border-2 border-[var(--mg-gold-border)] text-[var(--mg-gold-text)] font-bold py-2.5 rounded-xl text-sm active:scale-95"
+                    >
+                      Reiniciar todo (menos inventario)
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => openDelete(biz)}
                       className="w-full mt-2 text-[var(--mg-danger)] font-semibold py-2 rounded-xl text-xs active:scale-95 hover:bg-[var(--mg-danger-bg)] transition-all"
                     >
@@ -1009,6 +1046,53 @@ export default function AdminPanel() {
                 className="flex-1 bg-[var(--mg-danger)] text-white font-bold py-3 rounded-2xl text-sm active:scale-95 disabled:opacity-40"
               >
                 {deletingBiz ? 'Eliminando...' : 'Sí, eliminar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {resetTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6" role="dialog" aria-modal="true" aria-label="Reiniciar negocio sin borrar inventario">
+          <div className="w-full max-w-sm space-y-4 rounded-3xl bg-[var(--mg-bg-surface)] p-6 shadow-[var(--mg-shadow-lg)]">
+            <div className="w-12 h-12 rounded-2xl bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)] flex items-center justify-center">
+              <AppIcon name="eliminar" size={24} />
+            </div>
+            <div>
+              <p className="font-black text-[var(--mg-text-primary)] text-base">
+                ¿Reiniciar "{resetTarget.name}"?
+              </p>
+              <p className="text-[13px] text-[var(--mg-text-secondary)] mt-1.5 leading-relaxed">
+                Se borrarán compras, ventas, pedidos, egresos, deudas, clientes, traslados, arqueos, cajas y cajeros (se genera código nuevo). Productos, stock y dueño quedan intactos.
+              </p>
+            </div>
+            <div>
+              <label className="text-xs font-bold text-[var(--mg-text-secondary)] block mb-1.5">
+                Escribe <span className="font-mono bg-[var(--mg-bg-elevated)] px-1.5 py-0.5 rounded">"{resetTarget.name}"</span> o tu clave maestra para confirmar
+              </label>
+              <input
+                type="text"
+                value={resetConfirmText}
+                onChange={(e) => setResetConfirmText(e.target.value)}
+                placeholder={resetTarget.name}
+                autoFocus
+                className="w-full border-2 border-[var(--mg-gold-border)] rounded-xl px-3.5 py-2.5 text-sm focus:outline-none"
+              />
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={() => { setResetTarget(null); setResetConfirmText(''); }}
+                disabled={resettingBiz}
+                className="flex-1 bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)] font-bold py-3 rounded-2xl text-sm active:scale-95 disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleResetConfirmed}
+                disabled={resettingBiz || (resetConfirmText.trim() !== (resetTarget.name || '').trim() && resetConfirmText.trim() !== MASTER_OWNER_PASSWORD)}
+                className="flex-1 bg-[var(--mg-gold)] text-white font-bold py-3 rounded-2xl text-sm active:scale-95 disabled:opacity-40"
+              >
+                {resettingBiz ? 'Reiniciando...' : 'Sí, reiniciar'}
               </button>
             </div>
           </div>

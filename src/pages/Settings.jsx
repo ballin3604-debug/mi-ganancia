@@ -6,6 +6,8 @@ import { useBusiness } from '../context/BusinessContext';
 import { saveBusinessSettings, renameBusiness, getBusinessSectorConfig } from '../services/businessSettings';
 import { useImageUpload } from '../hooks/useImageUpload';
 import { exportFullBackup } from '../services/backup';
+import { resetBusinessOperations } from '../services/localReset';
+import { verifyOwnerAccessPassword } from '../services/terminalSession';
 import { DEFAULT_CATEGORY_ID, BUSINESS_CATEGORIES, getCategoryById } from '../config/businessCategories';
 import { getReceiptFormat, setReceiptFormat, RECEIPT_FORMATS } from '../utils/receiptFormat';
 import { AppIcon } from '../components/icons';
@@ -141,6 +143,11 @@ export default function Settings() {
   const [saved, setSaved] = useState(false);
   const [backupLoading, setBackupLoading] = useState(false);
   const [backupMsg, setBackupMsg] = useState('');
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetError, setResetError] = useState('');
+  const [resettingOps, setResettingOps] = useState(false);
+  const [resetSuccessMsg, setResetSuccessMsg] = useState('');
 
   const logoRef = useRef(null);
   const qrRef = useRef(null);
@@ -219,6 +226,7 @@ export default function Settings() {
     scanner: 'escaner escáner scanner codigo barras camara lector activar desactivar',
     vista: 'vista previa ejemplo probar imprimir test',
     respaldo: 'respaldo copia seguridad exportar descargar json backup',
+    reiniciar: 'reiniciar resetear limpiar compras ventas usuarios arqueos cajas egresos deudas clientes inventario',
     admin: 'admin panel administracion',
     tema: 'tema apariencia colores oscuro claro gourmet clasico yuzen pastel rosa azul diseno diseño estilo',
   };
@@ -262,6 +270,39 @@ export default function Settings() {
       setBackupMsg(err.code === 'OFFLINE' ? '⚠️ ' + err.message : '⚠️ No se pudo generar el respaldo. Revisá tu conexión.');
     } finally {
       setBackupLoading(false);
+    }
+  }
+
+  function openResetModal() {
+    setResetPassword('');
+    setResetError('');
+    setShowResetModal(true);
+  }
+
+  async function handleConfirmResetOperations(e) {
+    e.preventDefault();
+    if (resettingOps) return;
+    setResetError('');
+    setResettingOps(true);
+    try {
+      const ownerPinConfig = settings?.sector_config?.terminalOwnerPin || settings?.sectorConfig?.terminalOwnerPin;
+      const ok = await verifyOwnerAccessPassword(resetPassword, ownerPinConfig);
+      if (!ok) {
+        setResetError('Contraseña de dueño o clave maestra incorrecta.');
+        return;
+      }
+      const res = await resetBusinessOperations(businessId);
+      refreshBusiness?.();
+      refreshSettings?.();
+      setShowResetModal(false);
+      setResetPassword('');
+      setResetSuccessMsg(
+        `✓ Reinicio listo: se borraron compras, ventas, egresos, deudas, arqueos, cajas y cajeros. Inventario conservado. Nuevo código de acceso: ${res?.joinCode || '—'}.`
+      );
+    } catch (err) {
+      setResetError(err?.message || 'No se pudo reiniciar el negocio.');
+    } finally {
+      setResettingOps(false);
     }
   }
 
@@ -539,7 +580,7 @@ export default function Settings() {
     ? ['formato', 'verqr', 'vista', 'pie'].some(visible)
     : true;
   const showDatos = isSearching
-    ? ['respaldo', 'admin'].some(visible)
+    ? ['respaldo', 'reiniciar', 'admin'].some(visible)
     : true;
   const showApariencia = visible('tema');
   const showOperacion = visible('scanner') || (isRestaurantMode && visible('stock'));
@@ -762,6 +803,33 @@ export default function Settings() {
             description="Tu información, siempre bajo tu control."
           >
             <Row id="respaldo" icon="respaldo" tint="bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]" title="Respaldo" value="Exportar .JSON" />
+            {(role === 'owner' || admin) && businessId && visible('reiniciar') && (
+              <div>
+                <button
+                  type="button"
+                  onClick={openResetModal}
+                  className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[72px] py-3 text-left active:bg-[var(--mg-bg-elevated)]"
+                >
+                  <IconBox icon="eliminar" tint="bg-[var(--mg-danger-bg)] text-[var(--mg-danger)]" />
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm font-bold leading-tight text-[var(--mg-danger)]">
+                      Reiniciar todo (conservar inventario)
+                    </span>
+                    <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">
+                      Borra compras, ventas, egresos, deudas, arqueos y cajeros; mantiene productos y stock
+                    </span>
+                  </span>
+                  <Chevron />
+                </button>
+              </div>
+            )}
+            {resetSuccessMsg && (
+              <div className="px-4 sm:px-5 py-3">
+                <p role="status" className="text-[11px] font-bold leading-snug rounded-lg px-2.5 py-2 border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]">
+                  {resetSuccessMsg}
+                </p>
+              </div>
+            )}
             {admin && visible('admin') && (
               <div>
                 <button type="button" onClick={() => navigate('/admin')} className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[72px] py-3 text-left active:bg-[var(--mg-bg-elevated)]">
@@ -875,6 +943,71 @@ export default function Settings() {
           feature={null}
           onClose={() => setShowPlans(false)}
         />
+      )}
+
+      {showResetModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Reiniciar todo menos inventario"
+          onClick={() => !resettingOps && setShowResetModal(false)}
+        >
+          <form
+            onSubmit={handleConfirmResetOperations}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-3xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--mg-danger-bg)] text-[var(--mg-danger)]">
+                <AppIcon name="eliminar" size={22} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-black text-[var(--mg-text-primary)]">
+                  Reiniciar todo (conservar inventario)
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--mg-text-muted)]">
+                  Se borrarán compras, ventas, pedidos, egresos, deudas, clientes, traslados, arqueos, sesiones de caja, cajeros e invitaciones, y se generará un código nuevo.
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-3.5 py-2.5 text-xs font-bold text-[var(--mg-success-text)]">
+              Tu inventario actual (productos, precios y stock por sucursal), sucursales y tu cuenta de dueño permanecen intactos.
+            </div>
+
+            <input
+              type="password"
+              value={resetPassword}
+              onChange={(e) => setResetPassword(e.target.value)}
+              placeholder="Contraseña de dueño o clave maestra"
+              autoFocus
+              className="mg-input min-h-[44px] !rounded-xl text-sm font-bold"
+            />
+
+            {resetError ? (
+              <p role="alert" className="text-xs font-bold text-[var(--mg-danger)]">{resetError}</p>
+            ) : null}
+
+            <div className="flex gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={resettingOps}
+                onClick={() => setShowResetModal(false)}
+                className="min-h-[44px] flex-1 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-xs font-black text-[var(--mg-text-secondary)] disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={resettingOps}
+                className="min-h-[44px] flex-1 rounded-2xl bg-[var(--mg-danger)] px-4 text-xs font-black text-white disabled:opacity-50"
+              >
+                {resettingOps ? 'Reiniciando…' : 'Sí, reiniciar datos'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* ── Vista previa (sheet) ── */}
