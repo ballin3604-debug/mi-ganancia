@@ -56,13 +56,29 @@ const REPORT_FILE_LABELS = {
 
 let excelModulePromise = null;
 
+function resolveExcelJSModule(mod) {
+  const candidates = [
+    mod?.default,
+    mod?.default?.default,
+    mod,
+    typeof window !== 'undefined' ? window.ExcelJS : null,
+    typeof globalThis !== 'undefined' ? globalThis.ExcelJS : null,
+  ];
+  return candidates.find((candidate) => candidate && typeof candidate.Workbook === 'function') || null;
+}
+
 function loadExcelJS() {
   if (!excelModulePromise) {
-    excelModulePromise = import('exceljs').then((mod) => {
-      const lib = mod?.default || mod;
-      if (!lib?.Workbook) throw new Error('No se pudo cargar el generador de Excel.');
-      return lib;
-    });
+    excelModulePromise = import('exceljs')
+      .then((mod) => {
+        const lib = resolveExcelJSModule(mod);
+        if (!lib) throw new Error('No se pudo cargar el generador de Excel.');
+        return lib;
+      })
+      .catch((error) => {
+        excelModulePromise = null;
+        throw error;
+      });
   }
   return excelModulePromise;
 }
@@ -810,9 +826,11 @@ async function downloadWorkbook(workbook, fileName) {
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;
+  link.rel = 'noopener';
+  link.style.display = 'none';
   document.body.appendChild(link);
   link.click();
-  document.body.removeChild(link);
+  if (link.parentNode) link.parentNode.removeChild(link);
   setTimeout(() => URL.revokeObjectURL(url), 4000);
   return fileName;
 }
@@ -1862,7 +1880,30 @@ async function buildContext(businessId, options) {
   };
 }
 
-export async function getExcelReportSummary(businessId, options = {}) {
+function normalizeReportCall(businessIdOrOptions, options = {}) {
+  if (businessIdOrOptions && typeof businessIdOrOptions === 'object' && !Array.isArray(businessIdOrOptions)) {
+    const merged = { ...businessIdOrOptions, ...(options && typeof options === 'object' ? options : {}) };
+    const resolvedId = typeof merged.businessId === 'string' ? merged.businessId.trim() : merged.businessId;
+    return {
+      businessId: resolvedId || '',
+      options: {
+        ...merged,
+        kind: merged.kind || merged.book || 'full',
+      },
+    };
+  }
+  const safeOptions = options && typeof options === 'object' ? { ...options } : {};
+  return {
+    businessId: typeof businessIdOrOptions === 'string' ? businessIdOrOptions.trim() : (businessIdOrOptions || ''),
+    options: {
+      ...safeOptions,
+      kind: safeOptions.kind || safeOptions.book || 'full',
+    },
+  };
+}
+
+export async function getExcelReportSummary(businessIdOrOptions, options = {}) {
+  const { businessId, options: normalizedOptions } = normalizeReportCall(businessIdOrOptions, options);
   if (!businessId) {
     return {
       salesCount: 0,
@@ -1878,12 +1919,12 @@ export async function getExcelReportSummary(businessId, options = {}) {
       pendingDebt: 0,
     };
   }
-  const range = options.range || 'month';
-  const now = options.now instanceof Date ? options.now : new Date();
+  const range = normalizedOptions.range || 'month';
+  const now = normalizedOptions.now instanceof Date ? normalizedOptions.now : new Date();
   const { start, end } = getRangeBounds(range, now);
-  const branches = await loadBranches(businessId, options.branches);
+  const branches = await loadBranches(businessId, normalizedOptions.branches);
   const mainBranchId = resolveMainBranchId(branches);
-  const branchId = options.branchId || null;
+  const branchId = normalizedOptions.branchId || null;
 
   const [allSales, allItems, products, allExpenses, allDebts] = await Promise.all([
     getSales(businessId),
@@ -1925,11 +1966,12 @@ export async function getExcelReportSummary(businessId, options = {}) {
   };
 }
 
-export async function exportRestaurantExcelReport(businessId, options = {}) {
+export async function exportRestaurantExcelReport(businessIdOrOptions, options = {}) {
+  const { businessId, options: normalizedOptions } = normalizeReportCall(businessIdOrOptions, options);
   if (!businessId) throw new Error('No se encontró el negocio para generar el reporte.');
-  const kind = options.kind || 'full';
+  const kind = normalizedOptions.kind || 'full';
   const ExcelJS = await loadExcelJS();
-  const ctx = await buildContext(businessId, { ...options, kind });
+  const ctx = await buildContext(businessId, { ...normalizedOptions, kind });
   const workbook = createWorkbook(ExcelJS, ctx.businessName, ctx.generatedAt);
 
   if (kind === 'full') {
