@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { TerminalContext } from '../context/TerminalContext';
 
@@ -89,9 +89,27 @@ describe('CashierHome', () => {
     expect(screen.getByText('Artículos vendidos')).toBeTruthy();
     expect(screen.getByText('9')).toBeTruthy();
     expect(screen.getByText('Lo que más vendiste hoy')).toBeTruthy();
-    expect(screen.getByText('1. Hielo')).toBeTruthy();
-    expect(screen.getByText('7 uds')).toBeTruthy();
+    const topSection = screen.getByText('Lo que más vendiste hoy').closest('section');
+    const topItem = within(topSection).getByText('Hielo').closest('li');
+    expect(topItem.textContent).toContain('1.');
+    expect(topItem.textContent).toContain('7 uds');
     expect(screen.getByText(/Por acabarse \(1\)/)).toBeTruthy();
+    expect(screen.queryByText('Pedidos de hoy')).toBeNull();
+  });
+
+  it('muestra el resumen de pedidos cuando la sucursal es restaurante', () => {
+    renderHome({
+      showOrderChanges: true,
+      orderSales: [
+        { id: 'o1', status: 'completed' },
+        { id: 'o2', status: 'cancelled' },
+      ],
+    });
+
+    expect(screen.getByText('Pedidos de hoy')).toBeTruthy();
+    expect(screen.getByText('Regulares')).toBeTruthy();
+    expect(screen.getByText('Cancelados')).toBeTruthy();
+    expect(screen.getByText('Ver bitácora')).toBeTruthy();
   });
 
   it('mantiene el estado de turno para cajero móvil sin turno asignado', () => {
