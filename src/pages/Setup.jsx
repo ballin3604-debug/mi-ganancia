@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { submitRequest } from '../services/admin';
 import { createUserAndBusiness, signOut } from '../services/auth';
-import { joinBusinessWithCode, findInviteForEmail } from '../services/cashier';
+import { joinBusinessWithCode, findInviteForEmail, lookupJoinCode } from '../services/cashier';
+import { capturePendingJoinCode, clearPendingJoinCode, getPendingJoinCode } from '../utils/mobileAccess';
 import { BUSINESS_CATEGORIES, DEFAULT_CATEGORY_ID } from '../config/businessCategories';
 import {
   Store,
@@ -104,7 +105,7 @@ function ModeSelector({ onSelect, error = '' }) {
 // ── Join with code form ───────────────────────────────────────────────────────
 function JoinWithCode({ user, onBack }) {
   const { completeSetup } = useAuth();
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(() => getPendingJoinCode() || '');
   const initialName = (user?.displayName && !user.displayName.includes('@') && !user.displayName.startsWith('+') ? user.displayName : '').split(' ');
   const [firstName, setFirstName] = useState(initialName[0] || '');
   const [lastName, setLastName] = useState(initialName.slice(1).join(' ') || '');
@@ -115,6 +116,12 @@ function JoinWithCode({ user, onBack }) {
 
   useEffect(() => {
     let alive = true;
+    const pending = getPendingJoinCode();
+    if (pending.length >= 6) {
+      lookupJoinCode(pending).then((inv) => {
+        if (alive && inv) setFoundInvite(inv);
+      }).catch(() => {});
+    }
     findInviteForEmail(user?.email).then((inv) => {
       if (!alive || !inv) return;
       setFoundInvite(inv);
@@ -123,7 +130,7 @@ function JoinWithCode({ user, onBack }) {
     return () => { alive = false; };
   }, [user?.email]);
 
-  const canSubmit = code.trim().length >= 6 && firstName.trim() && lastName.trim() && birthdate && !loading;
+  const canSubmit = code.trim().length >= 6 && firstName.trim() && lastName.trim() && !loading;
 
   async function handleJoin(e) {
     e.preventDefault();
@@ -133,6 +140,7 @@ function JoinWithCode({ user, onBack }) {
     try {
       const fullName = `${firstName.trim()} ${lastName.trim()}`.replace(/\s+/g, ' ');
       const { businessId, role, displayName } = await joinBusinessWithCode(user, code.trim(), fullName, { birthdate });
+      clearPendingJoinCode();
       completeSetup(businessId, role, displayName);
     } catch (err) {
       setError(err.message || 'Código inválido. Verifica y vuelve a intentar.');
@@ -209,14 +217,13 @@ function JoinWithCode({ user, onBack }) {
 
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-[#252a27]">
-              Fecha de nacimiento *
+              Fecha de nacimiento (opcional)
             </label>
             <input
               type="date"
               value={birthdate}
               onChange={(e) => setBirthdate(e.target.value)}
               className="h-[52px] w-full rounded-[14px] border border-[#d4dad6] bg-white px-3.5 text-[15px] text-[#18201b] outline-none transition focus:border-[#168266] focus:ring-4 focus:ring-[#168266]/10"
-              required
             />
           </div>
 
@@ -315,7 +322,7 @@ function CategoryPicker({ selected, onSelect }) {
 // ── Main Setup component ──────────────────────────────────────────────────────
 export default function Setup({ isAdmin = false }) {
   const { user, setRequestSent, completeSetup, refreshSession } = useAuth();
-  const [mode, setMode] = useState(isAdmin ? 'new' : null);
+  const [mode, setMode] = useState(() => (isAdmin ? 'new' : (capturePendingJoinCode() ? 'join' : null)));
   const [businessName, setBusinessName] = useState('');
   const [businessCategory, setBusinessCategory] = useState(DEFAULT_CATEGORY_ID);
   const [loading, setLoading] = useState(false);

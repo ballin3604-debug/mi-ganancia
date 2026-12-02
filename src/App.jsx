@@ -1,7 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
+import { useBusiness } from './context/BusinessContext';
 import { useTerminal } from './context/TerminalContext';
+import { signOut } from './services/auth';
+import MobileCashierBlockedScreen from './components/MobileCashierBlockedScreen';
+import { getShiftStatus } from './utils/shifts';
+import { capturePendingJoinCode, evaluateMobileCashierAccess } from './utils/mobileAccess';
 import { isSupabaseConfigured, supabaseConfigError } from './services/supabaseClient';
 import Layout from './components/Layout';
 import Login from './pages/Login';
@@ -118,9 +123,11 @@ export default function App() {
     );
   }
 
-  const { user, loading, needsSetup, userStatus, admin, businessId, isLocalCashier } = useAuth();
+  const { user, loading, needsSetup, userStatus, admin, businessId, role, isLocalCashier, memberShift, refreshSession } = useAuth();
+  const { business, sectorConfig, refreshBusiness } = useBusiness();
   const { desktopAllowed, isDeviceAuthorizedFor } = useTerminal();
   const terminalGateActive = !!(desktopAllowed && businessId && isDeviceAuthorizedFor(businessId) && !isLocalCashier);
+  const [refreshingAccess, setRefreshingAccess] = useState(false);
   const navigate = useNavigate();
   const [showSplash, setShowSplash] = useState(!splashShown.done);
 
@@ -129,6 +136,7 @@ export default function App() {
   // Al pulsar "Comenzar" o "Saltar", avanza a la pantalla de Login en esta pestaña.
   const [preloginDismissed, setPreloginDismissed] = useState(() => {
     try {
+      if (capturePendingJoinCode()) return true;
       return sessionStorage.getItem('mg_prelogin_dismissed') === '1';
     } catch {
       return false;
@@ -232,9 +240,8 @@ export default function App() {
         <>
           <UpdateBanner />
           <Routes>
-            <Route path="/terminal" element={isLocalCashier ? <Navigate to="/ventas" replace /> : <Terminal />} />
             {admin && <Route path="/admin" element={<AdminPanel />} />}
-            <Route path="/terminal" element={<Terminal />} />
+            <Route path="/terminal" element={isLocalCashier ? <Navigate to="/ventas" replace /> : <Terminal />} />
             <Route path="*" element={<Navigate to="/terminal" replace />} />
           </Routes>
         </>
@@ -288,11 +295,41 @@ export default function App() {
       return <Onboarding onFinish={handleBusinessOnboardingFinish} />;
     }
 
+    const shiftStatus = memberShift ? getShiftStatus(memberShift, new Date()) : null;
+    const mobileAccess = evaluateMobileCashierAccess({
+      role,
+      isLocalCashier,
+      admin,
+      mobileAccessMode: sectorConfig?.mobileCashierAccess,
+      memberShift,
+      isShiftActive: !!shiftStatus?.active,
+    });
+    if (!mobileAccess.allowed) {
+      return (
+        <MobileCashierBlockedScreen
+          reason={mobileAccess.reason}
+          businessName={business?.name}
+          memberShift={memberShift}
+          refreshing={refreshingAccess}
+          onRefresh={async () => {
+            setRefreshingAccess(true);
+            try {
+              await Promise.all([refreshSession(), refreshBusiness()]);
+            } finally {
+              setRefreshingAccess(false);
+            }
+          }}
+          onSignOut={() => signOut()}
+        />
+      );
+    }
+
     // 9. Usuario activo regular
     return (
       <>
         <UpdateBanner />
         <Routes>
+          <Route path="/terminal" element={isLocalCashier ? <Navigate to="/ventas" replace /> : <Terminal />} />
           <Route path="/" element={<Layout />}>
             <Route index element={<Dashboard />} />
             <Route path="ventas" element={<Sales />} />

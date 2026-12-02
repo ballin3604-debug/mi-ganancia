@@ -3,6 +3,7 @@ import { AppIcon } from '../icons';
 import { useBranches } from '../../context/BranchContext';
 import { MEMBER_PERMISSIONS, DEFAULT_CASHIER_PERMISSIONS, maxMembersForPlan } from '../../services/cashier';
 import { ConfirmModal } from './ConfirmModal';
+import { buildJoinLink, buildWhatsAppJoinUrl } from '../../utils/mobileAccess';
 import {
   DEFAULT_SHIFT_DAYS,
   SHIFT_PRESETS,
@@ -498,6 +499,7 @@ export function TeamSection({
   const [permMember, setPermMember] = useState(null);
   const [editMember, setEditMember] = useState(null);
   const [shiftMember, setShiftMember] = useState(null);
+  const [copiedKey, setCopiedKey] = useState('');
   const [now, setNow] = useState(() => new Date());
   const { branches } = useBranches();
 
@@ -558,6 +560,17 @@ export function TeamSection({
     else if (confirmModal.type === 'remove') onRemoveMember(confirmModal.data);
     setConfirmModal({ isOpen: false, type: null, data: null, title: '', message: '', danger: false });
   };
+
+  async function copyText(key, value) {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey((prev) => (prev === key ? '' : prev)), 2000);
+    } catch {
+      alert(value);
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -802,10 +815,87 @@ export function TeamSection({
       </div>
 
       <div className="bg-[var(--mg-bg-surface)] rounded-[22px] border border-[var(--mg-border)] overflow-hidden shadow-xs">
+        <div className="p-4 border-b border-[var(--mg-separator)] flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="font-black text-[var(--mg-text-primary)] text-sm">Código rápido para cajeros (Google / móvil)</p>
+            <p className="text-[11px] text-[var(--mg-text-muted)]">Comparte el enlace o código para que el cajero entre desde su celular con su cuenta de Google.</p>
+          </div>
+          {joinCode ? (
+            <button
+              type="button"
+              onClick={() => setConfirmModal({
+                isOpen: true,
+                type: 'joinCode',
+                data: null,
+                title: '¿Generar nuevo código?',
+                message: 'El código anterior dejará de funcionar para nuevas vinculaciones. Los cajeros ya activos no pierden su acceso.',
+                danger: false,
+              })}
+              disabled={codeLoading}
+              className="rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-3 py-1.5 text-[11px] font-black text-[var(--mg-text-secondary)] disabled:opacity-50"
+            >
+              Regenerar código
+            </button>
+          ) : null}
+        </div>
+        <div className="p-4 flex flex-wrap items-center justify-between gap-3">
+          {joinCode ? (
+            <>
+              <div className="flex items-center gap-3">
+                <span className="rounded-xl border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] px-4 py-2 font-mono text-lg font-black tracking-[0.2em] text-[var(--mg-brand-text)]">
+                  {joinCode}
+                </span>
+                <div className="text-[11px] font-semibold text-[var(--mg-text-muted)]">
+                  <p>Rol al ingresar: <strong className="text-[var(--mg-text-primary)]">Cajero</strong></p>
+                  <p>Enlace directo listo para enviar.</p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onCopyCode?.()}
+                  className="min-h-[38px] rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-3 text-xs font-black text-[var(--mg-text-primary)]"
+                >
+                  {codeCopied ? 'Código copiado' : 'Copiar código'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => copyText('join-link', buildJoinLink(joinCode))}
+                  className="min-h-[38px] rounded-xl border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] px-3 text-xs font-black text-[var(--mg-brand-text)]"
+                >
+                  {copiedKey === 'join-link' ? 'Enlace copiado' : 'Copiar enlace'}
+                </button>
+                <a
+                  href={buildWhatsAppJoinUrl({ businessName, code: joinCode, role: 'cashier' })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[38px] items-center rounded-xl bg-[var(--mg-success)] px-3.5 text-xs font-black text-white"
+                >
+                  WhatsApp
+                </a>
+              </div>
+            </>
+          ) : (
+            <div className="flex w-full flex-wrap items-center justify-between gap-3">
+              <p className="text-xs font-semibold text-[var(--mg-text-muted)]">Aún no hay código activo para vinculación rápida.</p>
+              <button
+                type="button"
+                onClick={onRegenerateCode}
+                disabled={codeLoading}
+                className="min-h-[40px] rounded-xl bg-[var(--mg-brand)] px-4 text-xs font-black text-[var(--mg-brand-contrast)] disabled:opacity-50"
+              >
+                {codeLoading ? 'Generando…' : 'Generar código de cajeros'}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="bg-[var(--mg-bg-surface)] rounded-[22px] border border-[var(--mg-border)] overflow-hidden shadow-xs">
         <div className="p-4 border-b border-[var(--mg-separator)] flex items-center justify-between gap-2">
           <div>
             <p className="font-black text-[var(--mg-text-primary)] text-sm">Invitar por Correo Electrónico</p>
-            <p className="text-[11px] text-[var(--mg-text-muted)]">Al iniciar sesión en la app con este correo, se vincula automáticamente sin ingresar código.</p>
+            <p className="text-[11px] text-[var(--mg-text-muted)]">Al iniciar sesión en la app con este correo Google, se vincula automáticamente sin ingresar código.</p>
           </div>
           <span className="text-[10px] font-bold text-[var(--mg-text-muted)] bg-[var(--mg-bg-elevated)] px-2 py-1 rounded-lg shrink-0">Revocable siempre</span>
         </div>
@@ -832,6 +922,58 @@ export function TeamSection({
             </button>
           </div>
         </form>
+        {emailInvites.length > 0 ? (
+          <div className="border-t border-[var(--mg-separator)] divide-y divide-[var(--mg-separator)]">
+            {emailInvites.map((inv) => (
+              <div key={inv.code} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-[var(--mg-text-primary)] truncate">{inv.email}</span>
+                    <span className="rounded-md bg-[var(--mg-bg-elevated)] px-2 py-0.5 font-mono text-[10px] font-black text-[var(--mg-text-secondary)]">{inv.code}</span>
+                    <RoleBadge role={inv.role} />
+                  </div>
+                  {inv.expiresAt ? (
+                    <p className="mt-0.5 text-[10px] font-medium text-[var(--mg-text-muted)]">
+                      Vence: {new Date(inv.expiresAt).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })}
+                    </p>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => copyText(inv.code, buildJoinLink(inv.code))}
+                    className="rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-2.5 py-1 text-[10px] font-black text-[var(--mg-text-secondary)]"
+                  >
+                    {copiedKey === inv.code ? 'Copiado' : 'Copiar link'}
+                  </button>
+                  <a
+                    href={buildWhatsAppJoinUrl({ businessName, code: inv.code, role: inv.role })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-lg bg-[var(--mg-success)] px-2.5 py-1 text-[10px] font-black text-white"
+                  >
+                    WhatsApp
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => onResendInvite?.(inv)}
+                    disabled={memberBusy === 'invite'}
+                    className="rounded-lg border border-[var(--mg-border)] px-2.5 py-1 text-[10px] font-black text-[var(--mg-text-secondary)]"
+                  >
+                    Reenviar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onRevokeInvite?.(inv.code)}
+                    className="rounded-lg border border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] px-2.5 py-1 text-[10px] font-black text-[var(--mg-danger)]"
+                  >
+                    Revocar
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
       </div>
       {toast && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-6 pointer-events-none">

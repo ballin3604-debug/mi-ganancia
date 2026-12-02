@@ -119,8 +119,19 @@ export function BusinessProvider({ children }) {
       }
     })();
 
+    const handleCacheSynced = async (event) => {
+      if (event?.detail?.businessId !== businessId || ignore) return;
+      try {
+        const fresh = await db.business_settings.get(businessId);
+        if (fresh && !ignore) setSettings(normalizeSettings(fresh));
+      } catch {
+      }
+    };
+    window.addEventListener('tuganancia-cache-synced', handleCacheSynced);
+
     return () => {
       ignore = true;
+      window.removeEventListener('tuganancia-cache-synced', handleCacheSynced);
     };
   }, [businessId]);
 
@@ -135,7 +146,13 @@ export function BusinessProvider({ children }) {
       return;
     }
     try {
-      const res = await supabase.from('businesses').select('*').eq('id', businessId).single();
+      const [res, freshSettings] = await Promise.all([
+        supabase.from('businesses').select('*').eq('id', businessId).single(),
+        getBusinessSettings(businessId, { forceServer: true }).catch(() => null),
+      ]);
+      if (freshSettings) {
+        setSettings(normalizeSettings(freshSettings));
+      }
       if (res.error) {
         console.error('BusinessContext refreshBusiness: no se pudo recargar el negocio:', res.error);
         return;

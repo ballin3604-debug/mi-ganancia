@@ -17,6 +17,7 @@ import {
   isDesktopTerminalDevice,
   setPendingTerminalAuthorize,
 } from '../services/terminalSession';
+import { capturePendingJoinCode } from '../utils/mobileAccess';
 
 function traducirError(message = '') {
   const msg = message.toLowerCase();
@@ -90,6 +91,7 @@ export default function Login({ onShowOnboarding } = {}) {
   const [otpLoading, setOtpLoading] = useState(false);
   const [resending, setResending] = useState(false);
 
+  const [pendingJoinCode] = useState(() => capturePendingJoinCode() || '');
   const isRegister = mode === 'register';
   const isReset = mode === 'reset';
   const isPhone = authMethod === 'phone' && !isReset;
@@ -328,6 +330,13 @@ export default function Login({ onShowOnboarding } = {}) {
                 : 'Un espacio sencillo para tener las cuentas claras y tu negocio al día.'}
           </p>
         </div>
+
+        {pendingJoinCode && !isReset && (
+          <div role="status" className="mb-5 rounded-2xl border border-[#b9dbc8] bg-[#eef7f1] px-4 py-3 text-xs text-[#114233]">
+            <p className="font-bold">Invitación a equipo ({pendingJoinCode})</p>
+            <p className="mt-0.5 leading-relaxed text-[#25634f]">Inicia sesión con Google o tu cuenta para unirte como cajero.</p>
+          </div>
+        )}
 
         {!isSupabaseConfigured && (
           <div role="alert" className="mb-5 flex items-start gap-2 rounded-xl border border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] px-3.5 py-2.5">
@@ -577,7 +586,7 @@ export default function Login({ onShowOnboarding } = {}) {
               )}
             </button>
 
-            {!isRegister && isDesktopTerminalDevice() && (
+            {!isRegister && !pendingJoinCode && isDesktopTerminalDevice() && (
               <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-2xl border border-[#dfe7e2] bg-[#f6faf7] px-3.5 py-3 text-left transition hover:border-[#b7d3c3]">
                 <input
                   type="checkbox"

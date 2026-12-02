@@ -1,0 +1,147 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { updateBusinessSectorConfig } from '../services/businessSettings';
+
+const state = vi.hoisted(() => ({
+  sectorConfig: {},
+  refreshSettings: vi.fn((next) => {
+    state.sectorConfig = next?.sector_config || next?.sectorConfig || state.sectorConfig;
+  }),
+  localCashiers: [
+    { id: 'lc-1', displayName: 'Carlos', roleLabel: 'Cajero Principal', username: 'carlos', active: true },
+  ],
+  members: [
+    { id: 'u-owner', businessId: 'b1', displayName: 'Dueño', email: 'dueno@test.com', role: 'owner', status: 'active' },
+    { id: 'u-mob', businessId: 'b1', displayName: 'María Móvil', email: 'maria@gmail.com', role: 'cashier', status: 'active' },
+  ],
+  invites: [
+    { code: 'INV999', email: 'pedro@gmail.com', role: 'cashier', expiresAt: '2026-12-10T00:00:00.000Z' },
+  ],
+}));
+
+vi.mock('../context/AuthContext', () => ({
+  useAuth: () => ({ businessId: 'b1', user: { uid: 'u-owner' }, sellerName: 'Dueño', updateOwnRole: vi.fn() }),
+}));
+
+vi.mock('../context/BusinessContext', () => ({
+  useBusiness: () => ({
+    business: { id: 'b1', name: 'Mi Negocio', join_code: 'TIE123' },
+    settings: { sector_config: state.sectorConfig, sectorConfig: state.sectorConfig },
+    refreshSettings: state.refreshSettings,
+    refreshBusiness: vi.fn(),
+  }),
+}));
+
+vi.mock('../context/BranchContext', () => ({
+  useBranches: () => ({
+    branches: [{ id: 'br-1', name: 'Sucursal 1', isMain: true }],
+    activeBranch: { id: 'br-1', name: 'Sucursal 1', isMain: true },
+    activeBranchId: 'br-1',
+    selectBranch: vi.fn(),
+  }),
+}));
+
+vi.mock('../context/TerminalContext', () => ({
+  useTerminal: () => ({
+    isDeviceAuthorizedFor: () => false,
+    authorizeDevice: vi.fn(),
+    unauthorizeDevice: vi.fn(),
+  }),
+}));
+
+vi.mock('../hooks/usePlan', () => ({
+  usePlan: () => ({ planId: 'pro', plan: { name: 'Pro', maxUsers: 5 } }),
+}));
+
+vi.mock('../services/localCashiers', () => ({
+  getLocalCashiers: vi.fn(async () => state.localCashiers),
+  subscribeLocalCashiers: vi.fn((_, cb) => {
+    cb(state.localCashiers);
+    return () => {};
+  }),
+  createLocalCashier: vi.fn(),
+  updateLocalCashier: vi.fn(),
+  setLocalCashierActive: vi.fn(),
+  hashLocalSecret: vi.fn(),
+}));
+
+vi.mock('../services/cashier', () => ({
+  MEMBER_PERMISSIONS: [{ id: 'cobrar', name: 'Cobrar', description: '', locked: true }],
+  DEFAULT_CASHIER_PERMISSIONS: ['cobrar'],
+  maxMembersForPlan: () => 5,
+  getBusinessMembers: vi.fn(async () => state.members),
+  listInvites: vi.fn(async () => state.invites),
+  regenerateJoinCode: vi.fn(async () => 'NEW999'),
+  regenerateOwnerCode: vi.fn(async () => 'OWN999'),
+  createOwnerCode: vi.fn(async () => 'OWN999'),
+  updateMemberRole: vi.fn(),
+  createInviteCode: vi.fn(),
+  revokeInvite: vi.fn(),
+  setMemberStatus: vi.fn(),
+  removeMember: vi.fn(),
+  updateMemberPermissions: vi.fn(),
+  updateMemberBranches: vi.fn(),
+  updateMemberName: vi.fn(),
+  updateMemberShift: vi.fn(),
+  clearMemberShift: vi.fn(),
+}));
+
+vi.mock('../services/businessSettings', () => ({
+  registerAuthorizedTerminalDevice: vi.fn(async () => []),
+  revokeAuthorizedTerminalDevice: vi.fn(async () => []),
+  updateBusinessSectorConfig: vi.fn(async (_, updater) => {
+    const next = typeof updater === 'function' ? updater(state.sectorConfig) : { ...state.sectorConfig, ...updater };
+    state.sectorConfig = next;
+    return next;
+  }),
+}));
+
+vi.mock('../services/cashRegister', () => ({
+  getCashSessions: vi.fn(async () => []),
+  subscribeCashSessions: vi.fn((_, cb) => {
+    cb([]);
+    return () => {};
+  }),
+  openCashSession: vi.fn(),
+}));
+
+const { default: Team } = await import('./Team');
+
+function renderTeam(route = '/equipo') {
+  return render(
+    <MemoryRouter initialEntries={[route]}>
+      <Team />
+    </MemoryRouter>
+  );
+}
+
+describe('Team (Cajeros solo PC y Cajeros en Móvil Google)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.sectorConfig = {};
+  });
+
+  it('mantiene cajeros solo PC y permite alternar a cajeros por móvil Google para controlar cuándo entran', async () => {
+    renderTeam();
+
+    await waitFor(() => {
+      expect(screen.getByText('Carlos (Cajero Principal)')).toBeTruthy();
+    });
+    expect(screen.getByText('Autorizar PC y abrir Acceso de Cajeros')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Cajeros en Móvil \(Google\)/i }));
+
+    expect(screen.getByText('¿Cuándo pueden entrar tus cajeros desde su móvil?')).toBeTruthy();
+    expect(screen.getByText('María Móvil')).toBeTruthy();
+    expect(screen.getByText('pedro@gmail.com')).toBeTruthy();
+    expect(screen.getByText('TIE123')).toBeTruthy();
+
+    fireEvent.click(screen.getByText('Solo en su turno'));
+
+    await waitFor(() => {
+      expect(updateBusinessSectorConfig).toHaveBeenCalledTimes(1);
+    });
+    expect(state.sectorConfig.mobileCashierAccess).toBe('shift_only');
+  });
+});

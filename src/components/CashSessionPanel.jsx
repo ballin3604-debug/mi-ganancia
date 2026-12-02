@@ -220,7 +220,25 @@ export default function CashSessionPanel({ members = [] }) {
                 </select>
               </label>
               <label className="block min-w-0">
-                <span className="mb-1 block text-[9px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Fondo inicial (Bs)</span>
+                <span className="mb-1 flex items-center justify-between gap-2 text-[9px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">
+                  <span>Fondo inicial (Bs)</span>
+                  <span className="flex items-center gap-1">
+                    {['0', '200'].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setOpeningCash(preset)}
+                        className={`rounded-md px-1.5 py-0.5 text-[9px] font-black ${
+                          String(openingCash).trim() === preset
+                            ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]'
+                            : 'bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)]'
+                        }`}
+                      >
+                        Bs {preset}
+                      </button>
+                    ))}
+                  </span>
+                </span>
                 <input type="number" min="0" step="0.01" value={openingCash} onChange={(event) => setOpeningCash(event.target.value)} className="mg-input min-h-[42px] !rounded-xl py-2 text-sm font-black tabular-nums" />
               </label>
               <button type="button" onClick={handleOpenCash} disabled={saving || !activeBranchId || !selectedCashier || shiftBlocked} className="mg-orders-tile inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-4 text-xs font-black text-[var(--mg-brand-contrast)] transition-all hover:brightness-110 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50">

@@ -3,10 +3,9 @@ import { enqueueOperation } from './syncEngine';
 import { supabase, assertSupabase, isSupabaseConfigured } from './supabaseClient';
 import { getSectorConfig } from '../config/sectorConfig';
 
-export async function getBusinessSettings(businessId) {
-  // Read local first
+export async function getBusinessSettings(businessId, { forceServer = false } = {}) {
   const local = await db.business_settings.get(businessId);
-  if (local && local._fullySynced === true) {
+  if (!forceServer && local && local._fullySynced === true) {
     return local;
   }
 
