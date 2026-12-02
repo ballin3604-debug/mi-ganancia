@@ -1,10 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { updateBusinessSectorConfig } from '../services/businessSettings';
 
 const state = vi.hoisted(() => ({
   sectorConfig: {},
+  authorized: false,
+  accountRole: 'owner',
+  isLocalCashier: false,
+  unauthorizeDevice: vi.fn(),
+  authorizeDevice: vi.fn(),
   refreshSettings: vi.fn((next) => {
     state.sectorConfig = next?.sector_config || next?.sectorConfig || state.sectorConfig;
   }),
@@ -21,7 +26,15 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('../context/AuthContext', () => ({
-  useAuth: () => ({ businessId: 'b1', user: { uid: 'u-owner' }, sellerName: 'Dueño', updateOwnRole: vi.fn() }),
+  useAuth: () => ({
+    businessId: 'b1',
+    user: { uid: 'u-owner' },
+    sellerName: 'Dueño',
+    accountRole: state.accountRole,
+    role: state.accountRole,
+    isLocalCashier: state.isLocalCashier,
+    updateOwnRole: vi.fn(),
+  }),
 }));
 
 vi.mock('../context/BusinessContext', () => ({
@@ -44,9 +57,9 @@ vi.mock('../context/BranchContext', () => ({
 
 vi.mock('../context/TerminalContext', () => ({
   useTerminal: () => ({
-    isDeviceAuthorizedFor: () => false,
-    authorizeDevice: vi.fn(),
-    unauthorizeDevice: vi.fn(),
+    isDeviceAuthorizedFor: () => state.authorized,
+    authorizeDevice: state.authorizeDevice,
+    unauthorizeDevice: state.unauthorizeDevice,
   }),
 }));
 
@@ -120,6 +133,9 @@ describe('Team (Cajeros solo PC y Cajeros en Móvil Google)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.sectorConfig = {};
+    state.authorized = false;
+    state.accountRole = 'owner';
+    state.isLocalCashier = false;
   });
 
   it('mantiene cajeros solo PC y permite alternar a cajeros por móvil Google para controlar cuándo entran', async () => {
@@ -143,5 +159,32 @@ describe('Team (Cajeros solo PC y Cajeros en Móvil Google)', () => {
       expect(updateBusinessSectorConfig).toHaveBeenCalledTimes(1);
     });
     expect(state.sectorConfig.mobileCashierAccess).toBe('shift_only');
+  });
+
+  it('solo el dueño puede desautorizar PC desde Equipo confirmando su contraseña (sin recordar contraseñas)', async () => {
+    state.authorized = true;
+    renderTeam();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar autorización de esta PC' }));
+    const dialog = screen.getByRole('dialog', { name: 'Desautorizar esta PC' });
+    const input = within(dialog).getByPlaceholderText('Contraseña de dueño');
+    expect(input.getAttribute('autocomplete')).toBe('one-time-code');
+    expect(input.getAttribute('data-lpignore')).toBe('true');
+
+    fireEvent.change(input, { target: { value: '7266005800' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Desautorizar PC' }));
+
+    await waitFor(() => {
+      expect(state.unauthorizeDevice).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('impide desautorizar PC si la cuenta es de cajero', () => {
+    state.authorized = true;
+    state.accountRole = 'cashier';
+    renderTeam();
+
+    expect(screen.queryByRole('button', { name: 'Quitar autorización de esta PC' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Autorizar PC y abrir Acceso de Cajeros' })).toBeNull();
   });
 });

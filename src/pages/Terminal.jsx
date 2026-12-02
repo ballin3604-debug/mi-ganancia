@@ -11,7 +11,6 @@ import {
   subscribeLocalCashiers,
 } from '../services/localCashiers';
 import { getCashSessions, openCashSession } from '../services/cashRegister';
-import { revokeAuthorizedTerminalDevice } from '../services/businessSettings';
 import {
   DEFAULT_TERMINAL_OPENING_CASH,
   getOrCreateTerminalDeviceId,
@@ -19,6 +18,7 @@ import {
   verifyOwnerAccessPassword,
 } from '../services/terminalSession';
 import { formatBs } from '../utils/currency';
+import { noRememberPasswordProps } from '../utils/noRememberPassword';
 
 const AVATAR_TONES = [
   'bg-[#cddbd3] text-[#174033]',
@@ -58,8 +58,9 @@ function ProfileAvatar({ name, index }) {
 
 export default function Terminal() {
   const navigate = useNavigate();
-  const { businessId, user, sellerName } = useAuth();
-  const { business, settings, refreshSettings } = useBusiness();
+  const { businessId, user, sellerName, accountRole, role, admin, isLocalCashier } = useAuth();
+  const isAccountOwner = !isLocalCashier && ((accountRole ? accountRole === 'owner' : role !== 'cashier') || !!admin);
+  const { business, settings } = useBusiness();
   const { branches, activeBranchId, selectBranch } = useBranches();
   const {
     desktopAllowed,
@@ -90,6 +91,10 @@ export default function Terminal() {
     if (businessId && isDeviceAuthorizedFor?.(businessId) && isOwnerUnlockedFor?.(businessId)) {
       lockToTerminalMode?.();
     }
+    return () => {
+      setPassword('');
+      setOwnerPassword('');
+    };
   }, []);
 
   useEffect(() => {
@@ -232,45 +237,26 @@ export default function Terminal() {
     }
   }
 
-  async function releaseDeviceAndGoToOwner(path = '/') {
-    const deviceId = getOrCreateTerminalDeviceId();
-    const prev = Array.isArray(sectorCfg?.authorizedTerminals) ? sectorCfg.authorizedTerminals : [];
-    const nextTerminals = prev.map((item) => (
-      item?.deviceId === deviceId ? { ...item, revokedAt: new Date().toISOString() } : item
-    ));
-    const nextSector = { ...sectorCfg, authorizedTerminals: nextTerminals };
-    refreshSettings?.({ sector_config: nextSector, sectorConfig: nextSector });
-    unauthorizeDevice();
-    await revokeAuthorizedTerminalDevice(businessId, deviceId).catch(() => {});
-    navigate(path, { replace: true });
-  }
-
-  function openOwnerPasswordModal(action = 'enterOwner', targetPath = '/') {
-    setOwnerModalAction(action);
+  function openOwnerPasswordModal(targetPath = '/') {
+    if (!isAccountOwner) return;
+    setOwnerModalAction('enterOwner');
     setOwnerTargetPath(targetPath);
     setOwnerPassword('');
     setOwnerError('');
   }
 
   function handleGoToOwner(targetPath = '/') {
+    if (!isAccountOwner) return;
     if (deviceAuthorized) {
-      openOwnerPasswordModal('enterOwner', targetPath);
+      openOwnerPasswordModal(targetPath);
       return;
     }
     navigate(targetPath, { replace: true });
   }
 
-  function handleRequestUnauthorize() {
-    if (deviceAuthorized) {
-      openOwnerPasswordModal('unauthorize', '/');
-      return;
-    }
-    releaseDeviceAndGoToOwner('/');
-  }
-
   async function handleOwnerPasswordSubmit(e) {
     e.preventDefault();
-    if (ownerChecking) return;
+    if (ownerChecking || !isAccountOwner) return;
     setOwnerError('');
     setOwnerChecking(true);
     try {
@@ -279,14 +265,9 @@ export default function Terminal() {
         setOwnerError('Contraseña incorrecta.');
         return;
       }
-      const action = ownerModalAction;
       const target = ownerTargetPath || '/';
       setOwnerModalAction(null);
       setOwnerPassword('');
-      if (action === 'unauthorize') {
-        releaseDeviceAndGoToOwner('/');
-        return;
-      }
       unlockOwnerMode?.(businessId);
       navigate(target, { replace: true });
     } catch {
@@ -384,7 +365,7 @@ export default function Terminal() {
               </div>
             )}
 
-            {deviceAuthorized ? (
+            {deviceAuthorized && isAccountOwner ? (
               <div className="mt-5 border-t border-[#dde7e1] pt-4">
                 <p className="mb-2 text-[10px] font-black uppercase tracking-[0.14em] text-[#5e7369]">
                   Administración
@@ -413,13 +394,15 @@ export default function Terminal() {
                 <p className="mt-2 text-sm text-[#61736b]">
                   Antes de operar en modo cajero debes crear al menos un perfil activo en Equipo.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => handleGoToOwner('/equipo')}
-                  className="mt-5 min-h-[48px] w-full rounded-full bg-[#113f32] px-5 text-sm font-bold text-white transition hover:bg-[#0c352a]"
-                >
-                  Ir a Equipo para crear cajeros
-                </button>
+                {isAccountOwner ? (
+                  <button
+                    type="button"
+                    onClick={() => handleGoToOwner('/equipo')}
+                    className="mt-5 min-h-[48px] w-full rounded-full bg-[#113f32] px-5 text-sm font-bold text-white transition hover:bg-[#0c352a]"
+                  >
+                    Ir a Equipo para crear cajeros
+                  </button>
+                ) : null}
               </div>
             ) : !selectedCashier ? (
               <div className="mx-auto max-w-sm text-center">
@@ -432,7 +415,7 @@ export default function Terminal() {
                 </p>
               </div>
             ) : (
-              <form onSubmit={handleLogin} className="mx-auto w-full max-w-[400px] space-y-4">
+              <form onSubmit={handleLogin} autoComplete="off" className="mx-auto w-full max-w-[400px] space-y-4">
                 <h2 className="text-[19px] font-bold leading-snug text-[#162821]">
                   Hola, {firstWord(selectedCashier.displayName)}, ingresa tu contraseña para acceder:
                 </h2>
@@ -458,7 +441,7 @@ export default function Terminal() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Contraseña"
-                    autoComplete="current-password"
+                    {...noRememberPasswordProps('terminal-cashier-entry')}
                     autoFocus
                     className="h-[52px] w-full rounded-xl border border-[#c8d3cc] bg-white pl-4 pr-12 text-[15px] font-medium text-[#14261f] placeholder:text-[#8fa097] focus:border-[#113f32] focus:outline-none focus:ring-2 focus:ring-[#113f32]/15"
                   />
@@ -506,9 +489,9 @@ export default function Terminal() {
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-4 text-xs font-semibold text-[#5f7268]">
-        {deviceAuthorized ? (
-          <>
+      {isAccountOwner ? (
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-4 text-xs font-semibold text-[#5f7268]">
+          {deviceAuthorized ? (
             <button
               type="button"
               onClick={() => handleGoToOwner('/')}
@@ -517,43 +500,34 @@ export default function Terminal() {
               <AppIcon name="seguro" size={13} />
               Entrar como dueño
             </button>
+          ) : (
             <button
               type="button"
-              onClick={handleRequestUnauthorize}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 hover:bg-white hover:text-[#9c2b2b] transition"
+              onClick={() => handleGoToOwner('/equipo')}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 hover:bg-white hover:text-[#113f32] transition"
             >
-              Desautorizar PC
+              <AppIcon name="volver" size={13} />
+              Volver a Equipo
             </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            onClick={() => handleGoToOwner('/equipo')}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 hover:bg-white hover:text-[#113f32] transition"
-          >
-            <AppIcon name="volver" size={13} />
-            Volver a Equipo
-          </button>
-        )}
-      </div>
+          )}
+        </div>
+      ) : null}
 
-      {ownerModalAction ? (
+      {ownerModalAction && isAccountOwner ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" role="dialog" aria-modal="true" aria-label="Contraseña de dueño">
-          <form onSubmit={handleOwnerPasswordSubmit} className="w-full max-w-sm rounded-2xl border border-[#dbe4de] bg-white p-6 shadow-2xl space-y-4">
+          <form onSubmit={handleOwnerPasswordSubmit} autoComplete="off" className="w-full max-w-sm rounded-2xl border border-[#dbe4de] bg-white p-6 shadow-2xl space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-base font-black text-[#12261e]">
-                  {ownerModalAction === 'unauthorize' ? 'Desautorizar esta PC' : 'Entrar como dueño'}
+                  Entrar como dueño
                 </h3>
                 <p className="mt-1 text-xs text-[#60726a]">
-                  {ownerModalAction === 'unauthorize'
-                    ? 'Ingresa la contraseña de dueño para desautorizar esta PC.'
-                    : 'Ingresa tu contraseña para entrar al panel como dueño.'}
+                  Ingresa tu contraseña para entrar al panel como dueño.
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setOwnerModalAction(null)}
+                onClick={() => { setOwnerPassword(''); setOwnerModalAction(null); }}
                 className="rounded-lg p-1 text-[#6b7d75] hover:bg-[#f2f6f4]"
                 aria-label="Cerrar"
               >
@@ -566,6 +540,7 @@ export default function Terminal() {
               value={ownerPassword}
               onChange={(e) => setOwnerPassword(e.target.value)}
               placeholder="Contraseña de dueño"
+              {...noRememberPasswordProps('terminal-owner-entry')}
               autoFocus
               className="h-11 w-full rounded-xl border border-[#c8d3cc] px-3.5 text-sm font-bold text-[#14261f] focus:border-[#113f32] focus:outline-none"
             />
@@ -577,7 +552,7 @@ export default function Terminal() {
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => setOwnerModalAction(null)}
+                onClick={() => { setOwnerPassword(''); setOwnerModalAction(null); }}
                 className="min-h-[42px] flex-1 rounded-xl border border-[#cfd9d3] bg-white text-xs font-bold text-[#2b3f36]"
               >
                 Cancelar
@@ -587,11 +562,7 @@ export default function Terminal() {
                 disabled={ownerChecking}
                 className="min-h-[42px] flex-1 rounded-xl bg-[#113f32] text-xs font-bold text-white disabled:opacity-50"
               >
-                {ownerChecking
-                  ? 'Verificando…'
-                  : ownerModalAction === 'unauthorize'
-                    ? 'Desautorizar PC'
-                    : 'Entrar como dueño'}
+                {ownerChecking ? 'Verificando…' : 'Entrar como dueño'}
               </button>
             </div>
           </form>

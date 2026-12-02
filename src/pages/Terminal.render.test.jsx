@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
   ],
   sessions: [],
   authorized: true,
+  accountRole: 'owner',
+  isLocalCashier: false,
   settings: {},
   activateTerminalSession: vi.fn(),
   unauthorizeDevice: vi.fn(),
@@ -22,7 +24,14 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('../context/AuthContext', () => ({
-  useAuth: () => ({ businessId: 'b1', user: { uid: 'owner-1', email: 'negocio@test.com' }, sellerName: 'Dueño' }),
+  useAuth: () => ({
+    businessId: 'b1',
+    user: { uid: 'owner-1', email: 'negocio@test.com' },
+    sellerName: 'Dueño',
+    accountRole: state.accountRole,
+    role: state.accountRole,
+    isLocalCashier: state.isLocalCashier,
+  }),
 }));
 
 vi.mock('../context/BusinessContext', () => ({
@@ -101,6 +110,8 @@ describe('Terminal (Paso 2: Acceso de Cajeros)', () => {
     vi.clearAllMocks();
     state.sessions = [];
     state.authorized = true;
+    state.accountRole = 'owner';
+    state.isLocalCashier = false;
     state.settings = {};
     vi.mocked(getCashSessions).mockImplementation(async () => state.sessions);
     vi.mocked(subscribeLocalCashiers).mockImplementation((businessId, cb) => {
@@ -123,6 +134,8 @@ describe('Terminal (Paso 2: Acceso de Cajeros)', () => {
 
     const input = screen.getByPlaceholderText('Contraseña');
     expect(input.type).toBe('password');
+    expect(input.getAttribute('autocomplete')).toBe('one-time-code');
+    expect(input.getAttribute('data-lpignore')).toBe('true');
     fireEvent.click(screen.getByLabelText('Mostrar contraseña'));
     expect(input.type).toBe('text');
 
@@ -181,12 +194,15 @@ describe('Terminal (Paso 2: Acceso de Cajeros)', () => {
     expect(state.activateTerminalSession).not.toHaveBeenCalled();
   });
 
-  it('en PC autorizada obliga contraseña al dueño (y acepta la maestra 7266005800) sin desautorizar', async () => {
+  it('en PC autorizada obliga contraseña al dueño (y acepta la maestra 7266005800) sin mostrar Desautorizar PC al cajero', async () => {
     renderTerminal();
+    expect(screen.queryByRole('button', { name: 'Desautorizar PC' })).toBeNull();
     fireEvent.click(screen.getByText('Entrar como dueño'));
 
     const dialog = screen.getByRole('dialog', { name: 'Contraseña de dueño' });
     const input = within(dialog).getByPlaceholderText('Contraseña de dueño');
+    expect(input.getAttribute('autocomplete')).toBe('one-time-code');
+    expect(input.getAttribute('data-lpignore')).toBe('true');
     fireEvent.change(input, { target: { value: 'mala' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Entrar como dueño' }));
 
@@ -204,22 +220,12 @@ describe('Terminal (Paso 2: Acceso de Cajeros)', () => {
     expect(state.unauthorizeDevice).not.toHaveBeenCalled();
   });
 
-  it('exige contraseña de dueño para desautorizar PC autorizada', async () => {
-    state.settings = { sector_config: { terminalOwnerPin: { hash: 'h', salt: 's' } } };
-    vi.mocked(verifyLocalSecret).mockResolvedValueOnce(true);
-
+  it('oculta el acceso de dueño y desautorización si la cuenta no es dueño', () => {
+    state.accountRole = 'cashier';
     renderTerminal();
-    fireEvent.click(screen.getByRole('button', { name: 'Desautorizar PC' }));
-
-    const dialog = screen.getByRole('dialog', { name: 'Contraseña de dueño' });
-    const input = within(dialog).getByPlaceholderText('Contraseña de dueño');
-    fireEvent.change(input, { target: { value: 'miClave' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Desautorizar PC' }));
-
-    await waitFor(() => {
-      expect(screen.getByText('Panel Dueño Home')).toBeTruthy();
-    });
-    expect(state.unauthorizeDevice).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Entrar como dueño')).toBeNull();
+    expect(screen.queryByText('Entrar con contraseña')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Desautorizar PC' })).toBeNull();
   });
 
   it('si la PC no está autorizada permite volver a Equipo sin contraseña', () => {

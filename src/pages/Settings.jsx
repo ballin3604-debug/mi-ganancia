@@ -8,6 +8,7 @@ import { useImageUpload } from '../hooks/useImageUpload';
 import { exportFullBackup } from '../services/backup';
 import { resetBusinessOperations } from '../services/localReset';
 import { verifyOwnerAccessPassword } from '../services/terminalSession';
+import { noRememberPasswordProps } from '../utils/noRememberPassword';
 import { DEFAULT_CATEGORY_ID, BUSINESS_CATEGORIES, getCategoryById } from '../config/businessCategories';
 import { getReceiptFormat, setReceiptFormat, RECEIPT_FORMATS } from '../utils/receiptFormat';
 import { AppIcon } from '../components/icons';
@@ -956,6 +957,7 @@ export default function Settings() {
           <form
             onSubmit={handleConfirmResetOperations}
             onClick={(e) => e.stopPropagation()}
+            autoComplete="off"
             className="w-full max-w-md rounded-3xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-6 shadow-2xl space-y-4"
           >
             <div className="flex items-start gap-3">
@@ -981,6 +983,7 @@ export default function Settings() {
               value={resetPassword}
               onChange={(e) => setResetPassword(e.target.value)}
               placeholder="Contraseña de dueño o clave maestra"
+              {...noRememberPasswordProps('settings-reset-entry')}
               autoFocus
               className="mg-input min-h-[44px] !rounded-xl text-sm font-bold"
             />

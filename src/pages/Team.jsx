@@ -47,6 +47,7 @@ import {
 import { MOBILE_ACCESS_MODES, normalizeMobileAccessMode } from '../utils/mobileAccess';
 import { getCashSessions, subscribeCashSessions } from '../services/cashRegister';
 import { formatBs } from '../utils/currency';
+import { noRememberPasswordProps } from '../utils/noRememberPassword';
 
 function formatSessionStamp(value) {
   if (!value) return '—';
@@ -63,7 +64,8 @@ function emptyForm() {
 export default function Team() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { businessId, user, updateOwnRole } = useAuth();
+  const { businessId, user, updateOwnRole, accountRole, role, admin, isLocalCashier } = useAuth();
+  const isAccountOwner = !isLocalCashier && ((accountRole ? accountRole === 'owner' : role !== 'cashier') || !!admin);
   const { business, settings, refreshSettings, refreshBusiness } = useBusiness();
   const { branches } = useBranches();
   const { isDeviceAuthorizedFor, authorizeDevice, unauthorizeDevice } = useTerminal();
@@ -333,6 +335,7 @@ export default function Team() {
   }
 
   function handleAuthorizePcAndOpenTerminal() {
+    if (!isAccountOwner) return;
     if (!hasOwnerPin) {
       setPinMessage('');
       setPinError('Guarda primero tu contraseña de dueño para autorizar esta PC.');
@@ -354,6 +357,7 @@ export default function Team() {
   }
 
   function handleRevokePc() {
+    if (!isAccountOwner) return;
     if (deviceAuthorized) {
       setRevokePassword('');
       setRevokeError('');
@@ -364,6 +368,7 @@ export default function Team() {
   }
 
   function executeRevokePc() {
+    if (!isAccountOwner) return;
     const deviceId = getOrCreateTerminalDeviceId();
     const prev = Array.isArray(sectorCfg?.authorizedTerminals) ? sectorCfg.authorizedTerminals : [];
     const optimisticTerminals = prev.map((item) => (
@@ -384,7 +389,7 @@ export default function Team() {
 
   async function handleConfirmRevokePc(e) {
     e.preventDefault();
-    if (revokeChecking) return;
+    if (revokeChecking || !isAccountOwner) return;
     setRevokeError('');
     setRevokeChecking(true);
     try {
@@ -700,18 +705,20 @@ export default function Team() {
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
-                {deviceAuthorized ? (
+                {deviceAuthorized && isAccountOwner ? (
                   <button type="button" onClick={handleRevokePc} className="min-h-[44px] rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-4 text-xs font-black text-[var(--mg-text-secondary)]">
                     Quitar autorización de esta PC
                   </button>
                 ) : null}
-                <button type="button" onClick={handleAuthorizePcAndOpenTerminal} className="min-h-[44px] rounded-xl bg-[var(--mg-brand)] px-4 text-sm font-black text-[var(--mg-brand-contrast)]">
-                  Autorizar PC y abrir Acceso de Cajeros
-                </button>
+                {isAccountOwner ? (
+                  <button type="button" onClick={handleAuthorizePcAndOpenTerminal} className="min-h-[44px] rounded-xl bg-[var(--mg-brand)] px-4 text-sm font-black text-[var(--mg-brand-contrast)]">
+                    Autorizar PC y abrir Acceso de Cajeros
+                  </button>
+                ) : null}
               </div>
             </div>
 
-            <form onSubmit={handleSaveOwnerPin} className="flex flex-wrap items-end gap-3 border-t border-[var(--mg-separator)] pt-3.5">
+            <form onSubmit={handleSaveOwnerPin} autoComplete="off" className="flex flex-wrap items-end gap-3 border-t border-[var(--mg-separator)] pt-3.5">
               <div className="min-w-[220px] flex-1 max-w-sm">
                 <label className="block">
                   <span className="mb-1 flex items-center gap-2 text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">
@@ -726,7 +733,7 @@ export default function Team() {
                     onChange={(e) => setOwnerPinInput(e.target.value)}
                     placeholder={hasOwnerPin ? 'Nueva contraseña (4+ caracteres)' : 'Crea tu contraseña (4+ caracteres)'}
                     className="mg-input min-h-[40px] !rounded-xl text-xs font-bold"
-                    autoComplete="off"
+                    {...noRememberPasswordProps('team-owner-entry')}
                   />
                 </label>
               </div>
@@ -812,7 +819,7 @@ export default function Team() {
               <p className="mt-1 text-[11px] font-semibold text-[var(--mg-text-muted)]">
                 {editingId ? 'Deja la contraseña vacía si no quieres cambiarla.' : 'El cajero usará este usuario y contraseña en la PC.'}
               </p>
-              <form onSubmit={handleSubmit} className="mt-4 space-y-3">
+              <form onSubmit={handleSubmit} autoComplete="off" className="mt-4 space-y-3">
                 <label className="block">
                   <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Nombre</span>
                   <input value={form.displayName} onChange={(e) => setForm((p) => ({ ...p, displayName: e.target.value }))} className="mg-input min-h-[42px] !rounded-xl text-sm font-bold" placeholder="Ej. Carlos Pérez" />
@@ -827,7 +834,7 @@ export default function Team() {
                 </label>
                 <label className="block">
                   <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">{editingId ? 'Nueva contraseña (opcional)' : 'Contraseña'}</span>
-                  <input type="password" value={form.password} onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))} className="mg-input min-h-[42px] !rounded-xl text-sm font-bold" placeholder={editingId ? 'Dejar vacío para no cambiar' : 'Mínimo 4 caracteres'} autoComplete="new-password" />
+                  <input type="password" value={form.password} onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))} className="mg-input min-h-[42px] !rounded-xl text-sm font-bold" placeholder={editingId ? 'Dejar vacío para no cambiar' : 'Mínimo 4 caracteres'} {...noRememberPasswordProps('team-cashier-entry')} />
                 </label>
                 {branches.length > 0 ? (
                   <label className="block">
@@ -956,9 +963,9 @@ export default function Team() {
         </div>
       )}
 
-      {revokeModalOpen ? (
+      {revokeModalOpen && isAccountOwner ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Desautorizar esta PC">
-          <form onSubmit={handleConfirmRevokePc} className="w-full max-w-sm rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-2xl space-y-4">
+          <form onSubmit={handleConfirmRevokePc} autoComplete="off" className="w-full max-w-sm rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-2xl space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-base font-black text-[var(--mg-text-primary)]">Desautorizar esta PC</h3>
@@ -966,7 +973,7 @@ export default function Team() {
               </div>
               <button
                 type="button"
-                onClick={() => setRevokeModalOpen(false)}
+                onClick={() => { setRevokePassword(''); setRevokeModalOpen(false); }}
                 className="rounded-lg p-1 text-[var(--mg-text-muted)] hover:bg-[var(--mg-bg-elevated)]"
                 aria-label="Cerrar"
               >
@@ -978,6 +985,7 @@ export default function Team() {
               value={revokePassword}
               onChange={(e) => setRevokePassword(e.target.value)}
               placeholder="Contraseña de dueño"
+              {...noRememberPasswordProps('team-revoke-entry')}
               autoFocus
               className="mg-input min-h-[42px] !rounded-xl text-sm font-bold"
             />
@@ -985,7 +993,7 @@ export default function Team() {
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => setRevokeModalOpen(false)}
+                onClick={() => { setRevokePassword(''); setRevokeModalOpen(false); }}
                 className="min-h-[40px] flex-1 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-xs font-bold text-[var(--mg-text-secondary)]"
               >
                 Cancelar

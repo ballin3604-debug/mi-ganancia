@@ -18,6 +18,7 @@ import {
   setPendingTerminalAuthorize,
 } from '../services/terminalSession';
 import { capturePendingJoinCode } from '../utils/mobileAccess';
+import { noRememberPasswordProps } from '../utils/noRememberPassword';
 
 function traducirError(message = '') {
   const msg = message.toLowerCase();
@@ -426,7 +427,7 @@ export default function Login({ onShowOnboarding } = {}) {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+            <form onSubmit={handleSubmit} autoComplete="off" className="space-y-5" noValidate>
           {isRegister && (
             <div>
               <label htmlFor="nombre" className="mb-2 block text-sm font-semibold text-[#252a27]">Tu nombre</label>
@@ -506,7 +507,7 @@ export default function Login({ onShowOnboarding } = {}) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={isRegister ? 'Mínimo 6 caracteres' : 'Tu contraseña'}
-                  autoComplete={isRegister ? 'new-password' : 'current-password'}
+                  {...noRememberPasswordProps('mg-auth-entry')}
                   required
                   minLength={isRegister ? 6 : undefined}
                   className="h-[58px] w-full rounded-[15px] border border-[#d4dad6] bg-white px-4 pr-12 text-[16px] text-[#18201b] outline-none transition placeholder:text-[#a3aaa5] focus:border-[#168266] focus:ring-4 focus:ring-[#168266]/10"
