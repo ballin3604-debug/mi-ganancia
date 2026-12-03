@@ -2297,7 +2297,7 @@ export default function Sales() {
       ? customers.find((c) => (c.name || '').trim().toLowerCase() === normalizedTypedName)
       : null);
     const matchedClientOrders = matchedClientRecord
-      ? sales.filter((s) => {
+      ? salesList.filter((s) => {
           const n = (s.clientName || s.client_name || '').trim().toLowerCase();
           return n && n === (matchedClientRecord.name || '').trim().toLowerCase();
         }).length
