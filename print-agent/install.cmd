@@ -14,6 +14,9 @@ if not exist "%SRC%MiGananciaPrintAgent.exe" (
 
 if not exist "%DEST%" mkdir "%DEST%"
 
+taskkill /IM MiGananciaPrintAgent.exe /F >nul 2>&1
+timeout /t 1 /nobreak >nul
+
 copy /Y "%SRC%MiGananciaPrintAgent.exe" "%DEST%\" >nul
 copy /Y "%SRC%uninstall.cmd" "%DEST%\" >nul
 copy /Y "%SRC%LEEME.txt" "%DEST%\" >nul

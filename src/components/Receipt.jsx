@@ -1,6 +1,7 @@
 import { amountToWords } from '../utils/numberToWords';
 import { getReceiptFormat, RECEIPT_FORMATS } from '../utils/receiptFormat';
 import { isRestaurantSettings, restaurantPaymentSummary, restaurantTotalLine } from '../utils/receiptTotals';
+import { isOrderServiceLabel } from '../utils/orderService';
 
 function escapeHtml(str) {
   return String(str ?? '').replace(/[&<>"']/g, (c) => ({
@@ -47,28 +48,29 @@ function buildThermalHtml(ctx) {
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       font-family: 'Courier New', Courier, monospace, Arial, sans-serif;
-      font-size: 11px; line-height: 1.3; color: #000; background: #fff;
+      font-size: 12.5px; line-height: 1.35; color: #000; background: #fff;
+      font-weight: 700;
       padding: 4mm 3mm; width: 74mm; max-width: 74mm;
     }
     .text-center { text-align: center; }
-    .bold { font-weight: bold; }
+    .bold { font-weight: 900; }
     .header { margin-bottom: 4mm; text-align: center; }
-    .biz-name { font-size: 14px; font-weight: bold; text-transform: uppercase; margin-bottom: 1.5mm; }
-    .sub-info { font-size: 10px; }
+    .biz-name { font-size: 17px; font-weight: 900; text-transform: uppercase; margin-bottom: 1.5mm; }
+    .sub-info { font-size: 11px; }
     .separator { border-top: 1px dashed #000; margin: 3mm 0; }
-    .info-row { display: flex; justify-content: space-between; margin-bottom: 0.8mm; font-size: 10.5px; }
-    .info-val { font-weight: bold; }
-    .table-header { display: flex; font-weight: bold; margin-bottom: 1.5mm; font-size: 10.5px; border-bottom: 1px dashed #000; padding-bottom: 1mm; }
-    .table-row { display: flex; margin-bottom: 1.5mm; font-size: 10.5px; }
+    .info-row { display: flex; justify-content: space-between; margin-bottom: 0.8mm; font-size: 11.5px; }
+    .info-val { font-weight: 900; }
+    .table-header { display: flex; font-weight: 900; margin-bottom: 1.5mm; font-size: 11.5px; border-bottom: 1px dashed #000; padding-bottom: 1mm; }
+    .table-row { display: flex; margin-bottom: 1.5mm; font-size: 11.5px; }
     .col-qty { width: 12%; text-align: left; }
     .col-desc { width: 50%; text-align: left; word-break: break-word; }
     .col-price { width: 18%; text-align: right; }
-    .col-subtotal { width: 20%; text-align: right; font-weight: bold; }
+    .col-subtotal { width: 20%; text-align: right; font-weight: 900; }
     .totals { margin-top: 2mm; }
-    .total-row { display: flex; justify-content: space-between; margin-bottom: 0.8mm; font-size: 10.5px; }
-    .main-total { font-size: 13px; font-weight: bold; border-top: 1px dashed #000; padding-top: 2mm; margin-top: 1.5mm; }
-    .footer { margin-top: 5mm; text-align: center; font-size: 10px; }
-    .thanks { font-weight: bold; text-transform: uppercase; margin-bottom: 1mm; }
+    .total-row { display: flex; justify-content: space-between; margin-bottom: 0.8mm; font-size: 11.5px; }
+    .main-total { font-size: 15px; font-weight: 900; border-top: 1px dashed #000; padding-top: 2mm; margin-top: 1.5mm; }
+    .footer { margin-top: 5mm; text-align: center; font-size: 11px; }
+    .thanks { font-weight: 900; text-transform: uppercase; margin-bottom: 1mm; }
     @media print { body { width: 74mm; margin: 0; padding: 2mm 1mm; } }
   </style>
 </head>
@@ -105,6 +107,11 @@ function buildThermalHtml(ctx) {
     <span>Proveedor:</span>
     <span class="info-val">${escapeHtml(supplier || 'Sin proveedor')}</span>
   </div>
+  ` : isRestaurant && isOrderServiceLabel(clientName) ? `
+  <div class="info-row">
+    <span>Consumo:</span>
+    <span class="info-val">${escapeHtml(clientName)}</span>
+  </div>
   ` : `
   <div class="info-row">
     <span>Cliente:</span>
@@ -130,7 +137,7 @@ function buildThermalHtml(ctx) {
       <span class="col-qty">${escapeHtml(item.quantity)}</span>
       <span class="col-desc">
         ${escapeHtml(item.productName)}
-        ${item.productBrand ? `<br/><span style="font-size:9.5px;color:#333;">${escapeHtml(item.productBrand)}</span>` : ''}
+        ${item.productBrand ? `<br/><span style="font-size:10.5px;color:#000;font-weight:600;">${escapeHtml(item.productBrand)}</span>` : ''}
       </span>
       <span class="col-price">${Number(item.price).toFixed(2)}</span>
       <span class="col-subtotal">${Number(item.subtotal).toFixed(2)}</span>
@@ -196,13 +203,13 @@ function buildThermalHtml(ctx) {
   </div>
 
   ${!isPurchase ? `
-  <div class="totals-words" style="margin-top:2mm;font-size:10px;">
+  <div class="totals-words" style="margin-top:2mm;font-size:11.5px;">
     <span>SON: ${escapeHtml(amountToWords(Number(total) || 0))}</span>
   </div>` : ''}
   ${showQr ? `
   <div class="qr-block" style="text-align:center;margin-top:3mm;">
     <img src="${settings.qrData || settings.qr_data}" alt="QR" style="width:110px;height:110px;object-fit:contain;margin:0 auto;border:1px solid #000;padding:2mm;"/>
-    <p style="font-size:9px;font-weight:bold;letter-spacing:1px;">ESCANEA PARA PAGAR</p>
+    <p style="font-size:10px;font-weight:900;letter-spacing:1px;">ESCANEA PARA PAGAR</p>
   </div>` : ''}
   <div class="footer">
     <p class="thanks">${escapeHtml(footerMsg)}</p>
@@ -471,7 +478,7 @@ function buildSheetHtml(ctx) {
     <div class="bloque-datos">
       <div class="datos">
         <div class="linea-dato">
-          <span class="rotulo">${isPurchase ? 'Pagado a:' : 'Recibí de:'}</span>
+          <span class="rotulo">${isPurchase ? 'Pagado a:' : (isRestaurant && isOrderServiceLabel(clientName) ? 'Consumo:' : 'Recibí de:')}</span>
           <span class="relleno">${escapeHtml(isPurchase ? (supplier || 'Sin proveedor') : (clientName || 'S/N'))}</span>
         </div>
         <div class="linea-dato">

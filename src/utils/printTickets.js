@@ -1,5 +1,6 @@
 import { amountToWords } from './numberToWords';
 import { isRestaurantSettings, restaurantTotalLine } from './receiptTotals';
+import { isOrderServiceLabel } from './orderService';
 
 const PAY_LABELS = {
   qr: 'QR / Transferencia',
@@ -97,8 +98,12 @@ export function buildCustomerTicket({
     right: `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()} ${date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}`,
   });
   if (sellerName) lines.push({ type: 'row', left: 'Cajero:', right: sellerName });
-  lines.push({ type: 'row', left: 'Cliente:', right: clientName });
-  lines.push({ type: 'row', left: 'CI/NIT:', right: clientNit });
+  if (isRestaurant && isOrderServiceLabel(clientName)) {
+    lines.push({ type: 'row', left: 'Consumo:', right: clientName, bold: true });
+  } else {
+    lines.push({ type: 'row', left: 'Cliente:', right: clientName });
+    lines.push({ type: 'row', left: 'CI/NIT:', right: clientNit });
+  }
   lines.push({ type: 'divider' });
 
   cleanItems.forEach((item) => {
@@ -187,12 +192,17 @@ export function buildKitchenTicket({
   lines.push({ type: 'text', text: bizName, align: 'center' });
   lines.push({ type: 'divider' });
   lines.push({ type: 'text', text: `PEDIDO ${order}`, align: 'center', bold: true, big: true });
+  if (isOrderServiceLabel(clientName)) {
+    lines.push({ type: 'text', text: clientName.toUpperCase(), align: 'center', bold: true, big: true });
+  }
   lines.push({
     type: 'text',
     text: `${date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })} · ${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()}`,
     align: 'center',
   });
-  lines.push({ type: 'row', left: 'Cliente:', right: clientName });
+  if (!isOrderServiceLabel(clientName)) {
+    lines.push({ type: 'row', left: 'Cliente:', right: clientName });
+  }
   lines.push({ type: 'divider' });
 
   cleanItems.forEach((item) => {
@@ -231,11 +241,13 @@ export function buildTestTicket({ role, businessName }) {
 }
 
 function jobFor({ printer, lines, config }) {
+  const mode = config?.mode === 'driver' ? 'driver' : 'raw';
+  const wide = config?.paperWidth === 80;
   return {
     printer,
-    mode: config?.mode === 'driver' ? 'driver' : 'raw',
-    paperWidth: config?.paperWidth === 80 ? 80 : 58,
-    chars: config?.paperWidth === 80 ? 48 : 32,
+    mode,
+    paperWidth: wide ? 80 : 58,
+    chars: mode === 'driver' ? (wide ? 42 : 28) : (wide ? 48 : 32),
     lines,
   };
 }

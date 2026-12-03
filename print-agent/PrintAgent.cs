@@ -377,7 +377,7 @@ namespace MiGanancia.PrintAgent
                         Dictionary<string, object> health = new Dictionary<string, object>();
                         health["ok"] = true;
                         health["app"] = "MiGananciaPrintAgent";
-                        health["version"] = "1.0.0";
+                        health["version"] = "1.0.1";
                         health["port"] = config.port;
                         health["machine"] = Environment.MachineName;
                         health["startedAt"] = startedAt.ToString("o");
@@ -913,14 +913,16 @@ namespace MiGanancia.PrintAgent
             foreach (string line in lines)
             {
                 Write(stream, 0x1B, 0x61, (byte)align);
-                Write(stream, 0x1B, 0x45, (byte)(bold ? 1 : 0));
-                Write(stream, 0x1D, 0x21, (byte)(big ? 0x11 : 0x00));
+                Write(stream, 0x1B, 0x45, 0x01);
+                Write(stream, 0x1B, 0x47, (byte)(bold ? 1 : 0));
+                Write(stream, 0x1D, 0x21, (byte)(big ? 0x11 : 0x01));
                 Write(stream, 0x1B, 0x2D, (byte)(underline ? 1 : 0));
                 byte[] bytes = Cp850.GetBytes(line);
                 stream.Write(bytes, 0, bytes.Length);
                 stream.WriteByte(0x0A);
             }
             Write(stream, 0x1B, 0x45, 0x00);
+            Write(stream, 0x1B, 0x47, 0x00);
             Write(stream, 0x1D, 0x21, 0x00);
             Write(stream, 0x1B, 0x2D, 0x00);
             Write(stream, 0x1B, 0x61, 0x00);
@@ -1189,13 +1191,23 @@ namespace MiGanancia.PrintAgent
         private static Bitmap Render(PrintJob job, int paperWidth)
         {
             int width = paperWidth == 80 ? 576 : 384;
-            int normalHeight = 28;
-            int bigHeight = 48;
+            int columns = job.chars > 0 ? job.chars : (paperWidth == 80 ? 48 : 32);
+            float fontPx = (float)Math.Floor(width / (columns * 0.62));
+            if (fontPx < 18f)
+            {
+                fontPx = 18f;
+            }
+            if (fontPx > 24f)
+            {
+                fontPx = 24f;
+            }
+            int normalHeight = (int)Math.Ceiling(fontPx * 1.4);
+            int bigHeight = (int)Math.Ceiling(fontPx * 2.8);
             int padding = 12;
 
-            Font normal = new Font("Courier New", 20, GraphicsUnit.Pixel);
+            Font normal = new Font("Courier New", fontPx, GraphicsUnit.Pixel);
             Font normalBold = new Font(normal, FontStyle.Bold);
-            Font big = new Font("Courier New", 40, GraphicsUnit.Pixel);
+            Font big = new Font("Courier New", fontPx * 2f, GraphicsUnit.Pixel);
             Font bigBold = new Font(big, FontStyle.Bold);
             Dictionary<int, Image> images = new Dictionary<int, Image>();
             List<int> imageHeights = new List<int>();
@@ -1255,7 +1267,7 @@ namespace MiGanancia.PrintAgent
                 using (Graphics graphics = Graphics.FromImage(bitmap))
                 {
                     graphics.Clear(Color.White);
-                    graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                    graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
                     int y = padding;
 
                     if (job.lines != null)
