@@ -148,15 +148,59 @@ describe('Sales carrito Mesa y Para llevar', () => {
     expect(within(modal).getByText('Para llevar')).toBeInTheDocument();
   });
 
-  it('muestra la columna Consumo (Mesa y Para llevar) en el Reporte de Ventas', async () => {
+  it('al elegir Mesa exige seleccionar Sala Comedor o Patio Bar y guarda la zona', async () => {
+    render(
+      <MemoryRouter>
+        <Sales />
+      </MemoryRouter>
+    );
+
+    const [productButton] = await screen.findAllByText('ALITAS CRSPY');
+    fireEvent.click(productButton);
+
+    expect(screen.queryByRole('radiogroup', { name: 'Zona de mesa' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Mesa' }));
+    expect(screen.getByRole('radiogroup', { name: 'Zona de mesa' })).toBeInTheDocument();
+    const comedor = screen.getByRole('radio', { name: 'Sala Comedor' });
+    const patio = screen.getByRole('radio', { name: 'Patio Bar' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Efectivo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cobrar' }));
+    expect(await screen.findByText('Elige la zona de mesa')).toBeInTheDocument();
+    expect(mocks.registerSale).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Entendido' }));
+    fireEvent.click(patio);
+    expect(patio).toHaveAttribute('aria-checked', 'true');
+    expect(comedor).toHaveAttribute('aria-checked', 'false');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cobrar' }));
+    await waitFor(() => {
+      expect(mocks.registerSale).toHaveBeenCalledTimes(1);
+    });
+    expect(mocks.registerSale.mock.calls[0][3]).toBe('Mesa · Patio Bar');
+  });
+
+  it('muestra y filtra Mesa · Sala Comedor, Mesa · Patio Bar y Para llevar en el Reporte de Ventas', async () => {
     mocks.role = 'owner';
     const nowIso = new Date().toISOString();
     mocks.sales = [
       {
-        id: 's-mesa',
+        id: 's-comedor',
         total: 37,
         paymentMethod: 'cash',
-        clientName: 'Mesa',
+        clientName: 'Mesa · Sala Comedor',
+        seller_name: 'Ana',
+        status: 'completed',
+        created_at: nowIso,
+        createdAt: { toDate: () => new Date(nowIso) },
+      },
+      {
+        id: 's-patio',
+        total: 45,
+        paymentMethod: 'cash',
+        clientName: 'Mesa · Patio Bar',
         seller_name: 'Ana',
         status: 'completed',
         created_at: nowIso,
@@ -174,8 +218,9 @@ describe('Sales carrito Mesa y Para llevar', () => {
       },
     ];
     mocks.saleItems = [
-      { id: 'si-1', saleId: 's-mesa', sale_id: 's-mesa', productId: 'prod-alitas', productName: 'ALITAS CRSPY', category: 'Platos', quantity: 1, price: 37, subtotal: 37 },
-      { id: 'si-2', saleId: 's-llevar', sale_id: 's-llevar', productId: 'prod-alitas', productName: 'ALITAS CRSPY', category: 'Platos', quantity: 1, price: 40, subtotal: 40 },
+      { id: 'si-1', saleId: 's-comedor', sale_id: 's-comedor', productId: 'prod-alitas', productName: 'ALITAS CRSPY', category: 'Platos', quantity: 1, price: 37, subtotal: 37 },
+      { id: 'si-2', saleId: 's-patio', sale_id: 's-patio', productId: 'prod-alitas', productName: 'ALITAS CRSPY', category: 'Platos', quantity: 1, price: 45, subtotal: 45 },
+      { id: 'si-3', saleId: 's-llevar', sale_id: 's-llevar', productId: 'prod-alitas', productName: 'ALITAS CRSPY', category: 'Platos', quantity: 1, price: 40, subtotal: 40 },
     ];
 
     render(
@@ -187,11 +232,13 @@ describe('Sales carrito Mesa y Para llevar', () => {
     expect(await screen.findByText('Reporte de Ventas')).toBeInTheDocument();
     const table = screen.getByRole('table');
     expect(within(table).getByText('Consumo')).toBeInTheDocument();
-    expect(within(table).getByText('Mesa')).toBeInTheDocument();
+    expect(within(table).getByText('Mesa · Sala Comedor')).toBeInTheDocument();
+    expect(within(table).getByText('Mesa · Patio Bar')).toBeInTheDocument();
     expect(within(table).getByText('Para llevar')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Filtrar reporte por consumo'), { target: { value: 'para_llevar' } });
-    expect(within(table).queryByText('Mesa')).not.toBeInTheDocument();
-    expect(within(table).getByText('Para llevar')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Filtrar reporte por consumo'), { target: { value: 'sala_comedor' } });
+    expect(within(table).getByText('Mesa · Sala Comedor')).toBeInTheDocument();
+    expect(within(table).queryByText('Mesa · Patio Bar')).not.toBeInTheDocument();
+    expect(within(table).queryByText('Para llevar')).not.toBeInTheDocument();
   });
 });

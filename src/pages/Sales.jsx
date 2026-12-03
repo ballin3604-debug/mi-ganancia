@@ -37,7 +37,7 @@ import PresentationPicker from '../components/PresentationPicker';
 import { useBranches } from '../context/BranchContext';
 import { getSellOptions, defaultSellOption, presShortLabel, getAvailablePackages } from '../utils/presentations';
 import { readCategoryFilter, saveCategoryFilter } from '../utils/categoryPreference';
-import { ORDER_SERVICE_OPTIONS, formatOrderServiceLabel, isOrderServiceLabel } from '../utils/orderService';
+import { MESA_AREA_OPTIONS, ORDER_SERVICE_OPTIONS, formatOrderServiceLabel, isOrderServiceLabel, parseOrderService } from '../utils/orderService';
 import { AppIcon, getCategoryIconName } from '../components/icons';
 import { BranchSelect } from '../components/BranchSelect';
 import MetricCard from '../components/ui/MetricCard';
@@ -190,6 +190,7 @@ export default function Sales() {
   const [printNotice, setPrintNotice] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('');
   const [orderServiceMode, setOrderServiceMode] = useState('');
+  const [tableArea, setTableArea] = useState('');
   const [customers, setCustomers] = useState([]);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [typedClientName, setTypedClientName] = useState('');
@@ -208,6 +209,7 @@ export default function Sales() {
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [paymentRequiredHint, setPaymentRequiredHint] = useState(false);
   const [serviceModeRequiredHint, setServiceModeRequiredHint] = useState(false);
+  const [tableAreaRequiredHint, setTableAreaRequiredHint] = useState(false);
   const [cartOpen, setCartOpen] = useState(true);
   // En escritorio el panel del carrito vive a la derecha; en móvil se abre
   // como modal. El botón flotante solo se oculta en escritorio con el panel
@@ -255,7 +257,7 @@ export default function Sales() {
   const hasRestoredRef = useRef(false);
   const draftStateRef = useRef(null);
   draftStateRef.current = {
-    cart, paymentMethod, orderServiceMode, selectedCustomer, typedClientName, isCustomClient,
+    cart, paymentMethod, orderServiceMode, tableArea, selectedCustomer, typedClientName, isCustomClient,
     cashReceived, mixedCash, mixedQr, clientPhone, dueDate,
   };
 
@@ -264,6 +266,7 @@ export default function Sales() {
       cart: s.cart,
       paymentMethod: s.paymentMethod,
       orderServiceMode: s.orderServiceMode,
+      tableArea: s.tableArea,
       selectedCustomerId: s.selectedCustomer?.id || null,
       typedClientName: s.typedClientName,
       isCustomClient: s.isCustomClient,
@@ -340,6 +343,7 @@ export default function Sales() {
         setCart(restoredCart);
         setPaymentMethod(draft.paymentMethod || '');
         setOrderServiceMode(draft.orderServiceMode || '');
+        setTableArea(draft.tableArea || '');
         setTypedClientName(draft.typedClientName || '');
         setIsCustomClient(!!draft.isCustomClient);
         if (draft.selectedCustomerId) {
@@ -364,7 +368,7 @@ export default function Sales() {
       saveCartDraft(businessId, user.uid, buildDraftPayload(draftStateRef.current));
     }, 500);
     return () => clearTimeout(timer);
-  }, [businessId, user?.uid, cart, paymentMethod, orderServiceMode, selectedCustomer, typedClientName, isCustomClient, cashReceived, mixedCash, mixedQr, clientPhone, dueDate]);
+  }, [businessId, user?.uid, cart, paymentMethod, orderServiceMode, tableArea, selectedCustomer, typedClientName, isCustomClient, cashReceived, mixedCash, mixedQr, clientPhone, dueDate]);
 
   useEffect(() => {
     if (!businessId || !user?.uid) return;
@@ -768,7 +772,7 @@ export default function Sales() {
       : 'Todas'
   ));
   const [reportServiceFilter, setReportServiceFilter] = useState(() => (
-    isRestaurantMode && ['mesa', 'para_llevar'].includes(savedReportFilters.serviceFilter)
+    isRestaurantMode && ['mesa', 'sala_comedor', 'patio_bar', 'para_llevar'].includes(savedReportFilters.serviceFilter)
       ? savedReportFilters.serviceFilter
       : 'Todos'
   ));
@@ -854,8 +858,13 @@ export default function Sales() {
 
   const matchesServiceFilter = (clientValue) => {
     if (!isRestaurantMode || reportServiceFilter === 'Todos') return true;
-    const norm = String(clientValue || '').trim().toLowerCase();
-    return reportServiceFilter === 'mesa' ? norm === 'mesa' : norm === 'para llevar';
+    const parsed = parseOrderService(clientValue);
+    if (!parsed) return false;
+    if (reportServiceFilter === 'mesa') return parsed.mode === 'mesa';
+    if (reportServiceFilter === 'sala_comedor') return parsed.area === 'sala_comedor';
+    if (reportServiceFilter === 'patio_bar') return parsed.area === 'patio_bar';
+    if (reportServiceFilter === 'para_llevar') return parsed.mode === 'para_llevar';
+    return true;
   };
 
   const isCancelledOrderReport = reportOrderFilter === 'cancelled';
@@ -992,10 +1001,11 @@ export default function Sales() {
   }
 
   function serviceBadge(value, emptyFallback = '—') {
-    if (!isOrderServiceLabel(value)) {
+    const parsed = parseOrderService(value);
+    if (!parsed) {
       return <span className="text-[var(--mg-text-faint)]">{emptyFallback}</span>;
     }
-    const isTakeaway = String(value).trim().toLowerCase() === 'para llevar';
+    const isTakeaway = parsed.mode === 'para_llevar';
     return (
       <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${
         isTakeaway
@@ -1003,7 +1013,7 @@ export default function Sales() {
           : 'border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]'
       }`}>
         <AppIcon name={isTakeaway ? 'paquete' : 'restaurante'} size={12} />
-        {isTakeaway ? 'Para llevar' : 'Mesa'}
+        {parsed.label}
       </span>
     );
   }
@@ -1849,7 +1859,7 @@ export default function Sales() {
       return;
     }
 
-    const serviceLabel = isRestaurantMode ? formatOrderServiceLabel(orderServiceMode) : '';
+    const serviceLabel = isRestaurantMode ? formatOrderServiceLabel(orderServiceMode, tableArea) : '';
     const finalClientName = isRestaurantMode
       ? (serviceLabel || 'S/N')
       : ((selectedCustomer?.name || typedClientName).trim() || 'S/N');
@@ -2014,6 +2024,16 @@ export default function Sales() {
       });
       return;
     }
+    if (isRestaurantMode && orderServiceMode === 'mesa' && !tableArea) {
+      setTableAreaRequiredHint(true);
+      setNoticeModal({
+        title: 'Elige la zona de mesa',
+        message: 'Selecciona si va a comer en Sala Comedor o Patio Bar antes de cobrar.',
+        tone: 'warning',
+        icon: 'restaurante',
+      });
+      return;
+    }
     if (!paymentMethod) {
       setPaymentRequiredHint(true);
       setNoticeModal({
@@ -2094,8 +2114,10 @@ export default function Sales() {
     setIsCustomClient(false);
     setPaymentMethod('');
     setOrderServiceMode('');
+    setTableArea('');
     setPaymentRequiredHint(false);
     setServiceModeRequiredHint(false);
+    setTableAreaRequiredHint(false);
     setCashReceived('');
     setMixedCash('');
     setMixedQr('');
@@ -2252,46 +2274,95 @@ export default function Sales() {
         {/* Sección de Pago */}
         <div className="border-t border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] p-4 space-y-4 shrink-0">
           {isRestaurantMode && (
-            <div>
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">Tipo de pedido</p>
-                {serviceModeRequiredHint && !orderServiceMode ? (
-                  <span className="text-[10px] font-bold text-[var(--mg-warning-text)]">Requerido</span>
-                ) : null}
+            <div className="space-y-2.5">
+              <div>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">Tipo de pedido</p>
+                  {serviceModeRequiredHint && !orderServiceMode ? (
+                    <span className="text-[10px] font-bold text-[var(--mg-warning-text)]">Requerido</span>
+                  ) : null}
+                </div>
+                <div
+                  role="radiogroup"
+                  aria-label="Tipo de pedido"
+                  className={`grid grid-cols-2 gap-1.5 rounded-2xl border bg-[var(--mg-bg-surface)] p-1 transition-all ${
+                    serviceModeRequiredHint && !orderServiceMode
+                      ? 'border-[var(--mg-warning-border)] ring-2 ring-[var(--mg-warning-bg)]'
+                      : 'border-[var(--mg-border)]'
+                  }`}
+                >
+                  {ORDER_SERVICE_OPTIONS.map((opt) => {
+                    const selected = orderServiceMode === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => {
+                          setOrderServiceMode(opt.id);
+                          setServiceModeRequiredHint(false);
+                          if (opt.id !== 'mesa') {
+                            setTableArea('');
+                            setTableAreaRequiredHint(false);
+                          }
+                        }}
+                        className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition-all ${
+                          selected
+                            ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-sm'
+                            : 'text-[var(--mg-text-secondary)] hover:bg-[var(--mg-bg-surface)]'
+                        }`}
+                      >
+                        <AppIcon name={opt.icon} size={14} color={selected ? 'var(--mg-brand-contrast)' : undefined} />
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div
-                role="radiogroup"
-                aria-label="Tipo de pedido"
-                className={`grid grid-cols-2 gap-1.5 rounded-2xl border bg-[var(--mg-bg-surface)] p-1 transition-all ${
-                  serviceModeRequiredHint && !orderServiceMode
-                    ? 'border-[var(--mg-warning-border)] ring-2 ring-[var(--mg-warning-bg)]'
-                    : 'border-[var(--mg-border)]'
-                }`}
-              >
-                {ORDER_SERVICE_OPTIONS.map((opt) => {
-                  const selected = orderServiceMode === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => {
-                        setOrderServiceMode(opt.id);
-                        setServiceModeRequiredHint(false);
-                      }}
-                      className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition-all ${
-                        selected
-                          ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-sm'
-                          : 'text-[var(--mg-text-secondary)] hover:bg-[var(--mg-bg-surface)]'
-                      }`}
-                    >
-                      <AppIcon name={opt.icon} size={14} color={selected ? 'var(--mg-brand-contrast)' : undefined} />
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
+
+              {orderServiceMode === 'mesa' && (
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">Zona de mesa</p>
+                    {tableAreaRequiredHint && !tableArea ? (
+                      <span className="text-[10px] font-bold text-[var(--mg-warning-text)]">Requerido</span>
+                    ) : null}
+                  </div>
+                  <div
+                    role="radiogroup"
+                    aria-label="Zona de mesa"
+                    className={`grid grid-cols-2 gap-1.5 rounded-2xl border bg-[var(--mg-bg-surface)] p-1 transition-all ${
+                      tableAreaRequiredHint && !tableArea
+                        ? 'border-[var(--mg-warning-border)] ring-2 ring-[var(--mg-warning-bg)]'
+                        : 'border-[var(--mg-border)]'
+                    }`}
+                  >
+                    {MESA_AREA_OPTIONS.map((area) => {
+                      const selected = tableArea === area.id;
+                      return (
+                        <button
+                          key={area.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => {
+                            setTableArea(area.id);
+                            setTableAreaRequiredHint(false);
+                          }}
+                          className={`flex min-h-[40px] items-center justify-center rounded-xl px-2 text-xs font-bold transition-all ${
+                            selected
+                              ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-sm'
+                              : 'text-[var(--mg-text-secondary)] hover:bg-[var(--mg-bg-surface)]'
+                          }`}
+                        >
+                          {area.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -3262,8 +3333,10 @@ export default function Sales() {
           setIsCustomClient(false);
           setPaymentMethod('');
           setOrderServiceMode('');
+          setTableArea('');
           setPaymentRequiredHint(false);
           setServiceModeRequiredHint(false);
+          setTableAreaRequiredHint(false);
           setCashReceived('');
           setMixedCash('');
           setMixedQr('');

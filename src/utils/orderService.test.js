@@ -1,24 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { ORDER_SERVICE_OPTIONS, formatOrderServiceLabel, isOrderServiceLabel } from './orderService';
+import {
+  MESA_AREA_OPTIONS,
+  ORDER_SERVICE_OPTIONS,
+  formatOrderServiceLabel,
+  isOrderServiceLabel,
+  parseOrderService,
+} from './orderService';
 import { buildCustomerTicket, buildKitchenTicket } from './printTickets';
 
-describe('orderService y tickets Mesa / Para llevar', () => {
-  it('expone las opciones Mesa y Para llevar y las formatea', () => {
+describe('orderService y tickets Mesa / Zona / Para llevar', () => {
+  it('expone las opciones Mesa, Sala Comedor, Patio Bar y Para llevar', () => {
     expect(ORDER_SERVICE_OPTIONS.map((o) => o.label)).toEqual(['Mesa', 'Para llevar']);
+    expect(MESA_AREA_OPTIONS.map((a) => a.label)).toEqual(['Sala Comedor', 'Patio Bar']);
+    expect(formatOrderServiceLabel('mesa', 'sala_comedor')).toBe('Mesa · Sala Comedor');
+    expect(formatOrderServiceLabel('mesa', 'patio_bar')).toBe('Mesa · Patio Bar');
     expect(formatOrderServiceLabel('mesa')).toBe('Mesa');
     expect(formatOrderServiceLabel('para_llevar')).toBe('Para llevar');
     expect(formatOrderServiceLabel('')).toBe('');
-    expect(isOrderServiceLabel('Mesa')).toBe(true);
+    expect(parseOrderService('Mesa · Sala Comedor')?.area).toBe('sala_comedor');
+    expect(parseOrderService('Mesa · Patio Bar')?.kitchenText).toBe('MESA · PATIO BAR');
+    expect(isOrderServiceLabel('Mesa · Patio Bar')).toBe(true);
     expect(isOrderServiceLabel('para llevar')).toBe(true);
     expect(isOrderServiceLabel('Cliente Ocasional')).toBe(false);
   });
 
-  it('incluye Mesa / Para llevar en ticket de cliente restaurante y comanda de cocina', () => {
+  it('incluye zona de mesa en ticket de cliente restaurante y comanda de cocina', () => {
     const restaurantSettings = { sector_config: { features: { dishes: true } } };
     const sale = {
       id: 'sale-1',
       total: 37,
-      clientName: 'Para llevar',
+      clientName: 'Mesa · Sala Comedor',
       clientNit: '0',
       sellerName: 'Ana',
       paymentMethod: 'cash',
@@ -33,16 +44,16 @@ describe('orderService y tickets Mesa / Para llevar', () => {
       items,
       saleNumber: 12,
     });
-    expect(customerLines.some((l) => l.left === 'Consumo:' && l.right === 'Para llevar')).toBe(true);
+    expect(customerLines.some((l) => l.left === 'Consumo:' && l.right === 'Mesa · Sala Comedor')).toBe(true);
     expect(customerLines.some((l) => l.left === 'CI/NIT:')).toBe(false);
 
     const kitchenLines = buildKitchenTicket({
       business: { name: 'FOO BAR' },
-      sale: { ...sale, clientName: 'Mesa' },
+      sale: { ...sale, clientName: 'Mesa · Patio Bar' },
       items,
       saleNumber: 12,
     });
-    expect(kitchenLines.some((l) => l.text === 'MESA' && l.big === true)).toBe(true);
+    expect(kitchenLines.some((l) => l.text === 'MESA · PATIO BAR' && l.big === true)).toBe(true);
     expect(kitchenLines.some((l) => l.left === 'Cliente:')).toBe(false);
   });
 });

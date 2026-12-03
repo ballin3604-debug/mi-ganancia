@@ -1,6 +1,6 @@
 import { amountToWords } from './numberToWords';
 import { isRestaurantSettings, restaurantTotalLine } from './receiptTotals';
-import { isOrderServiceLabel } from './orderService';
+import { parseOrderService } from './orderService';
 
 const PAY_LABELS = {
   qr: 'QR / Transferencia',
@@ -97,9 +97,10 @@ export function buildCustomerTicket({
     left: 'Fecha:',
     right: `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()} ${date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}`,
   });
+  const parsedService = parseOrderService(clientName);
   if (sellerName) lines.push({ type: 'row', left: 'Cajero:', right: sellerName });
-  if (isRestaurant && isOrderServiceLabel(clientName)) {
-    lines.push({ type: 'row', left: 'Consumo:', right: clientName, bold: true });
+  if (isRestaurant && parsedService) {
+    lines.push({ type: 'row', left: 'Consumo:', right: parsedService.label, bold: true });
   } else {
     lines.push({ type: 'row', left: 'Cliente:', right: clientName });
     lines.push({ type: 'row', left: 'CI/NIT:', right: clientNit });
@@ -191,16 +192,17 @@ export function buildKitchenTicket({
   lines.push({ type: 'text', text: 'COCINA', align: 'center', bold: true, big: true });
   lines.push({ type: 'text', text: bizName, align: 'center' });
   lines.push({ type: 'divider' });
+  const parsedService = parseOrderService(clientName);
   lines.push({ type: 'text', text: `PEDIDO ${order}`, align: 'center', bold: true, big: true });
-  if (isOrderServiceLabel(clientName)) {
-    lines.push({ type: 'text', text: clientName.toUpperCase(), align: 'center', bold: true, big: true });
+  if (parsedService) {
+    lines.push({ type: 'text', text: parsedService.kitchenText, align: 'center', bold: true, big: true });
   }
   lines.push({
     type: 'text',
     text: `${date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })} · ${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()}`,
     align: 'center',
   });
-  if (!isOrderServiceLabel(clientName)) {
+  if (!parsedService) {
     lines.push({ type: 'row', left: 'Cliente:', right: clientName });
   }
   lines.push({ type: 'divider' });

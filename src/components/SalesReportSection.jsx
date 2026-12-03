@@ -243,7 +243,9 @@ export default function SalesReportSection({
                 ariaLabel="Filtrar reporte por consumo"
               >
                 <option value="Todos" className={optionClass}>Todos</option>
-                <option value="mesa" className={optionClass}>Mesa</option>
+                <option value="mesa" className={optionClass}>Mesa (Todas)</option>
+                <option value="sala_comedor" className={optionClass}>Mesa · Sala Comedor</option>
+                <option value="patio_bar" className={optionClass}>Mesa · Patio Bar</option>
                 <option value="para_llevar" className={optionClass}>Para llevar</option>
               </FilterSelectPill>
             )}
