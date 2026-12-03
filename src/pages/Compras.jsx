@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext';
 import { subscribeToProducts, subscribeToReplenishments } from '../services/products';
 import { subscribeToCategories } from '../services/categories';
+import { subscribeToSupplies, subscribeToSupplyReplenishments } from '../services/supplies';
 import PurchaseProformas from './PurchaseProformas';
 import DataTable from '../components/DataTable';
 import { AuditPurchasesList } from '../components/AuditPurchasesList';
@@ -32,6 +33,8 @@ export default function Compras() {
   const [initialProductId] = useState(() => location.state?.reorderProductId || null);
   const [products, setProducts] = useState([]);
   const [replenishments, setReplenishments] = useState([]);
+  const [supplyReplenishments, setSupplyReplenishments] = useState([]);
+  const [supplies, setSupplies] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -51,8 +54,10 @@ export default function Compras() {
 
     let prodsReady = false;
     let repsReady = false;
+    let supplyRepsReady = false;
+    let suppliesReady = false;
     const checkReady = () => {
-      if (prodsReady && repsReady) setLoading(false);
+      if (prodsReady && repsReady && supplyRepsReady && suppliesReady) setLoading(false);
     };
 
     const unsubCats = subscribeToCategories(businessId, setCategories);
@@ -69,10 +74,24 @@ export default function Compras() {
       checkReady();
     });
 
+    const unsubSupplyReps = subscribeToSupplyReplenishments(businessId, (data) => {
+      setSupplyReplenishments(data);
+      supplyRepsReady = true;
+      checkReady();
+    });
+
+    const unsubSupplies = subscribeToSupplies(businessId, (data) => {
+      setSupplies(data);
+      suppliesReady = true;
+      checkReady();
+    });
+
     return () => {
       unsubCats();
       unsubProds();
       unsubReps();
+      unsubSupplyReps();
+      unsubSupplies();
     };
   }, [businessId]);
 
@@ -83,7 +102,18 @@ export default function Compras() {
   const start = useMemo(() => new Date(`${startDate}T00:00:00`), [startDate]);
   const end = useMemo(() => new Date(`${endDate}T23:59:59.999`), [endDate]);
 
-  const filteredReplenishments = useMemo(() => replenishments
+  const allPurchaseRows = useMemo(() => {
+    const productRows = (replenishments || []).map((r) => ({ ...r, isSupply: false }));
+    const supplyRows = (supplyReplenishments || []).map((r) => ({
+      ...r,
+      isSupply: true,
+      productName: r.supplyName || r.productName || 'Insumo',
+      salePrice: Number(r.salePrice || 0),
+    }));
+    return [...productRows, ...supplyRows];
+  }, [replenishments, supplyReplenishments]);
+
+  const filteredReplenishments = useMemo(() => allPurchaseRows
     .filter((r) => {
       const d = r.createdAt?.toDate ? r.createdAt.toDate() : new Date(r.createdAt);
       return d >= start && d <= end;
@@ -92,7 +122,7 @@ export default function Compras() {
       const da = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(a.createdAt);
       const db = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(b.createdAt);
       return db - da;
-    }), [replenishments, start, end]);
+    }), [allPurchaseRows, start, end]);
 
   const periodSummary = useMemo(() => ({
     total: filteredReplenishments.reduce((sum, r) => sum + Number(r.totalCost || 0), 0),
@@ -102,19 +132,19 @@ export default function Compras() {
   }), [filteredReplenishments]);
 
   // Lista móvil sin filtros: todas las compras, recientes primero (como auditoría).
-  const allReplenishmentsSorted = useMemo(() => replenishments
+  const allReplenishmentsSorted = useMemo(() => allPurchaseRows
     .slice()
     .sort((a, b) => {
       const da = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(a.createdAt);
       const db = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(b.createdAt);
       return db - da;
-    }), [replenishments]);
+    }), [allPurchaseRows]);
 
   // N° Compra: correlativo estable, asignado por orden cronológico de TODO
   // el historial del negocio (no cambia si se mueve el filtro de fechas).
   const replenishmentNumberById = useMemo(() => {
     const map = {};
-    replenishments
+    allPurchaseRows
       .slice()
       .sort((a, b) => {
         const da = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(a.createdAt);
@@ -123,7 +153,7 @@ export default function Compras() {
       })
       .forEach((r, i) => { map[r.id] = i + 1; });
     return map;
-  }, [replenishments]);
+  }, [allPurchaseRows]);
 
   const historyColumns = [
     {
@@ -238,6 +268,8 @@ export default function Compras() {
       <PurchaseProformas
         products={products}
         replenishments={replenishments}
+        supplyReplenishments={supplyReplenishments}
+        supplies={supplies}
         categories={categories}
         initialProductId={initialProductId}
       />

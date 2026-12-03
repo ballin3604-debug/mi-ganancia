@@ -87,6 +87,16 @@ describe('computeCartPromotions', () => {
     expect(result.total).toBe(30);
   });
 
+  it('aplica descuentos a subcategorías cuando el alcance es categoría', () => {
+    const result = computeCartPromotions({
+      items: [line({ productId: 'p9', category: 'Comida', subcategory: 'Hamburguesas', unitPrice: 20, quantity: 2 })],
+      promotions: [promo({ scope: 'category', targetIds: ['Hamburguesas'], value: 10 })],
+      now: NOW,
+    });
+    expect(result.discountTotal).toBe(4);
+    expect(result.total).toBe(36);
+  });
+
   it('respeta el mínimo de compra para descuentos de venta', () => {
     const result = computeCartPromotions({
       items: [line({ unitPrice: 20, quantity: 2 })],

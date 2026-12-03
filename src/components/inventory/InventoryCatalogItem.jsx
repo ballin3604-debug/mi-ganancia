@@ -37,7 +37,8 @@ export function InventoryCatalogItem({ product, nearestExpiry, categoryColor, on
   const packageOption = sellOptions.find((option) => option.factor > 1);
   const packSize = Number(packageOption?.factor || product.packageSize || 0);
   const packLabel = packageOption?.label || (product.packLabel || 'Paquete').trim() || 'Paquete';
-  const hasPack = !!packageOption;
+  const hasPack = packSize > 1;
+  const hasSellPack = !!packageOption;
   const availablePackages = getAvailablePackages(stockNum, packSize);
 
   return (
@@ -54,10 +55,12 @@ export function InventoryCatalogItem({ product, nearestExpiry, categoryColor, on
             )}
             {hasPack && (
               <span
-                title={`${availablePackages} paquetes de ${packSize} disponibles`}
+                title={hasSellPack
+                  ? `${availablePackages} paquetes de ${packSize} disponibles`
+                  : `${packLabel} de ${packSize} unidades`}
                 className="inline-flex items-center mt-1.5 px-2 py-0.5 rounded-full border text-[10px] font-black bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)] border-[var(--mg-accent-border)]"
               >
-                <AppIcon name="paquete" size={11} className="mr-1" /> {packLabel} x{availablePackages} disp.
+                <AppIcon name="paquete" size={11} className="mr-1" /> {packLabel} x{packSize}{hasSellPack ? ` · ${availablePackages} disp.` : ' und.'}
               </span>
             )}
             {exp && (

@@ -74,6 +74,8 @@ function itemMargin(item) {
 export default function PurchaseProformas({
   products = [],
   replenishments = [],
+  supplyReplenishments = [],
+  supplies = [],
   categories = [],
   initialProductId = null,
 }) {
@@ -96,7 +98,10 @@ export default function PurchaseProformas({
   });
   const [endDate, setEndDate] = useState(() => toLocalISODate(new Date()));
 
-  const groups = useMemo(() => groupReplenishmentsByProforma(replenishments), [replenishments]);
+  const groups = useMemo(
+    () => groupReplenishmentsByProforma(replenishments, supplyReplenishments),
+    [replenishments, supplyReplenishments],
+  );
   const productsById = useMemo(
     () => new Map(products.map((product) => [product.id, product])),
     [products],
@@ -171,6 +176,7 @@ export default function PurchaseProformas({
       <div className="p-4">
         <ProformaForm
           products={products}
+          supplies={supplies}
           categories={categories}
           replenishments={replenishments}
           initialProductId={pendingProductId}
@@ -369,10 +375,18 @@ export default function PurchaseProformas({
                           {group.items.map((item) => {
                             const margin = itemMargin(item);
                             const expiry = expiryInfo(item.expiryDate, expiryWarningDays);
+                            const isSupply = !!item.isSupply;
                             return (
                               <tr key={item.id}>
                                 <td className="py-2.5 pr-2">
-                                  <p className="font-black text-[var(--mg-text-primary)]">{item.productName}</p>
+                                  <div className="flex items-center gap-1.5">
+                                    <p className="font-black text-[var(--mg-text-primary)]">{item.productName}</p>
+                                    {isSupply && (
+                                      <span className="rounded-full bg-[var(--mg-accent-bg)] px-1.5 py-0.5 text-[9px] font-black uppercase text-[var(--mg-accent-text)]">
+                                        Insumo
+                                      </span>
+                                    )}
+                                  </div>
                                   {item.brand && <p className="text-[10px] font-semibold text-[var(--mg-text-muted)]">{item.brand}</p>}
                                 </td>
                                 <td className="px-2 py-2.5 text-[var(--mg-text-secondary)]">{presentationLabel(item)}</td>
@@ -380,21 +394,25 @@ export default function PurchaseProformas({
                                 <td className="px-2 py-2.5 font-mono text-[10px] font-bold uppercase text-[var(--mg-text-secondary)]">{item.lotCode || '—'}</td>
                                 <td className={`px-2 py-2.5 font-mono text-[10px] font-bold ${expiry.tone}`}>{expiry.label}</td>
                                 <td className="px-2 py-2.5 text-right font-bold text-[var(--mg-text-secondary)]">{formatBs(item.supplierPrice)}</td>
-                                <td className="px-2 py-2.5 text-right font-bold text-[var(--mg-text-secondary)]">{formatBs(item.salePrice)}</td>
-                                <td className={`px-2 py-2.5 text-right font-black ${margin.danger ? 'text-[var(--mg-danger)]' : 'text-[var(--mg-success-text)]'}`}>
-                                  {margin.pct.toFixed(1)}%
+                                <td className="px-2 py-2.5 text-right font-bold text-[var(--mg-text-secondary)]">{isSupply ? '—' : formatBs(item.salePrice)}</td>
+                                <td className={`px-2 py-2.5 text-right font-black ${isSupply ? 'text-[var(--mg-text-faint)]' : margin.danger ? 'text-[var(--mg-danger)]' : 'text-[var(--mg-success-text)]'}`}>
+                                  {isSupply ? '—' : `${margin.pct.toFixed(1)}%`}
                                 </td>
                                 <td className="px-2 py-2.5 text-right font-black text-[var(--mg-brand-text)]">{formatBs(item.totalCost)}</td>
                                 <td className="py-2.5 pl-2 text-right">
-                                  <button
-                                    type="button"
-                                    onClick={() => setEditingLine(item)}
-                                    aria-label={`Corregir ${item.productName}`}
-                                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--mg-border)] text-[var(--mg-text-muted)] transition-colors hover:border-[var(--mg-brand-border)] hover:text-[var(--mg-brand-text)]"
-                                    title="Corregir presentación o cantidad"
-                                  >
-                                    <AppIcon name="editar" size={14} />
-                                  </button>
+                                  {!isSupply ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingLine(item)}
+                                      aria-label={`Corregir ${item.productName}`}
+                                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--mg-border)] text-[var(--mg-text-muted)] transition-colors hover:border-[var(--mg-brand-border)] hover:text-[var(--mg-brand-text)]"
+                                      title="Corregir presentación o cantidad"
+                                    >
+                                      <AppIcon name="editar" size={14} />
+                                    </button>
+                                  ) : (
+                                    <span className="text-[10px] font-bold text-[var(--mg-text-faint)]">—</span>
+                                  )}
                                 </td>
                               </tr>
                             );
@@ -407,34 +425,46 @@ export default function PurchaseProformas({
                       {group.items.map((item) => {
                         const margin = itemMargin(item);
                         const expiry = expiryInfo(item.expiryDate, expiryWarningDays);
+                        const isSupply = !!item.isSupply;
                         return (
                           <div key={item.id} className="rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-2.5">
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="truncate text-xs font-black text-[var(--mg-text-primary)]">{item.productName}</p>
+                                <div className="flex items-center gap-1.5">
+                                  <p className="truncate text-xs font-black text-[var(--mg-text-primary)]">{item.productName}</p>
+                                  {isSupply && (
+                                    <span className="shrink-0 rounded-full bg-[var(--mg-accent-bg)] px-1.5 py-0.5 text-[9px] font-black uppercase text-[var(--mg-accent-text)]">
+                                      Insumo
+                                    </span>
+                                  )}
+                                </div>
                                 <p className="text-[10px] font-semibold text-[var(--mg-text-muted)]">{presentationLabel(item)} · {quantityLabel(item)}</p>
                               </div>
                               <div className="flex shrink-0 items-center gap-1.5">
                                 <p className="text-xs font-black text-[var(--mg-brand-text)]">{formatBs(item.totalCost)}</p>
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingLine(item)}
-                                  aria-label={`Corregir ${item.productName}`}
-                                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--mg-border)] text-[var(--mg-text-muted)]"
-                                  title="Corregir presentación o cantidad"
-                                >
-                                  <AppIcon name="editar" size={13} />
-                                </button>
+                                {!isSupply && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingLine(item)}
+                                    aria-label={`Corregir ${item.productName}`}
+                                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--mg-border)] text-[var(--mg-text-muted)]"
+                                    title="Corregir presentación o cantidad"
+                                  >
+                                    <AppIcon name="editar" size={13} />
+                                  </button>
+                                )}
                               </div>
                             </div>
                             <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[10px] font-semibold text-[var(--mg-text-secondary)]">
                               <span>Lote: <strong className="font-mono uppercase">{item.lotCode || '—'}</strong></span>
                               <span>Vence: <strong className={expiry.tone}>{expiry.label}</strong></span>
                               <span>Costo: <strong>{formatBs(item.supplierPrice)}</strong></span>
-                              <span>Venta: <strong>{formatBs(item.salePrice)}</strong></span>
-                              <span className={margin.danger ? 'text-[var(--mg-danger)]' : 'text-[var(--mg-success-text)]'}>
-                                Margen: <strong>{margin.pct.toFixed(1)}%</strong>
-                              </span>
+                              {!isSupply ? <span>Venta: <strong>{formatBs(item.salePrice)}</strong></span> : <span>Tipo: <strong>Insumo</strong></span>}
+                              {!isSupply && (
+                                <span className={margin.danger ? 'text-[var(--mg-danger)]' : 'text-[var(--mg-success-text)]'}>
+                                  Margen: <strong>{margin.pct.toFixed(1)}%</strong>
+                                </span>
+                              )}
                             </div>
                           </div>
                         );

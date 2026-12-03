@@ -1051,9 +1051,16 @@ export default function Inventory() {
         return;
       }
     } else {
+      const keepRestaurantPurchasePack = isRestaurantMode && !form.isDish && Number(form.packageSize || 0) >= 2;
       data = form.sellPack && !isRestaurantMode
         ? { ...form }
-        : { ...form, packLabel: '', packPrice: '', packPriceHot: '', packageSize: '' };
+        : {
+          ...form,
+          packLabel: keepRestaurantPurchasePack ? (String(form.packLabel || '').trim() || 'Paquete') : '',
+          packPrice: '',
+          packPriceHot: '',
+          packageSize: keepRestaurantPurchasePack ? String(Number(form.packageSize || 0)) : '',
+        };
       if (newPackageProduct) {
         data.sellPack = true;
       }
@@ -1551,7 +1558,8 @@ export default function Inventory() {
               const packageOption = sellOptions.find((option) => option.factor > 1);
               const packSize = Number(packageOption?.factor || prod.packageSize || 0);
               const packLabel = packageOption?.label || (prod.packLabel || 'Paquete').trim() || 'Paquete';
-              const hasPack = !isRestaurantMode && !!packageOption;
+              const hasPack = packSize > 1;
+              const hasSellPack = !!packageOption;
               const availablePackages = getAvailablePackages(prod.stock, packSize);
               return (
                 <Fragment key={prod.id}>
@@ -1566,10 +1574,12 @@ export default function Inventory() {
                           {showStock && <StockLabel stock={prod.stock} minStock={prod.minStock} isDish={prod.isDish} isAvailable={prod.isAvailable} />}
                           {hasPack && (
                             <span
-                              title={`${availablePackages} paquetes de ${packSize} disponibles`}
+                              title={hasSellPack
+                                ? `${availablePackages} paquetes de ${packSize} disponibles`
+                                : `${packLabel} de ${packSize} unidades`}
                               className="inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-black bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)] border-[var(--mg-accent-border)]"
                             >
-                              📦 {packLabel} x{availablePackages} disp.
+                              📦 {packLabel} x{packSize}{hasSellPack ? ` · ${availablePackages} disp.` : ' und.'}
                             </span>
                           )}
                         </span>
@@ -2650,7 +2660,52 @@ export default function Inventory() {
                       {sectorConfig.unitLabels.map((label) => <option key={label} value={label} />)}
                     </datalist>
                   </div>
-                ) : isNewPackageProduct || isRestaurantMode ? null : (
+                ) : isNewPackageProduct ? null : isRestaurantMode ? (
+                  <div className="bg-[var(--mg-bg-elevated)] border border-[var(--mg-border)] rounded-2xl p-3.5 space-y-3">
+                    <div>
+                      <h3 className="text-xs font-extrabold text-[var(--mg-text-primary)]">Paquete de compra (opcional)</h3>
+                      <p className="mt-1 text-[11px] text-[var(--mg-text-muted)]">
+                        Si compras este insumo/producto por caja o paquete, indicá cuántas unidades trae. Así la proforma lo cargará por paquete.
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-xs font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block mb-1">
+                          Nombre del paquete
+                        </label>
+                        <input
+                          type="text"
+                          value={form.packLabel}
+                          onChange={(e) => setField('packLabel', e.target.value)}
+                          placeholder="Ej: Caja, Paquete"
+                          maxLength={20}
+                          className="mg-input text-xs font-semibold"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block mb-1">
+                          Unidades por paquete
+                        </label>
+                        <input
+                          type="number"
+                          value={form.packageSize}
+                          onChange={(e) => setField('packageSize', clampIntegerInput(e.target.value, { min: 2, max: 9999 }))}
+                          onKeyDown={(e) => blockInvalidNumberKeys(e, { allowDecimal: false })}
+                          placeholder="Ej: 12"
+                          min="2"
+                          max="9999"
+                          step="1"
+                          className="mg-input text-xs font-semibold"
+                        />
+                      </div>
+                    </div>
+                    {Number(form.packageSize || 0) > 1 && (
+                      <p className="text-[11px] font-bold text-[var(--mg-accent-text)]">
+                        1 {String(form.packLabel || 'Paquete').trim() || 'Paquete'} = {Number(form.packageSize)} unidades
+                      </p>
+                    )}
+                  </div>
+                ) : (
                 <div className="bg-[var(--mg-bg-elevated)] border border-[var(--mg-border)] rounded-2xl p-3.5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <label className="flex items-center gap-2.5 cursor-pointer select-none">

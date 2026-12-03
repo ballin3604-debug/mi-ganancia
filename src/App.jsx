@@ -29,6 +29,7 @@ import CashRegister from './pages/CashRegister';
 import CashHistory from './pages/CashHistory';
 import Compras from './pages/Compras';
 import Inventory from './pages/Inventory';
+import Supplies from './pages/Supplies';
 import Promotions from './pages/Promotions';
 import Expenses from './pages/Expenses';
 import Settings from './pages/Settings';
@@ -390,6 +391,7 @@ export default function App() {
               <Route path="arqueo/historial" element={<Navigate to="/equipo/arqueo/historial" replace />} />
               <Route path="compras" element={<Compras />} />
               <Route path="inventario" element={<Inventory />} />
+              <Route path="insumos" element={<Supplies />} />
               <Route path="promociones" element={<Promotions />} />
               <Route path="egresos" element={<Expenses />} />
               <Route path="reportes" element={<MatrixReport />} />
@@ -457,6 +459,7 @@ export default function App() {
             <Route path="arqueo/historial" element={<Navigate to="/equipo/arqueo/historial" replace />} />
             <Route path="compras" element={<Compras />} />
             <Route path="inventario" element={<Inventory />} />
+            <Route path="insumos" element={<Supplies />} />
             <Route path="promociones" element={<Promotions />} />
             <Route path="egresos" element={<Expenses />} />
             <Route path="reportes" element={<MatrixReport />} />

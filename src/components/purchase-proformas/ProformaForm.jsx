@@ -30,9 +30,11 @@ import {
   buildPresentationOptions,
   createProformaItemFromNewProduct,
   createProformaItemFromProduct,
+  createProformaItemFromSupply,
   findPresentationOption,
   getProductCurrentPackagePrice,
   getProformaItemCurrentPackagePrice,
+  getSupplyCurrentPackagePrice,
   presentationOptionLabel,
   roundPurchasePrice,
 } from './proformaUi';
@@ -122,6 +124,7 @@ function normalizeDraftItem(item) {
 
 export default function ProformaForm({
   products = [],
+  supplies = [],
   categories = [],
   replenishments = [],
   initialProductId = null,
@@ -275,15 +278,26 @@ export default function ProformaForm({
   const searchTerm = normalizeSearch(search);
   const searchResults = useMemo(() => {
     if (!searchTerm) return [];
-    return products
+    const productMatches = products
       .filter((product) => !product.isDish)
       .filter((product) => (
         normalizeSearch(product.name).includes(searchTerm)
         || normalizeSearch(product.brand).includes(searchTerm)
         || normalizeSearch(product.barcode).includes(searchTerm)
       ))
-      .slice(0, 8);
-  }, [products, searchTerm]);
+      .slice(0, 6)
+      .map((product) => ({ kind: 'product', id: product.id, item: product }));
+
+    const supplyMatches = (supplies || [])
+      .filter((supply) => (
+        normalizeSearch(supply.name).includes(searchTerm)
+        || normalizeSearch(supply.category).includes(searchTerm)
+      ))
+      .slice(0, 4)
+      .map((supply) => ({ kind: 'supply', id: supply.id, item: supply }));
+
+    return [...productMatches, ...supplyMatches].slice(0, 8);
+  }, [products, supplies, searchTerm]);
 
   const productsById = useMemo(
     () => new Map(products.map((product) => [product.id, product])),
@@ -390,6 +404,17 @@ export default function ProformaForm({
     setItems((current) => [...current, createProformaItemFromProduct(product)]);
     setSearch('');
     setError([]);
+  }
+
+  function addSupplyToProforma(supply) {
+    setItems((current) => [...current, createProformaItemFromSupply(supply)]);
+    setSearch('');
+    setError([]);
+  }
+
+  function addSearchResult(result) {
+    if (result?.kind === 'supply') addSupplyToProforma(result.item);
+    else addProductToProforma(result.item);
   }
 
   function handleAddNewProduct(newProduct, preferredFactor) {
@@ -706,7 +731,7 @@ export default function ProformaForm({
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' && searchResults.length > 0) {
                     event.preventDefault();
-                    addProductToProforma(searchResults[0]);
+                    addSearchResult(searchResults[0]);
                   }
                 }}
                 placeholder="Buscar producto, marca o código..."
@@ -753,28 +778,43 @@ export default function ProformaForm({
             <div className="border-b border-[var(--mg-separator)] p-2">
               {searchResults.length > 0 ? (
                 <div className="divide-y divide-[var(--mg-separator)] overflow-hidden rounded-xl border border-[var(--mg-border)]">
-                  {searchResults.map((product) => (
-                    <button
-                      key={product.id}
-                      type="button"
-                      onClick={() => addProductToProforma(product)}
-                      className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-[var(--mg-bg-elevated)] active:bg-[var(--mg-bg-section)]"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-black text-[var(--mg-text-primary)]">{product.name}</p>
-                        <p className="truncate text-[10px] font-semibold text-[var(--mg-text-muted)]">
-                          {[product.barcode, product.brand, product.category].filter(Boolean).join(' · ') || 'Sin código'}
-                        </p>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <p className="text-[9px] font-bold uppercase text-[var(--mg-text-muted)]">Venta</p>
-                        <p className="text-[11px] font-black text-[var(--mg-accent-text)]">{formatBs(product.price)}</p>
-                      </div>
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]">
-                        <AppIcon name="agregar" size={13} />
-                      </span>
-                    </button>
-                  ))}
+                  {searchResults.map((result) => {
+                    const isSupply = result.kind === 'supply';
+                    const item = result.item;
+                    return (
+                      <button
+                        key={`${result.kind}-${item.id}`}
+                        type="button"
+                        onClick={() => addSearchResult(result)}
+                        className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-[var(--mg-bg-elevated)] active:bg-[var(--mg-bg-section)]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <p className="truncate text-xs font-black text-[var(--mg-text-primary)]">{item.name}</p>
+                            {isSupply && (
+                              <span className="shrink-0 rounded-full bg-[var(--mg-accent-bg)] px-1.5 py-0.5 text-[9px] font-black uppercase text-[var(--mg-accent-text)]">
+                                Insumo
+                              </span>
+                            )}
+                          </div>
+                          <p className="truncate text-[10px] font-semibold text-[var(--mg-text-muted)]">
+                            {isSupply
+                              ? [item.category, item.unitLabel || item.unit || 'Unidad'].filter(Boolean).join(' · ')
+                              : [item.barcode, item.brand, item.category].filter(Boolean).join(' · ') || 'Sin código'}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="text-[9px] font-bold uppercase text-[var(--mg-text-muted)]">{isSupply ? 'Stock' : 'Venta'}</p>
+                          <p className="text-[11px] font-black text-[var(--mg-accent-text)]">
+                            {isSupply ? `${formatQty(item.stock)} ${item.unitLabel || item.unit || 'und.'}` : formatBs(item.price)}
+                          </p>
+                        </div>
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]">
+                          <AppIcon name="agregar" size={13} />
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="rounded-xl border border-[var(--mg-border)] p-3 text-center">
@@ -829,7 +869,14 @@ export default function ProformaForm({
                             <div className="flex items-start gap-2.5">
                               <ProductThumb imageData={imageForItem(item)} name={item.productName} compact />
                               <div className="min-w-0 flex-1">
-                                <p className="text-xs font-black text-[var(--mg-text-primary)]">{item.productName}</p>
+                                <div className="flex items-center gap-1.5">
+                                  <p className="text-xs font-black text-[var(--mg-text-primary)]">{item.productName}</p>
+                                  {item.isSupply && (
+                                    <span className="shrink-0 rounded-full bg-[var(--mg-accent-bg)] px-1.5 py-0.5 text-[9px] font-black uppercase text-[var(--mg-accent-text)]">
+                                      Insumo
+                                    </span>
+                                  )}
+                                </div>
                                 <p className="mt-0.5 line-clamp-1 text-[10px] font-semibold text-[var(--mg-text-muted)]">
                                   {item.description || [item.productBrand, item.category].filter(Boolean).join(' · ') || 'Sin descripción'}
                                 </p>
@@ -992,9 +1039,18 @@ export default function ProformaForm({
                           </span>
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-black text-[var(--mg-text-primary)]">{item.productName}</p>
+                          <div className="flex items-center gap-1.5">
+                            <p className="truncate text-xs font-black text-[var(--mg-text-primary)]">{item.productName}</p>
+                            {item.isSupply && (
+                              <span className="shrink-0 rounded-full bg-[var(--mg-accent-bg)] px-1.5 py-0.5 text-[9px] font-black uppercase text-[var(--mg-accent-text)]">
+                                Insumo
+                              </span>
+                            )}
+                          </div>
                           <p className="truncate text-[10px] font-semibold text-[var(--mg-text-muted)]">
-                            {item.barcode || 'Sin código'} · {item.description || item.category || 'Sin descripción'}
+                            {item.isSupply
+                              ? [item.category, item.description].filter(Boolean).join(' · ') || 'Insumo'
+                              : `${item.barcode || 'Sin código'} · ${item.description || item.category || 'Sin descripción'}`}
                           </p>
                         </div>
                         <button

@@ -229,10 +229,10 @@ export function suggestProformaNumber(replenishments = [], date = new Date()) {
   return `PRF-${period}-${String(max + 1).padStart(4, '0')}`;
 }
 
-export function groupReplenishmentsByProforma(replenishments = []) {
+export function groupReplenishmentsByProforma(replenishments = [], supplyReplenishments = []) {
   const groups = new Map();
 
-  (replenishments || []).forEach((row) => {
+  const ingest = (row, { isSupply = false } = {}) => {
     if (!row?.proformaId) return;
     let group = groups.get(row.proformaId);
     if (!group) {
@@ -277,8 +277,23 @@ export function groupReplenishmentsByProforma(replenishments = []) {
     if (!group.createdAt && row.createdAt) {
       group.createdAt = row.createdAt?.toDate ? row.createdAt.toDate() : new Date(row.createdAt);
     }
-    group.items.push(row);
-  });
+
+    const normalized = isSupply
+      ? {
+        ...row,
+        isSupply: true,
+        supplyId: row.supplyId || row.supply_id || null,
+        productId: null,
+        productName: row.supplyName || row.supply_name || row.productName || 'Insumo',
+        salePrice: Number(row.salePrice || 0),
+      }
+      : { ...row, isSupply: false };
+
+    group.items.push(normalized);
+  };
+
+  (replenishments || []).forEach((row) => ingest(row, { isSupply: !!row?.isSupply }));
+  (supplyReplenishments || []).forEach((row) => ingest(row, { isSupply: true }));
 
   return [...groups.values()].map((group) => {
     const items = group.items
@@ -299,6 +314,7 @@ export function groupReplenishmentsByProforma(replenishments = []) {
     const extraTotal = group.extraTotal > 0
       ? group.extraTotal
       : items.reduce((sum, item) => sum + Number(item.additionalExpenses || 0), 0);
+    const supplyItemCount = items.filter((item) => item.isSupply).length;
 
     return {
       ...group,
@@ -312,6 +328,8 @@ export function groupReplenishmentsByProforma(replenishments = []) {
       units,
       packages: roundMoney(packages),
       itemCount: items.length,
+      productItemCount: items.length - supplyItemCount,
+      supplyItemCount,
       items,
     };
   }).sort((a, b) => {
@@ -467,6 +485,7 @@ export async function savePurchaseProforma(businessId, payload) {
   const alertedProductIds = new Set();
   const pendingAlerts = [];
   const savedItems = [];
+  const savedSupplyItems = [];
   const purchasedAt = new Date().toISOString();
   let total = 0;
   let units = 0;
@@ -477,6 +496,78 @@ export async function savePurchaseProforma(businessId, payload) {
     const share = extraShares[index] || { costs: [], total: 0 };
     const computed = computeProformaItem(item, share.total, discountShares[index] || 0);
     const usePackage = computed.factor > 1 && computed.packageQty > 0;
+
+    if (item.isSupply) {
+      const supply = await db.supplies.get(item.supplyId);
+      if (!supply || supply.business_id !== businessId) {
+        throw new Error(`No encontramos "${item.supplyName || item.productName || 'el insumo'}". Actualizá la lista y volvé a intentar.`);
+      }
+
+      const nextStock = roundMoney(Number(supply.stock || 0) + computed.quantity);
+      const supplyUpdate = {
+        stock: nextStock,
+      };
+      if (usePackage) {
+        supplyUpdate.lastPurchasePackagePrice = roundMoney(computed.packagePrice);
+        supplyUpdate.lastPurchasePackageFactor = computed.factor;
+        supplyUpdate.lastPurchaseSupplier = header.supplier;
+        supplyUpdate.lastPurchaseProformaNumber = header.number;
+        supplyUpdate.lastPurchaseAt = purchasedAt;
+      }
+      await updateSupply(supply.id, supplyUpdate);
+
+      const supplyReplenishment = await addSupplyReplenishment(businessId, {
+        supplyId: supply.id,
+        supplyName: supply.name,
+        supplier: header.supplier,
+        quantity: computed.quantity,
+        supplierPrice: roundUnitCost(computed.baseCost / computed.quantity),
+        discountAmount: computed.discount,
+        packagePrice: usePackage ? roundMoney(computed.packagePrice) : null,
+        extraCosts: share.costs,
+        expiryDate: item.noExpiry || item.withoutExpiry ? null : (item.expiryDate || null),
+        purchaseUnitType: usePackage ? 'package' : 'unit',
+        packageSize: usePackage ? computed.factor : null,
+        packageQty: usePackage ? computed.packageQty : null,
+        packageCount: usePackage ? computed.packageQty : null,
+        proformaId,
+        proformaNumber: header.number,
+        proformaDate: header.date,
+        proformaDocType: header.docType,
+        proformaNotes: header.notes,
+        proformaReceivedBy: header.receivedBy,
+        proformaDiscount: discount,
+        proformaExtraCosts: extraCosts,
+        proformaExtraTotal: totalExtra,
+        lotCode: String(item.lotCode || '').trim() || `${header.number}-${String(index + 1).padStart(2, '0')}`,
+        lineNumber: index + 1,
+        presentationName: usePackage
+          ? String(item.presentationName || 'Paquete').trim() || 'Paquete'
+          : 'Unidad',
+        branchId,
+        branchName,
+      });
+
+      if (Number(supplyReplenishment.totalCost || 0) > 0) {
+        await addExpense(businessId, {
+          description: `Compra de insumo: ${supply.name} (${header.number})`,
+          amount: Number(supplyReplenishment.totalCost || 0),
+          category: 'Insumos',
+          expenseType: 'daily',
+          paymentMethod: 'efectivo',
+          supplier: header.supplier,
+          notes: header.notes || `Proforma ${header.number}`,
+          branchId,
+        });
+      }
+
+      total = roundMoney(total + Number(supplyReplenishment.totalCost || 0));
+      units += computed.quantity;
+      packages += computed.packageQty;
+      savedSupplyItems.push(supplyReplenishment);
+      continue;
+    }
+
     const purchaseMeta = usePackage
       ? {
         packagePrice: roundMoney(computed.packagePrice),
@@ -621,7 +712,9 @@ export async function savePurchaseProforma(businessId, payload) {
     date: header.date,
     supplier: header.supplier,
     receivedBy: header.receivedBy,
-    itemCount: savedItems.length,
+    itemCount: savedItems.length + savedSupplyItems.length,
+    productItemCount: savedItems.length,
+    supplyItemCount: savedSupplyItems.length,
     units: roundMoney(units),
     packages: roundMoney(packages),
     total,
@@ -630,6 +723,7 @@ export async function savePurchaseProforma(businessId, payload) {
     beforeDiscount: roundMoney(total + discount),
     alerts: pendingAlerts.length,
     items: savedItems,
+    supplyItems: savedSupplyItems,
   };
 }
 

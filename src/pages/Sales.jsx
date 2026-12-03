@@ -1743,6 +1743,7 @@ export default function Sales() {
       key: item.key,
       productId: item.product.id,
       category: item.product.category || '',
+      subcategory: item.product.subcategory || '',
       unitPrice: item.unitPrice,
       quantity: item.quantity,
     })),

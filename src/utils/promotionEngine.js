@@ -85,7 +85,10 @@ function matchesLine(promo, line) {
     return (promo.targetIds || []).map(String).includes(String(line.productId));
   }
   if (promo.scope === 'category') {
-    return (promo.targetIds || []).map(String).includes(String(line.category || ''));
+    const targets = (promo.targetIds || []).map(String);
+    const category = String(line.category || '');
+    const subcategory = String(line.subcategory || '');
+    return targets.includes(category) || (subcategory && targets.includes(subcategory));
   }
   return false;
 }
@@ -139,6 +142,7 @@ export function computeCartPromotions({ items = [], promotions = [], now = new D
     key: item.key,
     productId: String(item.productId || ''),
     category: String(item.category || ''),
+    subcategory: String(item.subcategory || ''),
     unitPrice: Number(item.unitPrice || 0),
     quantity: Number(item.quantity || 0),
     gross: roundMoney(Number(item.unitPrice || 0) * Number(item.quantity || 0)),

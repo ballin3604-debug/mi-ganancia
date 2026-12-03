@@ -110,9 +110,10 @@ const NAV_ITEMS = [
     ],
   },
   {
-    label: 'Inventario', Icon: BoxIcon, ownerOnly: true, key: 'inventory', basePath: '/inventario', section: 'Gestión',
+    label: 'Inventario', Icon: BoxIcon, ownerOnly: true, key: 'inventory', basePath: '/inventario', matchPaths: ['/inventario', '/insumos'], section: 'Gestión',
     children: [
       { to: '/inventario', label: 'Productos', key: 'inventory-products' },
+      { to: '/insumos', label: 'Insumos', key: 'inventory-supplies' },
       { to: '/reportes?type=inventory', label: 'Reporte de Inventario', key: 'inventory-report' },
     ],
   },
@@ -292,7 +293,7 @@ export default function Layout() {
     setExpandedGroups((prev) => ({ ...prev, [key]: !prev[key] }));
   }
 
-  const OWNER_ONLY_PATHS = ['/configuracion', '/egresos', '/inventario', '/promociones', '/reportes', '/sucursales', '/equipo', '/terminal', '/arqueo', '/arqueo/historial', '/equipo/arqueo', '/equipo/arqueo/historial', '/clientes', '/cxc'];
+  const OWNER_ONLY_PATHS = ['/configuracion', '/egresos', '/inventario', '/insumos', '/promociones', '/reportes', '/sucursales', '/equipo', '/terminal', '/arqueo', '/arqueo/historial', '/equipo/arqueo', '/equipo/arqueo/historial', '/clientes', '/cxc'];
   if (isCashier && OWNER_ONLY_PATHS.includes(location.pathname)) {
     return <Navigate to="/" replace />;
   }

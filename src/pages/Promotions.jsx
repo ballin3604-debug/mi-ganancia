@@ -316,8 +316,12 @@ function PromotionForm({ promotion, kind, products, categories, onClose, onSave,
 
   const comboType = form.type === 'combo';
   const categoryOptions = useMemo(() => {
-    const set = new Set([...(categories || []), ...products.map((p) => p.category).filter(Boolean)]);
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'es'));
+    const set = new Set([...(categories || [])]);
+    products.forEach((p) => {
+      if (p.category) set.add(p.category);
+      if (p.subcategory) set.add(String(p.subcategory).trim());
+    });
+    return Array.from(set).filter(Boolean).sort((a, b) => a.localeCompare(b, 'es'));
   }, [categories, products]);
 
   function setField(key, value) {
