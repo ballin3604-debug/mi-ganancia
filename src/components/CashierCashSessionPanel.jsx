@@ -282,46 +282,44 @@ export default function CashierCashSessionPanel({ compact = false, className = '
           </div>
         ) : null
       ) : assignedSession ? (
-        <section className={`rounded-2xl border bg-[var(--mg-bg-surface)] p-4 shadow-[var(--mg-shadow-sm)] sm:p-5 ${
-          shiftEndedPendingClose ? 'border-[var(--mg-gold-border)]' : 'border-[var(--mg-border)]'
+        <section className={`flex-1 flex flex-col justify-between rounded-3xl border bg-[var(--mg-bg-surface)] p-4 shadow-[var(--mg-shadow-sm)] sm:p-5 ${
+          shiftEndedPendingClose ? 'border-[var(--mg-gold-border)]' : 'border-[var(--mg-success-border)]'
         }`}>
           {shiftEndedPendingClose ? (
             <div className="mb-3 rounded-xl border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-3 py-2 text-[11px] font-bold text-[var(--mg-gold-text)]">
               Tu horario terminó ({memberShift.end}). Realiza el arqueo para cerrar caja y registrar tu salida.
             </div>
           ) : null}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-start gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]">
-                <AppIcon name="caja" size={20} />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[var(--mg-success-text)]">
-                  Mi caja abierta · {isLocalCashier ? 'PC (Terminal)' : 'Celular'}
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]">
+              <AppIcon name="caja" size={20} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[var(--mg-success-text)]">
+                Mi caja abierta · {isLocalCashier ? 'PC (Terminal)' : 'Celular'}
+              </p>
+              <p className="mt-0.5 truncate text-sm font-black text-[var(--mg-text-primary)]">
+                {activeBranch?.name || 'Sucursal'} · Entrada registrada: {checkInLabel}
+              </p>
+              <p className="mt-0.5 text-[11px] font-semibold text-[var(--mg-text-muted)]">
+                Fondo {formatBs(assignedSession.opening_cash)} · caja compartida · QR separado
+              </p>
+              {memberShift ? (
+                <p className="mt-1 flex items-center gap-1 text-[11px] font-bold text-[var(--mg-text-secondary)]">
+                  <AppIcon name="reloj" size={12} /> {memberShift.label} · {formatShiftRange(memberShift)} · {shiftStatus?.active ? 'en turno' : 'fuera de turno'}
                 </p>
-                <p className="mt-0.5 truncate text-sm font-black text-[var(--mg-text-primary)]">
-                  {activeBranch?.name || 'Sucursal'} · Entrada registrada: {checkInLabel}
-                </p>
-                <p className="mt-0.5 text-[11px] font-semibold text-[var(--mg-text-muted)]">
-                  Fondo {formatBs(assignedSession.opening_cash)} · caja compartida · QR separado
-                </p>
-                {memberShift ? (
-                  <p className="mt-1 flex items-center gap-1 text-[11px] font-bold text-[var(--mg-text-secondary)]">
-                    <AppIcon name="reloj" size={12} /> {memberShift.label} · {formatShiftRange(memberShift)} · {shiftStatus?.active ? 'en turno' : 'fuera de turno'}
-                  </p>
-                ) : null}
-              </div>
+              ) : null}
             </div>
+          </div>
 
-            <div className="flex flex-wrap items-center gap-3 sm:shrink-0 sm:justify-end">
-              <div className="min-w-0">
-                <p className="text-[9px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">Efectivo esperado de la sucursal</p>
-                <p className="text-xl font-black tabular-nums text-[var(--mg-brand-text)]">{formatBs(movements.expectedCash)}</p>
-              </div>
-              <button type="button" onClick={() => setModalOpen(true)} className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--mg-brand)] px-4 text-xs font-black text-[var(--mg-brand-contrast)] shadow-sm transition-all hover:bg-[var(--mg-brand-hover)] active:scale-95">
-                <AppIcon name="cash" size={15} /> Cerrar caja / Arqueo
-              </button>
+          <div className="mt-4 pt-3 border-t border-[var(--mg-separator)] flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[9px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">Efectivo esperado de la sucursal</p>
+              <p className="text-xl font-black tabular-nums text-[var(--mg-brand-text)]">{formatBs(movements.expectedCash)}</p>
             </div>
+            <button type="button" onClick={() => setModalOpen(true)} className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--mg-brand)] px-4 text-xs font-black text-[var(--mg-brand-contrast)] shadow-sm transition-all hover:bg-[var(--mg-brand-hover)] active:scale-95">
+              <AppIcon name="cash" size={15} /> Cerrar caja / Arqueo
+            </button>
           </div>
         </section>
       ) : completedShiftSession ? (
