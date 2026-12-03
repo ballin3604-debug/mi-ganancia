@@ -107,7 +107,7 @@ export function buildCustomerTicket({
   const clientName = sale?.clientName || 'S/N';
   const clientNit = sale?.clientNit || '0';
   const sellerName = sale?.sellerName || '';
-  const isRestaurant = isRestaurantSettings(settings);
+  const isRestaurant = !!sale?.restaurantMode || isRestaurantSettings(settings);
 
   const lines = [];
   if (logo) {
@@ -140,8 +140,8 @@ export function buildCustomerTicket({
     if (parsedService.customerName) {
       lines.push({ type: 'row', left: 'Cliente:', right: parsedService.customerName });
     }
-    if (parsedService.customerName || (clientNit && String(clientNit).trim() !== '0')) {
-      lines.push({ type: 'row', left: 'CI/NIT:', right: clientNit || '0' });
+    if (clientNit && String(clientNit).trim() !== '' && String(clientNit).trim() !== '0') {
+      lines.push({ type: 'row', left: 'CI/NIT:', right: clientNit });
     }
   } else {
     lines.push({ type: 'row', left: 'Cliente:', right: clientName });
@@ -304,20 +304,38 @@ function jobFor({ printer, lines, config }) {
 }
 
 export function buildSalePrintJobs({ business, settings, sale, items, saleNumber, config }) {
-  const jobs = [];
-  if (config?.printCustomer && config?.customerPrinter) {
-    jobs.push(jobFor({
-      printer: config.customerPrinter,
-      lines: buildCustomerTicket({ business, settings, sale, items, saleNumber }),
-      config,
-    }));
+  const customerEnabled = !!(config?.printCustomer && config?.customerPrinter);
+  const kitchenEnabled = !!(config?.printKitchen && config?.kitchenPrinter);
+  const customerLines = customerEnabled
+    ? buildCustomerTicket({ business, settings, sale, items, saleNumber })
+    : [];
+  const kitchenLines = kitchenEnabled
+    ? buildKitchenTicket({ business, sale, items, saleNumber, paperWidth: config?.paperWidth })
+    : [];
+
+  if (customerEnabled && kitchenEnabled && config.customerPrinter === config.kitchenPrinter) {
+    return [
+      jobFor({
+        printer: config.customerPrinter,
+        lines: [
+          ...customerLines,
+          { type: 'feed', lines: 1 },
+          { type: 'divider' },
+          { type: 'text', text: '-- CORTE COCINA --', align: 'center', bold: true },
+          { type: 'divider' },
+          ...kitchenLines,
+        ],
+        config,
+      }),
+    ];
   }
-  if (config?.printKitchen && config?.kitchenPrinter) {
-    jobs.push(jobFor({
-      printer: config.kitchenPrinter,
-      lines: buildKitchenTicket({ business, sale, items, saleNumber, paperWidth: config?.paperWidth }),
-      config,
-    }));
+
+  const jobs = [];
+  if (customerEnabled) {
+    jobs.push(jobFor({ printer: config.customerPrinter, lines: customerLines, config }));
+  }
+  if (kitchenEnabled) {
+    jobs.push(jobFor({ printer: config.kitchenPrinter, lines: kitchenLines, config }));
   }
   return jobs;
 }

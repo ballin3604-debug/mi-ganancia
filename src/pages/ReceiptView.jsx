@@ -9,6 +9,7 @@ import { getPrintAgentConfig, printSaleTickets } from '../services/printAgent';
 import { AppIcon } from '../components/icons';
 import { canModifySaleByRole } from '../utils/saleWindow';
 import { restaurantTotalLine } from '../utils/receiptTotals';
+import { resolveReceiptHeaderBrand } from '../utils/receiptBranding';
 
 function getPaymentMethodShort(method) {
   if (method === 'qr') return 'QR';
@@ -141,6 +142,7 @@ export default function ReceiptView() {
           cambio: sale.cambio,
           montoEfectivo: sale.montoEfectivo,
           montoQR: sale.montoQR,
+          restaurantMode: isRestaurantReceipt,
         },
         items: printItems,
         saleNumber: resolvedNumber,
@@ -248,10 +250,15 @@ export default function ReceiptView() {
       ) : null}
 
       {/* Ticket térmico 80mm: pantalla completa en celular */}
+      {(() => {
+        const brand = resolveReceiptHeaderBrand({ businessName: bizName, logoData: logo });
+        return (
       <div className="border-y border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-5 py-5 font-mono text-[13px] leading-snug text-[var(--mg-text-primary)] shadow-xs sm:rounded-lg sm:border">
         <div className="flex items-start justify-between gap-2">
-          {logo ? (
-            <img src={logo} alt="Logo" className="w-16 h-16 rounded-lg object-contain shrink-0" />
+          {brand.bannerData ? (
+            <img src={brand.bannerData} alt={bizName} className="h-14 max-w-[200px] rounded-lg object-contain shrink-0" />
+          ) : brand.logoData ? (
+            <img src={brand.logoData} alt="Logo" className="w-16 h-16 rounded-lg object-contain shrink-0" />
           ) : (
             <div className="w-16 h-16 rounded-lg bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] flex items-center justify-center font-black text-2xl shrink-0 font-sans">
               {(bizName || 'M').charAt(0).toUpperCase()}
@@ -261,7 +268,7 @@ export default function ReceiptView() {
         </div>
 
         <div className="mt-2">
-          <p className="font-black text-[13px]">{bizName}</p>
+          {brand.hideBusinessName ? null : <p className="font-black text-[13px]">{bizName}</p>}
           {legalName ? <p className="text-[var(--mg-text-muted)]">{legalName}</p> : null}
           {bizNit ? <p className="text-[var(--mg-text-muted)]">NIT: {bizNit}</p> : null}
           {address ? <p className="text-[var(--mg-text-muted)]">{address}</p> : null}
@@ -346,6 +353,8 @@ export default function ReceiptView() {
           {sale.sellerName ? <p className="text-[var(--mg-text-muted)]">Atendido por: {sale.sellerName}</p> : null}
         </div>
       </div>
+        );
+      })()}
 
       {!isSaleCancelled(sale) && (
         <div className="mx-4 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 sm:mx-0">

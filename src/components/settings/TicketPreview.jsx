@@ -3,6 +3,7 @@ import { AppIcon } from '../icons';
 import { getReceiptFormat } from '../../utils/receiptFormat';
 import { amountToWords } from '../../utils/numberToWords';
 import { restaurantTotalLine } from '../../utils/receiptTotals';
+import { resolveReceiptHeaderBrand } from '../../utils/receiptBranding';
 import { printReceipt } from '../Receipt';
 
 // Vista previa en vivo del ticket con los datos reales del negocio.
@@ -27,6 +28,7 @@ export function TicketPreview({
   const footer = (footerMessage || '').trim() || '¡Gracias por su compra! Conserve su recibo.';
   const fullAddress = [address, city].filter(Boolean).join(' · ') || 'Dirección de la tienda';
   const showQr = showQrOnTicket && !!qrData;
+  const brand = resolveReceiptHeaderBrand({ businessName, logoData });
 
   function handleTestPrint() {
     printReceipt({
@@ -82,14 +84,18 @@ export function TicketPreview({
       {mode === 'ticket' ? (
         <div className="bg-white rounded-3xl p-6 border border-[var(--mg-border)] shadow-md font-mono text-[11px] text-slate-800 leading-tight space-y-3 max-w-sm mx-auto">
           <div className="text-center space-y-1 pb-3 border-b border-dashed border-slate-300">
-            {logoData ? (
-              <img src={logoData} alt="Logo" className="w-12 h-12 rounded-xl object-contain mx-auto mb-1" />
+            {brand.bannerData ? (
+              <img src={brand.bannerData} alt={businessName || 'FOO BAR'} className="w-full max-w-[220px] max-h-20 rounded-lg object-contain mx-auto mb-1" />
+            ) : brand.logoData ? (
+              <img src={brand.logoData} alt="Logo" className="w-12 h-12 rounded-xl object-contain mx-auto mb-1" />
             ) : (
               <div className="w-12 h-12 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-lg mx-auto mb-1">
                 {(businessName || 'M').charAt(0).toUpperCase()}
               </div>
             )}
-            <div className="font-bold text-sm text-slate-900">{businessName || 'MI NEGOCIO'}</div>
+            {brand.hideBusinessName ? null : (
+              <div className="font-bold text-sm text-slate-900">{businessName || 'MI NEGOCIO'}</div>
+            )}
             {slogan && <div className="text-[10px] text-slate-500 italic">"{slogan}"</div>}
             {legalName && <div className="text-[10px] text-slate-500">{legalName}</div>}
             {nit && <div className="text-[10px] text-slate-500">NIT: {nit}</div>}

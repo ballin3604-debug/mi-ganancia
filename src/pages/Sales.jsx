@@ -120,6 +120,7 @@ export default function Sales() {
   const receiptDefaults = {
     defaultFormat: sectorConfig?.defaultReceiptFormat,
     formatCategory: tipoNegocio,
+    restaurantMode: isRestaurantMode,
   };
   const { branches, activeBranchId, activeBranch, selectBranch } = useBranches();
   // Un almacén custodia y distribuye: no vende al público en ningún caso.
@@ -1573,6 +1574,7 @@ export default function Sales() {
           cambio: sale.cambio,
           montoEfectivo: sale.montoEfectivo,
           montoQR: sale.montoQR,
+          restaurantMode: isRestaurantMode,
         },
         items: printItems,
         saleNumber,
@@ -1602,6 +1604,7 @@ export default function Sales() {
       cambio: sale.cambio,
       montoEfectivo: sale.montoEfectivo,
       montoQR: sale.montoQR,
+      restaurantMode: isRestaurantMode,
       defaultFormat: sectorConfig?.defaultReceiptFormat,
       formatCategory: tipoNegocio,
     });
@@ -1993,6 +1996,7 @@ export default function Sales() {
             cambio: saleDetails.cambio,
             montoEfectivo: saleDetails.montoEfectivo,
             montoQR: saleDetails.montoQR,
+            restaurantMode: isRestaurantMode,
           },
           items: printItems,
           saleNumber,
@@ -2169,6 +2173,7 @@ export default function Sales() {
           cambio: showSuccessModal.cambio,
           montoEfectivo: showSuccessModal.montoEfectivo,
           montoQR: showSuccessModal.montoQR,
+          restaurantMode: isRestaurantMode,
         },
         items: printItems,
         saleNumber: showSuccessModal.saleNumber,

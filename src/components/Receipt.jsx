@@ -2,6 +2,7 @@ import { amountToWords } from '../utils/numberToWords';
 import { getReceiptFormat, RECEIPT_FORMATS } from '../utils/receiptFormat';
 import { isRestaurantSettings, restaurantPaymentSummary, restaurantTotalLine } from '../utils/receiptTotals';
 import { isOrderServiceLabel, parseOrderService } from '../utils/orderService';
+import { resolveReceiptHeaderBrand } from '../utils/receiptBranding';
 
 function escapeHtml(str) {
   return String(str ?? '').replace(/[&<>"']/g, (c) => ({
@@ -12,10 +13,70 @@ function escapeHtml(str) {
 const AUTO_PRINT_SCRIPT = `
   <script>
     window.onload = function() {
-      window.print();
-      setTimeout(function() { window.close(); }, 500);
+      var imgs = Array.prototype.slice.call(document.images || []);
+      var waitImgs = imgs.map(function(img) {
+        if (img.complete) {
+          return img.decode ? img.decode().catch(function() {}) : Promise.resolve();
+        }
+        return new Promise(function(resolve) {
+          img.addEventListener('load', function() {
+            if (img.decode) img.decode().then(resolve, resolve);
+            else resolve();
+          }, { once: true });
+          img.addEventListener('error', resolve, { once: true });
+        });
+      });
+      Promise.all(waitImgs).then(function() {
+        window.print();
+        setTimeout(function() { window.close(); }, 500);
+      });
     };
   <\/script>`;
+
+function buildKitchenHtmlSection({
+  items, receiptNum, orderNumber, day, month, year, time,
+  clientName, sellerName,
+}) {
+  const parsedService = parseOrderService(clientName);
+  const cleanClient = String(clientName || '').trim();
+  const kitchenCustomer = parsedService
+    ? parsedService.customerName
+    : (cleanClient && cleanClient !== 'S/N' && cleanClient !== 'Consumidor Final' ? cleanClient : '');
+  const cleanSeller = String(sellerName || '').trim();
+  const orderLabelText = orderNumber ? `PEDIDO ${orderNumber}` : `TICKET #${receiptNum}`;
+
+  return `
+  <div class="cut-separator"><span>✂ - - - - - - - - - - - - - -</span></div>
+  <div class="kitchen-sheet">
+    <div class="kitchen-head">
+      <p class="kitchen-title">COCINA</p>
+      <p class="kitchen-order">${escapeHtml(orderLabelText)}</p>
+      <p class="kitchen-date">${escapeHtml(time)} · ${day}/${month}/${year}</p>
+    </div>
+
+    ${cleanSeller || kitchenCustomer ? `
+    <div class="separator"></div>
+    <div class="kitchen-names">
+      ${cleanSeller ? `<p class="kitchen-person"><strong>Usuario:</strong> ${escapeHtml(cleanSeller)}</p>` : ''}
+      ${kitchenCustomer ? `<p class="kitchen-person"><strong>Cliente:</strong> ${escapeHtml(kitchenCustomer)}</p>` : ''}
+    </div>` : ''}
+
+    ${parsedService ? `
+    <div class="separator"></div>
+    <div class="kitchen-zone">
+      ${parsedService.kitchenLines.map((zoneLine) => `<p class="kitchen-zone-line">${escapeHtml(zoneLine)}</p>`).join('')}
+    </div>` : ''}
+
+    <div class="separator"></div>
+    <div class="kitchen-items">
+      ${items.map((item) => `
+      <div class="kitchen-item">
+        <p class="kitchen-item-main">${escapeHtml(item.quantity)} x ${escapeHtml(item.productName)}</p>
+        ${item.productBrand ? `<p class="kitchen-item-sub">${escapeHtml(item.productBrand)}</p>` : ''}
+      </div>`).join('')}
+    </div>
+  </div>`;
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FORMATO 1 — TICKET TÉRMICO 80mm (el de siempre)
@@ -37,6 +98,10 @@ function buildThermalHtml(ctx) {
     || (isPurchase ? 'Compra registrada' : '¡Gracias por su compra!');
   const showQr = (settings?.show_qr ?? settings?.showQrOnTicket ?? settings?.showQr ?? true) && !!settings?.qrData;
   const logo = settings?.logoData || settings?.logo_data || '';
+  const brand = resolveReceiptHeaderBrand({
+    businessName: business?.name || settings?.businessName || '',
+    logoData: logo,
+  });
 
   return `<!DOCTYPE html>
 <html lang="es">
@@ -50,16 +115,21 @@ function buildThermalHtml(ctx) {
       font-family: 'Courier New', Courier, monospace, Arial, sans-serif;
       font-size: 12.5px; line-height: 1.35; color: #000; background: #fff;
       font-weight: 700;
-      padding: 4mm 3mm; width: 74mm; max-width: 74mm;
+      padding: 4mm 3mm; width: 100%; max-width: 74mm; margin: 0 auto;
     }
     .text-center { text-align: center; }
     .bold { font-weight: 900; }
     .header { margin-bottom: 4mm; text-align: center; }
+    .biz-banner {
+      display: block; width: 100%; max-width: 68mm; max-height: 28mm; height: auto;
+      margin: 0 auto 2.5mm; border-radius: 6px; object-fit: contain;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
     .biz-name { font-size: 17px; font-weight: 900; text-transform: uppercase; margin-bottom: 1.5mm; }
     .sub-info { font-size: 11px; }
     .separator { border-top: 1px dashed #000; margin: 3mm 0; }
-    .info-row { display: flex; justify-content: space-between; margin-bottom: 0.8mm; font-size: 11.5px; }
-    .info-val { font-weight: 900; }
+    .info-row { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 0.8mm; font-size: 11.5px; }
+    .info-val { font-weight: 900; text-align: right; word-break: break-word; }
     .table-header { display: flex; font-weight: 900; margin-bottom: 1.5mm; font-size: 11.5px; border-bottom: 1px dashed #000; padding-bottom: 1mm; }
     .table-row { display: flex; margin-bottom: 1.5mm; font-size: 11.5px; }
     .col-qty { width: 12%; text-align: left; }
@@ -71,13 +141,36 @@ function buildThermalHtml(ctx) {
     .main-total { font-size: 15px; font-weight: 900; border-top: 1px dashed #000; padding-top: 2mm; margin-top: 1.5mm; }
     .footer { margin-top: 5mm; text-align: center; font-size: 11px; }
     .thanks { font-weight: 900; text-transform: uppercase; margin-bottom: 1mm; }
-    @media print { body { width: 74mm; margin: 0; padding: 2mm 1mm; } }
+    .cut-separator {
+      margin: 5mm 0 4mm; text-align: center; font-size: 10.5px;
+      letter-spacing: 1px; border-top: 1px dashed #000; padding-top: 2mm;
+    }
+    .kitchen-sheet { page-break-inside: avoid; break-inside: avoid; padding-bottom: 3mm; }
+    .kitchen-head { text-align: center; }
+    .kitchen-title { font-size: 21px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; line-height: 1.1; }
+    .kitchen-order { font-size: 18px; font-weight: 900; margin-top: 0.8mm; line-height: 1.15; }
+    .kitchen-date { font-size: 11.5px; font-weight: 700; margin-top: 1mm; }
+    .kitchen-names { text-align: left; }
+    .kitchen-person { font-size: 13.5px; line-height: 1.35; font-weight: 700; word-break: break-word; overflow-wrap: anywhere; margin-bottom: 1mm; }
+    .kitchen-zone { text-align: center; padding: 1mm 0; }
+    .kitchen-zone-line { font-size: 20px; font-weight: 900; text-transform: uppercase; line-height: 1.2; letter-spacing: 0.5px; }
+    .kitchen-items { text-align: left; }
+    .kitchen-item { margin-bottom: 2mm; }
+    .kitchen-item-main { font-size: 14px; font-weight: 900; line-height: 1.3; word-break: break-word; }
+    .kitchen-item-sub { font-size: 11px; font-weight: 600; padding-left: 3mm; }
+    @media print {
+      body {
+        width: 100%; max-width: 74mm; margin: 0 auto; padding: 2mm 1mm;
+        -webkit-print-color-adjust: exact; print-color-adjust: exact;
+      }
+    }
   </style>
 </head>
 <body>
   <div class="header">
-    ${logo ? `<img src="${logo}" alt="Logo" style="width:48px;height:48px;object-fit:contain;margin:0 auto 2mm;border-radius:8px;"/>` : ''}
-    <p class="biz-name">${escapeHtml(business?.name || 'MI NEGOCIO')}</p>
+    ${brand.bannerData
+      ? `<img src="${brand.bannerData}" alt="${escapeHtml(business?.name || 'FOO BAR')}" class="biz-banner"/>`
+      : `${brand.logoData ? `<img src="${brand.logoData}" alt="Logo" style="width:48px;height:48px;object-fit:contain;margin:0 auto 2mm;border-radius:8px;"/>` : ''}<p class="biz-name">${escapeHtml(business?.name || 'MI NEGOCIO')}</p>`}
     ${settings?.slogan ? `<p class="sub-info italic">"${escapeHtml(settings.slogan)}"</p>` : ''}
     ${legalName ? `<p class="sub-info">${escapeHtml(legalName)}</p>` : ''}
     ${bizNit ? `<p class="sub-info">NIT: ${escapeHtml(bizNit)}</p>` : ''}
@@ -109,7 +202,7 @@ function buildThermalHtml(ctx) {
   </div>
   ` : isRestaurant && isOrderServiceLabel(clientName) ? (() => {
     const parsedService = parseOrderService(clientName);
-    const showNitRow = parsedService?.customerName || (clientNit && String(clientNit).trim() !== '0');
+    const hasNit = clientNit && String(clientNit).trim() !== '' && String(clientNit).trim() !== '0';
     return `
   <div class="info-row">
     <span>Consumo:</span>
@@ -120,10 +213,10 @@ function buildThermalHtml(ctx) {
     <span>Cliente:</span>
     <span class="info-val">${escapeHtml(parsedService.customerName)}</span>
   </div>` : ''}
-  ${showNitRow ? `
+  ${hasNit ? `
   <div class="info-row">
     <span>CI / NIT:</span>
-    <span class="info-val">${escapeHtml(clientNit || '0')}</span>
+    <span class="info-val">${escapeHtml(clientNit)}</span>
   </div>` : ''}
   `;
   })() : `
@@ -229,6 +322,10 @@ function buildThermalHtml(ctx) {
     <p class="thanks">${escapeHtml(footerMsg)}</p>
     <p>Desarrollado por Mi Ganancia</p>
   </div>
+  ${!isPurchase && isRestaurant ? buildKitchenHtmlSection({
+    items, receiptNum, orderNumber, day, month, year, time,
+    clientName, sellerName,
+  }) : ''}
 ${AUTO_PRINT_SCRIPT}
 </body>
 </html>`;
@@ -284,6 +381,10 @@ function buildSheetHtml(ctx) {
   const nit2 = settings?.nit || '';
   const footer2 = (settings?.footer_message || settings?.footerMessage || '').trim()
     || (isPurchase ? '¡Compra registrada!' : '¡Gracias por su compra!');
+  const sheetBrand = resolveReceiptHeaderBrand({
+    businessName: business?.name || settings?.businessName || '',
+    logoData: settings?.logoData || settings?.logo_data || '',
+  });
 
   return `<!DOCTYPE html>
 <html lang="es">
@@ -332,6 +433,10 @@ function buildSheetHtml(ctx) {
     .logo {
       width: 60px; height: 60px; object-fit: contain; border-radius: 14px;
       border: 2px solid var(--azul-suave); padding: 4px; flex-shrink: 0;
+    }
+    .logo-banner {
+      max-width: 190px; max-height: 70px; width: auto; height: auto;
+      object-fit: contain; border-radius: 10px; flex-shrink: 0;
     }
     .logo-vacio {
       width: 60px; height: 60px; border-radius: 14px; flex-shrink: 0;
@@ -464,11 +569,13 @@ function buildSheetHtml(ctx) {
     <!-- CABECERA -->
     <div class="cabecera">
       <div class="marca">
-        ${settings?.logoData
-          ? `<img class="logo" src="${settings.logoData}" alt="Logo"/>`
-          : `<div class="logo-vacio">${escapeHtml((business?.name || 'M').charAt(0).toUpperCase())}</div>`}
+        ${sheetBrand.bannerData
+          ? `<img class="logo-banner" src="${sheetBrand.bannerData}" alt="${escapeHtml(business?.name || 'FOO BAR')}"/>`
+          : sheetBrand.logoData
+            ? `<img class="logo" src="${sheetBrand.logoData}" alt="Logo"/>`
+            : `<div class="logo-vacio">${escapeHtml((business?.name || 'M').charAt(0).toUpperCase())}</div>`}
         <div>
-          <div class="negocio">${escapeHtml(business?.name || 'Mi Negocio')}</div>
+          ${sheetBrand.hideBusinessName ? '' : `<div class="negocio">${escapeHtml(business?.name || 'Mi Negocio')}</div>`}
           ${settings?.slogan ? `<div class="slogan">"${escapeHtml(settings.slogan)}"</div>` : ''}
           ${legal2 ? `<div class="slogan">${escapeHtml(legal2)}</div>` : ''}
           ${nit2 ? `<div class="slogan">NIT: ${escapeHtml(nit2)}</div>` : ''}
@@ -597,7 +704,7 @@ ${AUTO_PRINT_SCRIPT}
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-export function printReceipt({
+export function buildReceiptHtml({
   business,
   settings,
   type = 'sale',
@@ -631,8 +738,6 @@ export function printReceipt({
   const year = d.getFullYear();
   const time = d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' });
 
-  // El ticket visible usa el número cronológico del pedido (#0001) cuando la
-  // pantalla lo conoce; si no, mantiene el código estable basado en el id.
   const orderNumber = !isPurchase && saleNumber
     ? `#${String(saleNumber).padStart(4, '0')}`
     : '';
@@ -658,7 +763,14 @@ export function printReceipt({
   const chosen = format || getReceiptFormat(defaultFormat, formatCategory);
   const isSheet = chosen === RECEIPT_FORMATS.SHEET;
 
-  const html = isSheet ? buildSheetHtml(ctx) : buildThermalHtml(ctx);
+  return {
+    html: isSheet ? buildSheetHtml(ctx) : buildThermalHtml(ctx),
+    isSheet,
+  };
+}
+
+export function printReceipt(options) {
+  const { html, isSheet } = buildReceiptHtml(options);
   const winFeatures = isSheet ? 'width=860,height=900' : 'width=380,height=600';
 
   const win = window.open('', '_blank', winFeatures);

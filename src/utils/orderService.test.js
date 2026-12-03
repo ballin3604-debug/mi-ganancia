@@ -6,7 +6,7 @@ import {
   isOrderServiceLabel,
   parseOrderService,
 } from './orderService';
-import { buildCustomerTicket, buildKitchenTicket } from './printTickets';
+import { buildCustomerTicket, buildKitchenTicket, buildSalePrintJobs } from './printTickets';
 
 describe('orderService y tickets Mesa / Zona / Para llevar', () => {
   it('expone las opciones Mesa, Sala Comedor, Patio Bar, Para llevar y nombre opcional', () => {
@@ -71,5 +71,39 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
     expect(tableIndex).toBeGreaterThan(customerIndex);
     expect(zoneIndex).toBeGreaterThan(tableIndex);
     expect(kitchenLines[customerIndex].text).toContain('\n');
+  });
+
+  it('une Caja y Cocina en un solo trabajo cuando comparten impresora y acepta restaurantMode en venta', () => {
+    const jobs = buildSalePrintJobs({
+      business: { name: 'FOO BAR' },
+      settings: {},
+      sale: {
+        id: 'sale-2',
+        total: 52,
+        clientName: 'Mesa · Sala Comedor — Lucía',
+        clientNit: '0',
+        sellerName: 'Alan',
+        paymentMethod: 'cash',
+        restaurantMode: true,
+        date: new Date('2026-12-02T23:22:00.000Z'),
+      },
+      items: [{ quantity: 1, productName: 'AMERICANA', price: 52, subtotal: 52 }],
+      saleNumber: 20,
+      config: {
+        printCustomer: true,
+        printKitchen: true,
+        customerPrinter: 'POS-80',
+        kitchenPrinter: 'POS-80',
+        paperWidth: 80,
+      },
+    });
+
+    expect(jobs).toHaveLength(1);
+    const texts = jobs[0].lines.map((l) => l.text || `${l.left || ''}${l.right || ''}`);
+    expect(texts.some((t) => t.includes('Mesa · Sala Comedor'))).toBe(true);
+    expect(texts.some((t) => t.includes('CORTE COCINA'))).toBe(true);
+    expect(texts.some((t) => t === 'COCINA')).toBe(true);
+    expect(texts.some((t) => t === 'SALA COMEDOR')).toBe(true);
+    expect(texts.some((t) => t.includes('CI/NIT:'))).toBe(false);
   });
 });
