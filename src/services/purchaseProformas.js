@@ -2,6 +2,8 @@ import { db, generateUUID } from './localDb';
 import { addProduct, addReplenishment, updateReplenishment } from './products';
 import { addPurchasePriceAlert } from './purchasePriceAlerts';
 import { adjustPurchaseStock, applyPurchaseStock, setBranchStock } from './branchStock';
+import { addSupplyReplenishment, updateSupply } from './supplies';
+import { addExpense } from './expenses';
 
 export const PROFORMA_DOC_TYPES = ['Proforma', 'Factura', 'Recibo', 'Nota de entrega'];
 
@@ -189,20 +191,25 @@ export function validateProformaDraft({ header, items, requireExpiry = false }) 
   const errors = [];
   if (!String(header?.number || '').trim()) errors.push('Escribí el número de la proforma.');
   if (!header?.date) errors.push('Elegí la fecha de la proforma.');
-  if (!Array.isArray(items) || items.length === 0) errors.push('Agregá al menos un producto a la proforma.');
+  if (!Array.isArray(items) || items.length === 0) errors.push('Agregá al menos un producto o insumo a la proforma.');
 
   (items || []).forEach((item, index) => {
-    const label = String(item?.productName || item?.newProduct?.name || `Producto ${index + 1}`).trim();
-    if (!item?.productId && !item?.isNewProduct) errors.push(`${label}: elegí un producto.`);
+    const isSupply = !!item?.isSupply;
+    const label = String(item?.productName || item?.supplyName || item?.newProduct?.name || `${isSupply ? 'Insumo' : 'Producto'} ${index + 1}`).trim();
+    if (isSupply) {
+      if (!item?.supplyId) errors.push(`${label}: elegí un insumo.`);
+    } else if (!item?.productId && !item?.isNewProduct) {
+      errors.push(`${label}: elegí un producto.`);
+    }
     if (item?.presentationKey === 'custom' && getProformaItemFactor(item) <= 1) {
       errors.push(`${label}: indicá cuántas unidades trae la presentación.`);
     }
     if (getProformaItemFactor(item) <= 0) errors.push(`${label}: las unidades por caja deben ser mayores a 0.`);
     if (getProformaItemPackageQty(item) <= 0) errors.push(`${label}: la cantidad de paquetes/cajas debe ser mayor a 0.`);
     if (!(getProformaItemPackagePrice(item) > 0)) errors.push(`${label}: el precio de compra por caja debe ser mayor a 0.`);
-    if (!(Number(item?.salePrice) > 0)) errors.push(`${label}: el precio de venta debe ser mayor a 0.`);
+    if (!isSupply && !(Number(item?.salePrice) > 0)) errors.push(`${label}: el precio de venta debe ser mayor a 0.`);
     const noExpiry = !!item?.noExpiry || !!item?.withoutExpiry;
-    if (requireExpiry && !noExpiry && !item?.expiryDate) errors.push(`${label}: cargá la fecha de vencimiento del lote.`);
+    if (!isSupply && requireExpiry && !noExpiry && !item?.expiryDate) errors.push(`${label}: cargá la fecha de vencimiento del lote.`);
   });
 
   return errors;

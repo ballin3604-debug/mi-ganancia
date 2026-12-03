@@ -508,6 +508,7 @@ async function getServerCaps() {
     branchTables: true,
     promotions: true,
     salesDiscount: true,
+    supplyTables: true,
     businessSettings: null, // null = aún no probado; objeto {col: true/false}
     expenseExtra: null,
     atomicTransfer: null, // null = no probado; true/false tras primer uso
@@ -567,6 +568,20 @@ async function getServerCaps() {
     if (error) serverCaps.priceAlerts = false;
   } catch {
     serverCaps.priceAlerts = false;
+  }
+  try {
+    const { error } = await assertSupabase().from('supplies').select('id').limit(0);
+    if (error) serverCaps.supplyTables = false;
+  } catch {
+    serverCaps.supplyTables = false;
+  }
+  if (serverCaps.supplyTables) {
+    try {
+      const { error } = await assertSupabase().from('supply_replenishments').select('id').limit(0);
+      if (error) serverCaps.supplyTables = false;
+    } catch {
+      serverCaps.supplyTables = false;
+    }
   }
   try {
     const { error } = await assertSupabase().from('sale_items').select('presentation').limit(0);
@@ -1388,6 +1403,78 @@ async function processOperation(op, businessId) {
       if (error) throw error;
       break;
     }
+    case 'ADD_SUPPLY': {
+      if ((await getServerCaps()).supplyTables === false) break;
+      try {
+        const { error } = await assertSupabase().from('supplies').insert(payload);
+        if (error) throw error;
+      } catch (err) {
+        if (isBranchTablesMissingError(err) || String(err?.code || '') === '42P01') {
+          (await getServerCaps()).supplyTables = false;
+          break;
+        }
+        throw err;
+      }
+      break;
+    }
+    case 'UPDATE_SUPPLY': {
+      if ((await getServerCaps()).supplyTables === false) break;
+      const { id, ...updateData } = payload;
+      try {
+        const { error } = await assertSupabase().from('supplies').update(updateData).eq('id', id);
+        if (error) throw error;
+      } catch (err) {
+        if (isBranchTablesMissingError(err) || String(err?.code || '') === '42P01') {
+          (await getServerCaps()).supplyTables = false;
+          break;
+        }
+        throw err;
+      }
+      break;
+    }
+    case 'DELETE_SUPPLY': {
+      if ((await getServerCaps()).supplyTables === false) break;
+      try {
+        const { error } = await assertSupabase().from('supplies').delete().eq('id', payload.id);
+        if (error) throw error;
+      } catch (err) {
+        if (isBranchTablesMissingError(err) || String(err?.code || '') === '42P01') {
+          (await getServerCaps()).supplyTables = false;
+          break;
+        }
+        throw err;
+      }
+      break;
+    }
+    case 'ADD_SUPPLY_REPLENISHMENT': {
+      if ((await getServerCaps()).supplyTables === false) break;
+      try {
+        const { error } = await assertSupabase().from('supply_replenishments').insert(payload);
+        if (error) throw error;
+      } catch (err) {
+        if (isBranchTablesMissingError(err) || String(err?.code || '') === '42P01') {
+          (await getServerCaps()).supplyTables = false;
+          break;
+        }
+        throw err;
+      }
+      break;
+    }
+    case 'UPDATE_SUPPLY_REPLENISHMENT': {
+      if ((await getServerCaps()).supplyTables === false) break;
+      const { id, ...updateData } = payload;
+      try {
+        const { error } = await assertSupabase().from('supply_replenishments').update(updateData).eq('id', id);
+        if (error) throw error;
+      } catch (err) {
+        if (isBranchTablesMissingError(err) || String(err?.code || '') === '42P01') {
+          (await getServerCaps()).supplyTables = false;
+          break;
+        }
+        throw err;
+      }
+      break;
+    }
     case 'ADD_PURCHASE_PRICE_ALERT': {
       const capsA = await getServerCaps();
       if (!capsA.priceAlerts) break;
@@ -1592,6 +1679,7 @@ export async function getLivePendingRecordIds() {
     if (p.client_generated_id) ids.add(p.client_generated_id);
     // Protege productos referenciados por ops que aún no llegaron al servidor.
     if (p.product_id) ids.add(p.product_id);
+    if (p.supply_id) ids.add(p.supply_id);
     if (Array.isArray(p.p_items)) p.p_items.forEach((it) => it?.product_id && ids.add(it.product_id));
     if (Array.isArray(p.items)) p.items.forEach((it) => it?.product_id && ids.add(it.product_id));
     if (Array.isArray(p.affected_product_ids)) p.affected_product_ids.forEach((id) => id && ids.add(id));
@@ -1893,6 +1981,16 @@ export async function syncCacheFromServer(businessId) {
           if (op.payload.id) pendingIds.add(op.payload.id);
           if (op.payload.product_id) pendingIds.add(op.payload.product_id);
           break;
+        case 'ADD_SUPPLY':
+        case 'UPDATE_SUPPLY':
+        case 'DELETE_SUPPLY':
+          if (op.payload.id) pendingIds.add(op.payload.id);
+          break;
+        case 'ADD_SUPPLY_REPLENISHMENT':
+        case 'UPDATE_SUPPLY_REPLENISHMENT':
+          if (op.payload.id) pendingIds.add(op.payload.id);
+          if (op.payload.supply_id) pendingIds.add(op.payload.supply_id);
+          break;
         case 'ADD_PURCHASE_PRICE_ALERT':
           if (op.payload.id) pendingIds.add(op.payload.id);
           if (op.payload.product_id) pendingIds.add(op.payload.product_id);
@@ -2020,6 +2118,24 @@ export async function syncCacheFromServer(businessId) {
       if (m) stampPatch.products = m;
     } catch (err) {
       console.warn('syncEngine: no se pudo sincronizar products:', err);
+    }
+
+    // ── SUPPLIES: incremental por updated_at (insumos no vendibles). ──
+    if (db.supplies && caps.supplyTables !== false) {
+      try {
+        const wm = state.supplies || null;
+        const rows = await fetchAll((from, to) => {
+          let q = assertSupabase().from('supplies').select('*').eq('business_id', businessId);
+          if (wm) q = q.gt('updated_at', wm);
+          return q.order('updated_at', { ascending: true }).order('id', { ascending: true }).range(from, to);
+        });
+        await upsertRows(db.supplies, rows, (item) => pendingIds.has(item.id));
+        const m = maxStamp(rows, 'updated_at');
+        if (m) stampPatch.supplies = m;
+      } catch (err) {
+        caps.supplyTables = false;
+        console.warn('syncEngine: no se pudieron sincronizar los insumos:', err);
+      }
     }
 
     // ── PROMOTIONS: tabla chica, se baja completa y reconcilia borrados. ──
@@ -2150,6 +2266,9 @@ export async function syncCacheFromServer(businessId) {
         { table: db.expenses, name: 'expenses' },
         { table: db.debts, name: 'debts' },
         { table: db.replenishments, name: 'replenishments' },
+        ...(db.supply_replenishments && caps.supplyTables !== false
+          ? [{ table: db.supply_replenishments, name: 'supply_replenishments' }]
+          : []),
         ...(db.purchase_price_alerts && caps.priceAlerts
           ? [{ table: db.purchase_price_alerts, name: 'purchase_price_alerts' }]
           : []),
@@ -2171,6 +2290,16 @@ export async function syncCacheFromServer(businessId) {
         await reconcileDeletes(db.products, businessId, ids, (item) => pendingIds.has(item.id));
       } catch (err) {
         console.warn('syncEngine: reconciliación de products falló:', err);
+      }
+      if (db.supplies && caps.supplyTables !== false) {
+        try {
+          const ids = await fetchAll((from, to) => assertSupabase()
+            .from('supplies').select('id').eq('business_id', businessId)
+            .order('id', { ascending: true }).range(from, to));
+          await reconcileDeletes(db.supplies, businessId, ids, (item) => pendingIds.has(item.id));
+        } catch (err) {
+          console.warn('syncEngine: reconciliación de insumos falló:', err);
+        }
       }
       stampPatch.full_at = new Date().toISOString();
     }

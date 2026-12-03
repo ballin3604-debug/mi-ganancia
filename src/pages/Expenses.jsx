@@ -20,6 +20,7 @@ import SectionCard from '../components/ui/SectionCard';
 
 const CATEGORY_ICONS = {
   'Mercadería': 'paquete',
+  'Insumos': 'cocina',
   'Servicios básicos': 'reloj',
   'Alquiler': 'tienda',
   'Transporte': 'traspaso',

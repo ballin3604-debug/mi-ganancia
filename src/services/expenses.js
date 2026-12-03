@@ -3,6 +3,7 @@ import { buildOutboxOp, refreshOutboxState } from './syncEngine';
 
 export const EXPENSE_CATEGORIES = [
   'Mercadería',
+  'Insumos',
   'Servicios básicos',
   'Alquiler',
   'Transporte',

@@ -377,6 +377,14 @@ db.version(20).stores({
   promotions: 'id, business_id, active, type, scope, updated_at, [business_id+active]'
 });
 
+// Version 21: insumos de restaurante y sus compras/reabastecimientos.
+// Los insumos no son productos vendibles: se compran, suman stock interno
+// y cada compra genera un egreso de categoría "Insumos".
+db.version(21).stores({
+  supplies: 'id, business_id, name, category, stock, updated_at, [business_id+name]',
+  supply_replenishments: 'id, business_id, supply_id, proforma_id, created_at, [business_id+created_at], [supply_id+created_at]'
+});
+
 export function generateUUID() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
     return crypto.randomUUID();

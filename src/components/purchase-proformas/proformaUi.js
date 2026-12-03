@@ -212,3 +212,81 @@ export function createProformaItemFromNewProduct(newProduct, preferredFactor = 0
     noExpiry: false,
   };
 }
+
+export function resolveSupplyPurchasePresentation(supply) {
+  const options = buildPresentationOptions({
+    presentations: [],
+    packageSize: supply?.packageSize ?? supply?.package_size,
+    packLabel: supply?.packageLabel ?? supply?.package_label ?? '',
+  });
+  const valid = options.filter((option) => option.key !== 'custom');
+  const lastPurchased = Number(supply?.lastPurchasePackageFactor ?? supply?.last_purchase_package_factor ?? 0);
+  if (lastPurchased > 1) {
+    const match = valid.find((option) => option.factor === lastPurchased);
+    if (match) return match;
+  }
+  const configured = Number(supply?.packageSize ?? supply?.package_size ?? 0);
+  if (configured > 1) {
+    const match = valid.find((option) => option.factor === configured);
+    if (match) return match;
+  }
+  return valid.find((option) => option.factor === 1) || { key: 'unit', name: 'Unidad', factor: 1 };
+}
+
+export function getSupplyCurrentUnitCost(supply) {
+  const lastPrice = Number(supply?.lastPurchasePackagePrice ?? supply?.last_purchase_package_price ?? 0);
+  const lastFactor = Number(supply?.lastPurchasePackageFactor ?? supply?.last_purchase_package_factor ?? 0);
+  if (lastPrice > 0 && lastFactor > 0) return lastPrice / lastFactor;
+  return 0;
+}
+
+export function getSupplyCurrentPackagePrice(supply, factor = 1) {
+  const safeFactor = Number(factor) > 0 ? Number(factor) : 1;
+  const lastPrice = Number(supply?.lastPurchasePackagePrice ?? supply?.last_purchase_package_price ?? 0);
+  if (lastPrice > 0) {
+    const lastFactor = Number(supply?.lastPurchasePackageFactor ?? supply?.last_purchase_package_factor ?? 0);
+    const normalized = lastFactor > 0 && lastFactor !== safeFactor
+      ? (lastPrice / lastFactor) * safeFactor
+      : lastPrice;
+    return roundPurchasePrice(normalized);
+  }
+  return 0;
+}
+
+export function createProformaItemFromSupply(supply) {
+  const option = resolveSupplyPurchasePresentation(supply);
+  const factor = Number(option.factor || 1);
+  return {
+    key: newProformaItemKey(),
+    isSupply: true,
+    supplyId: supply.id,
+    supplyName: supply.name,
+    productId: null,
+    productName: supply.name,
+    productBrand: '',
+    category: supply.category || 'Insumos',
+    barcode: '',
+    description: supply.description || '',
+    isNewProduct: false,
+    newProduct: null,
+    presentationOptions: buildPresentationOptions({
+      presentations: [],
+      packageSize: supply.packageSize ?? supply.package_size,
+      packLabel: supply.packageLabel ?? supply.package_label ?? '',
+    }),
+    presentationKey: option.key,
+    presentationName: option.name,
+    factor,
+    packageQty: '1',
+    packagePrice: (() => {
+      const current = getSupplyCurrentPackagePrice(supply, factor);
+      return current > 0 ? String(current) : '';
+    })(),
+    currentUnitCost: getSupplyCurrentUnitCost(supply),
+    currentPackagePrice: getSupplyCurrentPackagePrice(supply, factor),
+    salePrice: '',
+    lotCode: '',
+    expiryDate: '',
+    noExpiry: true,
+  };
+}

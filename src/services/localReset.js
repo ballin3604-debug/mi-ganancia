@@ -15,6 +15,7 @@ const OPERATIONS_TABLES = [
   'sale_changes',
   'expenses',
   'replenishments',
+  'supply_replenishments',
   'debts',
   'clientes',
   'transfers',
@@ -30,6 +31,7 @@ const OPERATIONS_TABLES = [
 const INVENTORY_TABLES = [
   'products',
   'branch_stock',
+  'supplies',
 ];
 
 const PRESERVE_INVENTORY_OPS = new Set([
@@ -37,6 +39,9 @@ const PRESERVE_INVENTORY_OPS = new Set([
   'UPDATE_PRODUCT',
   'DELETE_PRODUCT',
   'SET_BRANCH_STOCK',
+  'ADD_SUPPLY',
+  'UPDATE_SUPPLY',
+  'DELETE_SUPPLY',
   'SAVE_BUSINESS_SETTINGS',
 ]);
 
