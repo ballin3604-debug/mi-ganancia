@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { TerminalContext } from '../context/TerminalContext';
 
@@ -89,27 +89,43 @@ describe('CashierHome', () => {
     expect(screen.getByText('Artículos vendidos')).toBeTruthy();
     expect(screen.getByText('9')).toBeTruthy();
     expect(screen.getByText('Lo que más vendiste hoy')).toBeTruthy();
-    const topSection = screen.getByText('Lo que más vendiste hoy').closest('section');
-    const topItem = within(topSection).getByText('Hielo').closest('li');
-    expect(topItem.textContent).toContain('1.');
-    expect(topItem.textContent).toContain('7 uds');
+    expect(screen.getByText('1. Hielo')).toBeTruthy();
+    expect(screen.getByText('7 uds')).toBeTruthy();
+    expect(screen.getByText('Tu ritmo de hoy')).toBeTruthy();
     expect(screen.getByText(/Por acabarse \(1\)/)).toBeTruthy();
-    expect(screen.queryByText('Pedidos de hoy')).toBeNull();
   });
 
-  it('muestra el resumen de pedidos cuando la sucursal es restaurante', () => {
-    renderHome({
+  it('usa contenedor amplio de escritorio y permite buscar y filtrar recibos por método', () => {
+    const onNavigate = vi.fn();
+    const { container } = renderHome({
+      onNavigate,
       showOrderChanges: true,
-      orderSales: [
-        { id: 'o1', status: 'completed' },
-        { id: 'o2', status: 'cancelled' },
+      sales: [
+        { id: 's1', total: 65, paymentMethod: 'cash', clientName: 'Luis Pérez', createdAt: '2026-12-02T10:30:00.000Z' },
+        { id: 's2', total: 42, paymentMethod: 'qr', clientName: 'María Gómez', createdAt: '2026-12-02T15:15:00.000Z' },
       ],
+      salesItemsMap: {
+        s1: [{ productName: 'Coca Cola 2L', quantity: 2, subtotal: 65 }],
+        s2: [{ productName: 'Pizza Familiar', quantity: 1, subtotal: 42 }],
+      },
+      totalCobrado: 107,
+      totalCash: 65,
+      totalQr: 42,
     });
 
-    expect(screen.getByText('Pedidos de hoy')).toBeTruthy();
-    expect(screen.getByText('Regulares')).toBeTruthy();
-    expect(screen.getByText('Cancelados')).toBeTruthy();
-    expect(screen.getByText('Ver bitácora')).toBeTruthy();
+    expect(container.firstChild?.className).toContain('max-w-[1480px]');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pedidos' }));
+    expect(onNavigate).toHaveBeenCalledWith('/ventas?tab=pedidos');
+
+    fireEvent.click(screen.getByRole('button', { name: 'QR' }));
+    expect(screen.queryByText('Luis Pérez')).toBeNull();
+    expect(screen.getByText('María Gómez')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Todos' }));
+    fireEvent.change(screen.getByLabelText('Buscar recibo'), { target: { value: 'Coca' } });
+    expect(screen.getByText('Luis Pérez')).toBeTruthy();
+    expect(screen.queryByText('María Gómez')).toBeNull();
   });
 
   it('mantiene el estado de turno para cajero móvil sin turno asignado', () => {
