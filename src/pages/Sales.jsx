@@ -2386,13 +2386,10 @@ export default function Sales() {
 
           {/* Método de pago */}
           <div>
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">Método de pago</p>
-              {paymentRequiredHint && !paymentMethod ? (
-                <span className="text-[10px] font-bold text-[var(--mg-warning-text)]">Requerido</span>
-              ) : null}
-            </div>
-            <div className={`grid gap-1.5 rounded-2xl border bg-[var(--mg-bg-surface)] p-1 transition-all ${
+            {paymentRequiredHint && !paymentMethod ? (
+              <p className="mb-1 text-[10px] font-bold text-[var(--mg-warning-text)]">Elegí método de pago</p>
+            ) : null}
+            <div className={`grid gap-1 rounded-xl border bg-[var(--mg-bg-surface)] p-1 transition-all ${
               paymentRequiredHint && !paymentMethod
                 ? 'border-[var(--mg-warning-border)] ring-2 ring-[var(--mg-warning-bg)]'
                 : 'border-[var(--mg-border)]'
@@ -2410,13 +2407,13 @@ export default function Sales() {
                     setPaymentMethod(m.id);
                     setPaymentRequiredHint(false);
                   }}
-                  className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition-all ${
+                  className={`flex min-h-[36px] items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-bold transition-all ${
                     paymentMethod === m.id
                       ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-sm'
                       : 'text-[var(--mg-text-secondary)] hover:bg-[var(--mg-bg-surface)]'
                   }`}
                 >
-                  <AppIcon name={m.icon} size={14} color={paymentMethod === m.id ? 'var(--mg-brand-contrast)' : undefined} />
+                  <AppIcon name={m.icon} size={13} color={paymentMethod === m.id ? 'var(--mg-brand-contrast)' : undefined} />
                   {m.label}
                 </button>
               ))}
@@ -2424,37 +2421,29 @@ export default function Sales() {
           </div>
 
           {isRestaurantMode ? (
-            <div>
-              <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
-                Nombre y NIT (opcional)
-              </p>
-              <div className="grid grid-cols-[1.35fr_1fr] gap-2">
-                <input
-                  type="text"
-                  value={typedClientName}
-                  onChange={(e) => setTypedClientName(e.target.value)}
-                  placeholder="Nombre"
-                  aria-label="Nombre del cliente"
-                  maxLength={60}
-                  className="mg-input py-2 text-xs font-medium min-w-0"
-                />
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={typedClientNit}
-                  onChange={(e) => setTypedClientNit(e.target.value)}
-                  placeholder="NIT / CI"
-                  aria-label="NIT o CI"
-                  maxLength={20}
-                  className="mg-input py-2 text-xs font-medium min-w-0"
-                />
-              </div>
+            <div className="grid grid-cols-[1.35fr_1fr] gap-1.5">
+              <input
+                type="text"
+                value={typedClientName}
+                onChange={(e) => setTypedClientName(e.target.value)}
+                placeholder="Nombre (opcional)"
+                aria-label="Nombre del cliente"
+                maxLength={60}
+                className="mg-input py-2 text-xs font-medium min-w-0"
+              />
+              <input
+                type="text"
+                inputMode="numeric"
+                value={typedClientNit}
+                onChange={(e) => setTypedClientNit(e.target.value)}
+                placeholder="NIT / CI"
+                aria-label="NIT o CI"
+                maxLength={20}
+                className="mg-input py-2 text-xs font-medium min-w-0"
+              />
             </div>
           ) : (
-            <div className="space-y-2">
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
-                Cliente
-              </p>
+            <div>
               {isCustomClient ? (
                 <div className="grid grid-cols-[1.35fr_1fr] gap-2">
                   <input

@@ -121,7 +121,7 @@ describe('Sales carrito Mesa y Para llevar', () => {
     const [productButton] = await screen.findAllByText('ALITAS CRSPY');
     fireEvent.click(productButton);
 
-    expect(screen.getByText('Tipo de pedido')).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Tipo de pedido' })).toBeInTheDocument();
     const mesaRadio = screen.getByRole('radio', { name: 'Mesa' });
     const llevarRadio = screen.getByRole('radio', { name: 'Para llevar' });
     expect(mesaRadio).toBeInTheDocument();
