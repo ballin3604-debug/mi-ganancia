@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildReceiptHtml } from './Receipt';
 
 describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
-  it('imprime banner de Foo Bar sin título repetido y combina Caja + Cocina en una sola hoja', () => {
+  it('usa banner 1/3 más chico centrado, evita repetir precio y diseña Cocina sin título con cliente y zona arriba', () => {
     const { html, isSheet } = buildReceiptHtml({
       business: { name: 'FOO 🔥 BAR' },
       settings: {
@@ -12,9 +12,9 @@ describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
       saleNumber: 20,
       items: [
         { quantity: 1, productName: 'AMERICANA · Plato', price: 40, subtotal: 40 },
-        { quantity: 1, productName: 'ALITAS CRSPY · 12 PIEZAS', price: 12, subtotal: 12 },
+        { quantity: 2, productName: 'ALITAS CRSPY · 12 PIEZAS', price: 12, subtotal: 24 },
       ],
-      total: 52,
+      total: 64,
       date: new Date('2026-12-02T23:22:00'),
       clientName: 'Mesa · Patio Bar — Fabricio Alexander Mendoza',
       clientNit: '0',
@@ -24,6 +24,7 @@ describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
     });
 
     expect(isSheet).toBe(false);
+    expect(html).toContain('width: 45mm; max-width: 66%;');
     expect(html).toContain('class="biz-banner"');
     expect(html).toContain('data:image/jpeg;base64,');
     expect(html).not.toContain('OLD_SQUARE_LOGO');
@@ -33,36 +34,39 @@ describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
     expect(cajaHtml).toBeTruthy();
     expect(cocinaHtml).toBeTruthy();
 
-    expect(cajaHtml).toContain('Mesa · Patio Bar');
+    expect(cajaHtml).not.toContain('Consumo:');
+    expect(cajaHtml).not.toContain('Mesa · Patio Bar');
     expect(cajaHtml).toContain('Fabricio Alexander Mendoza');
     expect(cajaHtml).not.toContain('CI / NIT:');
-    expect(cajaHtml).toContain('Total: Bs 52.00 · Efectivo');
+    expect(cajaHtml).not.toContain('class="col-price"');
+    expect(cajaHtml.match(/40\.00/g)).toHaveLength(1);
+    expect(cajaHtml).toContain('2 x 12.00 (P.U.)');
+    expect(cajaHtml).toContain('24.00');
+    expect(cajaHtml).toContain('Total: Bs 64.00 · Efectivo');
     expect(cajaHtml).not.toContain('Descuento:');
     expect(cajaHtml).not.toContain('TOTAL A PAGAR:');
 
-    expect(cocinaHtml).toContain('COCINA');
+    expect(cocinaHtml).not.toMatch(/cocina/i);
+    expect(cocinaHtml).toContain('class="kitchen-top-row"');
+    expect(cocinaHtml).toContain('<p class="kitchen-client-big">Fabricio Alexander Mendoza</p>');
+    expect(cocinaHtml).toContain('<p class="kitchen-zone-right">PATIO BAR</p>');
     expect(cocinaHtml).toContain('PEDIDO #0020');
     expect(cocinaHtml).toContain('Alan Rodriguez');
-    expect(cocinaHtml).toContain('Fabricio Alexander Mendoza');
-    expect(cocinaHtml).toContain('MESA');
-    expect(cocinaHtml).toContain('PATIO BAR');
     expect(cocinaHtml).toContain('1 x AMERICANA · Plato');
-    expect(cocinaHtml).toContain('1 x ALITAS CRSPY · 12 PIEZAS');
+    expect(cocinaHtml).toContain('2 x ALITAS CRSPY · 12 PIEZAS');
 
-    const sellerPos = cocinaHtml.indexOf('Usuario:');
-    const clientPos = cocinaHtml.indexOf('Cliente:');
-    const tablePos = cocinaHtml.indexOf('>MESA<');
-    const areaPos = cocinaHtml.indexOf('>PATIO BAR<');
-    expect(sellerPos).toBeGreaterThan(-1);
-    expect(clientPos).toBeGreaterThan(sellerPos);
-    expect(tablePos).toBeGreaterThan(clientPos);
-    expect(areaPos).toBeGreaterThan(tablePos);
+    const clientPos = cocinaHtml.indexOf('Fabricio Alexander Mendoza');
+    const zonePos = cocinaHtml.indexOf('PATIO BAR');
+    const orderPos = cocinaHtml.indexOf('PEDIDO #0020');
+    expect(clientPos).toBeGreaterThan(-1);
+    expect(zonePos).toBeGreaterThan(clientPos);
+    expect(orderPos).toBeGreaterThan(zonePos);
 
-    expect(cocinaHtml).not.toMatch(/Total:|Subtotal|Descuento|Efectivo|GRACIAS|Mi Ganancia|40\.00|12\.00/i);
+    expect(cocinaHtml).not.toMatch(/Total:|Subtotal|Descuento|Efectivo|GRACIAS|Mi Ganancia|40\.00|24\.00/i);
   });
 
-  it('muestra CI/NIT cuando se ingresa y mantiene modo estándar para otros negocios', () => {
-    const restWithNit = buildReceiptHtml({
+  it('muestra Sala Comedor a la derecha en Cocina, oculta Consumo en Caja y mantiene retail estándar', () => {
+    const restSala = buildReceiptHtml({
       business: { name: 'FOO BAR' },
       settings: {},
       saleId: 'sale-21',
@@ -70,16 +74,21 @@ describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
       items: [{ quantity: 1, productName: 'PIZZA', price: 60, subtotal: 60 }],
       total: 60,
       date: new Date('2026-12-02T23:25:00'),
-      clientName: 'Para llevar — Sofía',
+      clientName: 'Mesa · Sala Comedor — Sofía',
       clientNit: '7894561',
       sellerName: 'Ana',
       paymentMethod: 'qr',
       restaurantMode: true,
     }).html;
 
-    expect(restWithNit).toContain('CI / NIT:');
-    expect(restWithNit).toContain('7894561');
-    expect(restWithNit).toContain('PARA LLEVAR');
+    const [cajaSala, cocinaSala] = restSala.split('<div class="cut-separator">');
+    expect(cajaSala).not.toContain('Consumo:');
+    expect(cajaSala).not.toContain('Sala Comedor');
+    expect(cajaSala).toContain('CI / NIT:');
+    expect(cajaSala).toContain('7894561');
+    expect(cocinaSala).toContain('<p class="kitchen-client-big">Sofía</p>');
+    expect(cocinaSala).toContain('<p class="kitchen-zone-right">SALA COMEDOR</p>');
+    expect(cocinaSala).not.toMatch(/cocina/i);
 
     const retailHtml = buildReceiptHtml({
       business: { name: 'Bodega Central' },

@@ -136,7 +136,6 @@ export function buildCustomerTicket({
   const parsedService = parseOrderService(clientName);
   if (sellerName) lines.push({ type: 'row', left: 'Cajero:', right: sellerName });
   if (isRestaurant && parsedService) {
-    lines.push({ type: 'row', left: 'Consumo:', right: parsedService.serviceLabel, bold: true });
     if (parsedService.customerName) {
       lines.push({ type: 'row', left: 'Cliente:', right: parsedService.customerName });
     }
@@ -151,13 +150,18 @@ export function buildCustomerTicket({
 
   cleanItems.forEach((item) => {
     const name = `${item.name}${item.presentation ? ` · ${item.presentation}` : ''}`;
-    lines.push({ type: 'text', text: `${item.quantity} x ${name}`, bold: true });
-    if (item.brand) lines.push({ type: 'text', text: item.brand });
-    lines.push({
-      type: 'row',
-      left: `  ${money(item.price)} c/u`,
-      right: money(item.subtotal),
-    });
+    if (Number(item.quantity) > 1) {
+      lines.push({ type: 'text', text: `${item.quantity} x ${name}`, bold: true });
+      if (item.brand) lines.push({ type: 'text', text: item.brand });
+      lines.push({
+        type: 'row',
+        left: `  ${money(item.price)} c/u`,
+        right: money(item.subtotal),
+      });
+    } else {
+      lines.push({ type: 'row', left: `${item.quantity} x ${name}`, right: money(item.subtotal), bold: true });
+      if (item.brand) lines.push({ type: 'text', text: item.brand });
+    }
   });
 
   lines.push({ type: 'divider' });
@@ -233,30 +237,24 @@ export function buildKitchenTicket({
     : (clientName && clientName !== 'S/N' ? String(clientName).trim() : '');
   const maxNameChars = paperWidth === 80 ? 40 : 26;
 
+  const zoneText = parsedService
+    ? String(parsedService.areaLabel || parsedService.serviceLabel || '').toUpperCase()
+    : '';
+  const topLeft = customerName || `Pedido ${order}`;
+
   const lines = [];
-  lines.push({ type: 'text', text: 'COCINA', align: 'center', bold: true, big: true });
-  lines.push({ type: 'text', text: `PEDIDO ${order}`, align: 'center', bold: true, big: true });
+  if (zoneText) {
+    lines.push({ type: 'row', left: topLeft, right: zoneText, bold: true });
+  } else {
+    lines.push({ type: 'text', text: topLeft, align: 'left', bold: true, big: true });
+  }
   lines.push({
     type: 'text',
-    text: `${date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })} · ${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()}`,
-    align: 'center',
+    text: `${customerName ? `Pedido ${order} · ` : ''}${date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })} · ${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()}`,
+    align: 'left',
   });
-
-  if (sellerName || customerName) {
-    lines.push({ type: 'divider' });
-    if (sellerName) {
-      lines.push({ type: 'text', text: wrapTicketText(`Usuario: ${sellerName}`, maxNameChars), align: 'left', bold: true });
-    }
-    if (customerName) {
-      lines.push({ type: 'text', text: wrapTicketText(`Cliente: ${customerName}`, maxNameChars), align: 'left', bold: true });
-    }
-  }
-
-  if (parsedService) {
-    lines.push({ type: 'divider' });
-    parsedService.kitchenLines.forEach((zoneLine) => {
-      lines.push({ type: 'text', text: zoneLine, align: 'center', bold: true, big: true });
-    });
+  if (sellerName) {
+    lines.push({ type: 'text', text: wrapTicketText(`Usuario: ${sellerName}`, maxNameChars), align: 'left', bold: true });
   }
 
   lines.push({ type: 'divider' });
@@ -321,7 +319,7 @@ export function buildSalePrintJobs({ business, settings, sale, items, saleNumber
           ...customerLines,
           { type: 'feed', lines: 1 },
           { type: 'divider' },
-          { type: 'text', text: '-- CORTE COCINA --', align: 'center', bold: true },
+          { type: 'text', text: '-- CORTE --', align: 'center', bold: true },
           { type: 'divider' },
           ...kitchenLines,
         ],

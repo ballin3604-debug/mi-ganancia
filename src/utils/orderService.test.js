@@ -27,7 +27,7 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
     expect(isOrderServiceLabel('Cliente Ocasional')).toBe(false);
   });
 
-  it('imprime nombre arriba, tipo de mesa abajo y sin pagos ni despedida en cocina', () => {
+  it('oculta Consumo en Caja y coloca arriba el cliente a la izquierda y la zona a la derecha en cocina sin decir Cocina', () => {
     const restaurantSettings = { sector_config: { features: { dishes: true } } };
     const sale = {
       id: 'sale-1',
@@ -47,9 +47,10 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
       items,
       saleNumber: 12,
     });
-    expect(customerLines.some((l) => l.left === 'Consumo:' && l.right === 'Mesa · Patio Bar')).toBe(true);
+    expect(customerLines.some((l) => l.left === 'Consumo:')).toBe(false);
     expect(customerLines.some((l) => l.left === 'Cliente:' && l.right === 'Carlos Eduardo Rodriguez Quispe')).toBe(true);
     expect(customerLines.some((l) => l.left === 'CI/NIT:' && l.right === '7894561')).toBe(true);
+    expect(customerLines.some((l) => l.left === '1 x ALITAS CRSPY' && l.right === '37.00')).toBe(true);
 
     const kitchenLines = buildKitchenTicket({
       business: { name: 'FOO BAR' },
@@ -59,18 +60,14 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
       paperWidth: 58,
     });
     const texts = kitchenLines.map((l) => l.text || `${l.left || ''}${l.right || ''}`);
-    expect(texts.some((t) => /TOTAL:|Pago:|Ticket de cocina|Respaldo de caja/i.test(t))).toBe(false);
-
-    const userIndex = kitchenLines.findIndex((l) => (l.text || '').startsWith('Usuario: Ana'));
-    const customerIndex = kitchenLines.findIndex((l) => (l.text || '').startsWith('Cliente: Carlos'));
-    const tableIndex = kitchenLines.findIndex((l) => l.text === 'MESA' && l.big === true);
-    const zoneIndex = kitchenLines.findIndex((l) => l.text === 'PATIO BAR' && l.big === true);
-
-    expect(userIndex).toBeGreaterThan(-1);
-    expect(customerIndex).toBeGreaterThan(userIndex);
-    expect(tableIndex).toBeGreaterThan(customerIndex);
-    expect(zoneIndex).toBeGreaterThan(tableIndex);
-    expect(kitchenLines[customerIndex].text).toContain('\n');
+    expect(texts.some((t) => /TOTAL:|Pago:|COCINA|Ticket de cocina|Respaldo de caja/i.test(t))).toBe(false);
+    expect(kitchenLines[0]).toMatchObject({
+      type: 'row',
+      left: 'Carlos Eduardo Rodriguez Quispe',
+      right: 'PATIO BAR',
+      bold: true,
+    });
+    expect(texts.some((t) => t.startsWith('Usuario: Ana'))).toBe(true);
   });
 
   it('une Caja y Cocina en un solo trabajo cuando comparten impresora y acepta restaurantMode en venta', () => {
@@ -100,10 +97,9 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
 
     expect(jobs).toHaveLength(1);
     const texts = jobs[0].lines.map((l) => l.text || `${l.left || ''}${l.right || ''}`);
-    expect(texts.some((t) => t.includes('Mesa · Sala Comedor'))).toBe(true);
-    expect(texts.some((t) => t.includes('CORTE COCINA'))).toBe(true);
-    expect(texts.some((t) => t === 'COCINA')).toBe(true);
-    expect(texts.some((t) => t === 'SALA COMEDOR')).toBe(true);
+    expect(texts.some((t) => t.includes('Consumo:'))).toBe(false);
+    expect(texts.some((t) => t.includes('COCINA'))).toBe(false);
+    expect(jobs[0].lines.some((l) => l.left === 'Lucía' && l.right === 'SALA COMEDOR')).toBe(true);
     expect(texts.some((t) => t.includes('CI/NIT:'))).toBe(false);
   });
 });

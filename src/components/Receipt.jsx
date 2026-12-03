@@ -33,6 +33,12 @@ const AUTO_PRINT_SCRIPT = `
     };
   <\/script>`;
 
+function formatKitchenZoneLabel(parsedService) {
+  if (!parsedService) return '';
+  if (parsedService.areaLabel) return parsedService.areaLabel.toUpperCase();
+  return String(parsedService.serviceLabel || '').toUpperCase();
+}
+
 function buildKitchenHtmlSection({
   items, receiptNum, orderNumber, day, month, year, time,
   clientName, sellerName,
@@ -42,30 +48,23 @@ function buildKitchenHtmlSection({
   const kitchenCustomer = parsedService
     ? parsedService.customerName
     : (cleanClient && cleanClient !== 'S/N' && cleanClient !== 'Consumidor Final' ? cleanClient : '');
+  const zoneLabel = formatKitchenZoneLabel(parsedService);
   const cleanSeller = String(sellerName || '').trim();
   const orderLabelText = orderNumber ? `PEDIDO ${orderNumber}` : `TICKET #${receiptNum}`;
+  const topLeftLabel = kitchenCustomer || orderLabelText;
 
   return `
   <div class="cut-separator"><span>✂ - - - - - - - - - - - - - -</span></div>
   <div class="kitchen-sheet">
-    <div class="kitchen-head">
-      <p class="kitchen-title">COCINA</p>
-      <p class="kitchen-order">${escapeHtml(orderLabelText)}</p>
-      <p class="kitchen-date">${escapeHtml(time)} · ${day}/${month}/${year}</p>
+    <div class="kitchen-top-row">
+      <p class="kitchen-client-big">${escapeHtml(topLeftLabel)}</p>
+      ${zoneLabel ? `<p class="kitchen-zone-right">${escapeHtml(zoneLabel)}</p>` : ''}
     </div>
 
-    ${cleanSeller || kitchenCustomer ? `
-    <div class="separator"></div>
-    <div class="kitchen-names">
-      ${cleanSeller ? `<p class="kitchen-person"><strong>Usuario:</strong> ${escapeHtml(cleanSeller)}</p>` : ''}
-      ${kitchenCustomer ? `<p class="kitchen-person"><strong>Cliente:</strong> ${escapeHtml(kitchenCustomer)}</p>` : ''}
-    </div>` : ''}
-
-    ${parsedService ? `
-    <div class="separator"></div>
-    <div class="kitchen-zone">
-      ${parsedService.kitchenLines.map((zoneLine) => `<p class="kitchen-zone-line">${escapeHtml(zoneLine)}</p>`).join('')}
-    </div>` : ''}
+    <div class="kitchen-meta">
+      <p>${kitchenCustomer ? `${escapeHtml(orderLabelText)} · ` : ''}${escapeHtml(time)} · ${day}/${month}/${year}</p>
+      ${cleanSeller ? `<p><strong>Usuario:</strong> ${escapeHtml(cleanSeller)}</p>` : ''}
+    </div>
 
     <div class="separator"></div>
     <div class="kitchen-items">
@@ -121,7 +120,7 @@ function buildThermalHtml(ctx) {
     .bold { font-weight: 900; }
     .header { margin-bottom: 4mm; text-align: center; }
     .biz-banner {
-      display: block; width: 100%; max-width: 68mm; max-height: 28mm; height: auto;
+      display: block; width: 45mm; max-width: 66%; max-height: 19mm; height: auto;
       margin: 0 auto 2.5mm; border-radius: 6px; object-fit: contain;
       -webkit-print-color-adjust: exact; print-color-adjust: exact;
     }
@@ -131,11 +130,10 @@ function buildThermalHtml(ctx) {
     .info-row { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 0.8mm; font-size: 11.5px; }
     .info-val { font-weight: 900; text-align: right; word-break: break-word; }
     .table-header { display: flex; font-weight: 900; margin-bottom: 1.5mm; font-size: 11.5px; border-bottom: 1px dashed #000; padding-bottom: 1mm; }
-    .table-row { display: flex; margin-bottom: 1.5mm; font-size: 11.5px; }
-    .col-qty { width: 12%; text-align: left; }
-    .col-desc { width: 50%; text-align: left; word-break: break-word; }
-    .col-price { width: 18%; text-align: right; }
-    .col-subtotal { width: 20%; text-align: right; font-weight: 900; }
+    .table-row { display: flex; align-items: baseline; margin-bottom: 1.5mm; font-size: 11.5px; }
+    .col-qty { width: 11%; text-align: left; }
+    .col-desc { width: 67%; text-align: left; word-break: break-word; padding-right: 4px; }
+    .col-subtotal { width: 22%; text-align: right; font-weight: 900; white-space: nowrap; }
     .totals { margin-top: 2mm; }
     .total-row { display: flex; justify-content: space-between; margin-bottom: 0.8mm; font-size: 11.5px; }
     .main-total { font-size: 15px; font-weight: 900; border-top: 1px dashed #000; padding-top: 2mm; margin-top: 1.5mm; }
@@ -146,14 +144,19 @@ function buildThermalHtml(ctx) {
       letter-spacing: 1px; border-top: 1px dashed #000; padding-top: 2mm;
     }
     .kitchen-sheet { page-break-inside: avoid; break-inside: avoid; padding-bottom: 3mm; }
-    .kitchen-head { text-align: center; }
-    .kitchen-title { font-size: 21px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; line-height: 1.1; }
-    .kitchen-order { font-size: 18px; font-weight: 900; margin-top: 0.8mm; line-height: 1.15; }
-    .kitchen-date { font-size: 11.5px; font-weight: 700; margin-top: 1mm; }
-    .kitchen-names { text-align: left; }
-    .kitchen-person { font-size: 13.5px; line-height: 1.35; font-weight: 700; word-break: break-word; overflow-wrap: anywhere; margin-bottom: 1mm; }
-    .kitchen-zone { text-align: center; padding: 1mm 0; }
-    .kitchen-zone-line { font-size: 20px; font-weight: 900; text-transform: uppercase; line-height: 1.2; letter-spacing: 0.5px; }
+    .kitchen-top-row {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    }
+    .kitchen-client-big {
+      flex: 1; min-width: 0; text-align: left;
+      font-size: 17px; font-weight: 900; line-height: 1.18;
+      word-break: break-word; overflow-wrap: anywhere;
+    }
+    .kitchen-zone-right {
+      flex-shrink: 0; max-width: 46%; text-align: right;
+      font-size: 15px; font-weight: 900; text-transform: uppercase; line-height: 1.18;
+    }
+    .kitchen-meta { font-size: 11.5px; font-weight: 700; margin-top: 1.5mm; text-align: left; line-height: 1.3; }
     .kitchen-items { text-align: left; }
     .kitchen-item { margin-bottom: 2mm; }
     .kitchen-item-main { font-size: 14px; font-weight: 900; line-height: 1.3; word-break: break-word; }
@@ -193,9 +196,8 @@ function buildThermalHtml(ctx) {
     <span class="info-val">${escapeHtml(sellerName || '—')}</span>
   </div>
 
-  <div class="separator"></div>
-
   ${isPurchase ? `
+  <div class="separator"></div>
   <div class="info-row">
     <span>Proveedor:</span>
     <span class="info-val">${escapeHtml(supplier || 'Sin proveedor')}</span>
@@ -203,11 +205,9 @@ function buildThermalHtml(ctx) {
   ` : isRestaurant && isOrderServiceLabel(clientName) ? (() => {
     const parsedService = parseOrderService(clientName);
     const hasNit = clientNit && String(clientNit).trim() !== '' && String(clientNit).trim() !== '0';
+    if (!parsedService?.customerName && !hasNit) return '';
     return `
-  <div class="info-row">
-    <span>Consumo:</span>
-    <span class="info-val">${escapeHtml(parsedService?.serviceLabel || clientName)}</span>
-  </div>
+  <div class="separator"></div>
   ${parsedService?.customerName ? `
   <div class="info-row">
     <span>Cliente:</span>
@@ -220,6 +220,7 @@ function buildThermalHtml(ctx) {
   </div>` : ''}
   `;
   })() : `
+  <div class="separator"></div>
   <div class="info-row">
     <span>Cliente:</span>
     <span class="info-val">${escapeHtml(clientName || 'S/N')}</span>
@@ -235,21 +236,23 @@ function buildThermalHtml(ctx) {
   <div class="table-header">
     <span class="col-qty">Cant</span>
     <span class="col-desc">Producto</span>
-    <span class="col-price">${isPurchase ? 'Costo U.' : 'P.U.'}</span>
     <span class="col-subtotal">Subt</span>
   </div>
 
-  ${items.map((item) => `
+  ${items.map((item) => {
+    const qty = Number(item.quantity || 0);
+    const unitLabel = isPurchase ? 'C.U.' : 'P.U.';
+    return `
     <div class="table-row">
       <span class="col-qty">${escapeHtml(item.quantity)}</span>
       <span class="col-desc">
         ${escapeHtml(item.productName)}
         ${item.productBrand ? `<br/><span style="font-size:10.5px;color:#000;font-weight:600;">${escapeHtml(item.productBrand)}</span>` : ''}
+        ${qty > 1 ? `<br/><span style="font-size:10px;color:#000;font-weight:600;">${escapeHtml(qty)} x ${Number(item.price).toFixed(2)} (${unitLabel})</span>` : ''}
       </span>
-      <span class="col-price">${Number(item.price).toFixed(2)}</span>
       <span class="col-subtotal">${Number(item.subtotal).toFixed(2)}</span>
-    </div>
-  `).join('')}
+    </div>`;
+  }).join('')}
 
   <div class="separator"></div>
 
@@ -435,8 +438,8 @@ function buildSheetHtml(ctx) {
       border: 2px solid var(--azul-suave); padding: 4px; flex-shrink: 0;
     }
     .logo-banner {
-      max-width: 190px; max-height: 70px; width: auto; height: auto;
-      object-fit: contain; border-radius: 10px; flex-shrink: 0;
+      max-width: 126px; max-height: 46px; width: auto; height: auto;
+      object-fit: contain; border-radius: 8px; flex-shrink: 0;
     }
     .logo-vacio {
       width: 60px; height: 60px; border-radius: 14px; flex-shrink: 0;
@@ -599,8 +602,12 @@ function buildSheetHtml(ctx) {
     <div class="bloque-datos">
       <div class="datos">
         <div class="linea-dato">
-          <span class="rotulo">${isPurchase ? 'Pagado a:' : (isRestaurant && isOrderServiceLabel(clientName) ? 'Consumo:' : 'Recibí de:')}</span>
-          <span class="relleno">${escapeHtml(isPurchase ? (supplier || 'Sin proveedor') : (clientName || 'S/N'))}</span>
+          <span class="rotulo">${isPurchase ? 'Pagado a:' : 'Recibí de:'}</span>
+          <span class="relleno">${escapeHtml(isPurchase
+            ? (supplier || 'Sin proveedor')
+            : (isRestaurant && isOrderServiceLabel(clientName)
+              ? (parseOrderService(clientName)?.customerName || 'Consumidor Final')
+              : (clientName || 'S/N')))}</span>
         </div>
         <div class="linea-dato">
           <span class="rotulo">${isPurchase ? 'Registró:' : 'CI / NIT:'}</span>

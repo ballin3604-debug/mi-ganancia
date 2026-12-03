@@ -254,10 +254,14 @@ export default function ReceiptView() {
         const brand = resolveReceiptHeaderBrand({ businessName: bizName, logoData: logo });
         return (
       <div className="border-y border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-5 py-5 font-mono text-[13px] leading-snug text-[var(--mg-text-primary)] shadow-xs sm:rounded-lg sm:border">
+        {brand.bannerData ? (
+          <div className="text-center">
+            <img src={brand.bannerData} alt={bizName} className="mx-auto max-h-11 max-w-[140px] rounded-lg object-contain" />
+            <p className="mt-1.5 text-[14px] font-black tracking-tight">RECIBO {ticketLabel}</p>
+          </div>
+        ) : (
         <div className="flex items-start justify-between gap-2">
-          {brand.bannerData ? (
-            <img src={brand.bannerData} alt={bizName} className="h-14 max-w-[200px] rounded-lg object-contain shrink-0" />
-          ) : brand.logoData ? (
+          {brand.logoData ? (
             <img src={brand.logoData} alt="Logo" className="w-16 h-16 rounded-lg object-contain shrink-0" />
           ) : (
             <div className="w-16 h-16 rounded-lg bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] flex items-center justify-center font-black text-2xl shrink-0 font-sans">
@@ -266,6 +270,7 @@ export default function ReceiptView() {
           )}
           <p className="pt-1 text-right text-[15px] font-black tracking-tight">RECIBO {ticketLabel}</p>
         </div>
+        )}
 
         <div className="mt-2">
           {brand.hideBusinessName ? null : <p className="font-black text-[13px]">{bizName}</p>}

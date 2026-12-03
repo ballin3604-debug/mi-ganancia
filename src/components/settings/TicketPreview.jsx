@@ -85,7 +85,7 @@ export function TicketPreview({
         <div className="bg-white rounded-3xl p-6 border border-[var(--mg-border)] shadow-md font-mono text-[11px] text-slate-800 leading-tight space-y-3 max-w-sm mx-auto">
           <div className="text-center space-y-1 pb-3 border-b border-dashed border-slate-300">
             {brand.bannerData ? (
-              <img src={brand.bannerData} alt={businessName || 'FOO BAR'} className="w-full max-w-[220px] max-h-20 rounded-lg object-contain mx-auto mb-1" />
+              <img src={brand.bannerData} alt={businessName || 'FOO BAR'} className="w-full max-w-[146px] max-h-14 rounded-lg object-contain mx-auto mb-1" />
             ) : brand.logoData ? (
               <img src={brand.logoData} alt="Logo" className="w-12 h-12 rounded-xl object-contain mx-auto mb-1" />
             ) : (
