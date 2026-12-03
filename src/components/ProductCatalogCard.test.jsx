@@ -4,14 +4,14 @@ import '@testing-library/jest-dom/vitest';
 import ProductCatalogCard, { StockLabel } from './ProductCatalogCard';
 
 describe('ProductCatalogCard & StockLabel', () => {
-  it('renderiza Stock en esquina superior izquierda como overlay con punto y texto inline con botón Elegir', () => {
+  it('muestra el stock a la derecha del nombre, sin insignia flotante sobre la imagen', () => {
     const onSelect = vi.fn();
     const onChoose = vi.fn();
     const { container } = render(
       <ProductCatalogCard
         product={{ id: 'p1', name: 'ALITAS BARBACOA', stock: 20, minStock: 5, isDish: true }}
         priceLabel="Bs 37.00 – Bs 80.00"
-        topLeftBadge={<StockLabel stock={20} minStock={5} isDish overlay />}
+        titleMeta={<StockLabel stock={20} minStock={5} isDish size="inline" />}
         inlineAction
         size="large"
         onSelect={onSelect}
@@ -23,12 +23,13 @@ describe('ProductCatalogCard & StockLabel', () => {
       />
     );
 
+    const nombre = screen.getByText('ALITAS BARBACOA');
     const badge = screen.getByText('Stock 20');
     expect(badge).toBeInTheDocument();
-    expect(badge.closest('.left-2\\.5.top-2\\.5')).not.toBeNull();
-    expect(badge.querySelector('span[aria-hidden="true"]')).not.toBeNull();
+    expect(container.querySelector('.left-2\\.5.top-2\\.5')).toBeNull();
+    expect(nombre.parentElement).toBe(badge.closest('.flex.items-center.justify-between'));
+    expect(nombre.compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    expect(screen.getByText('ALITAS BARBACOA')).toBeInTheDocument();
     expect(screen.getByText('Bs 37.00 – Bs 80.00')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Elegir' })).toBeInTheDocument();
 

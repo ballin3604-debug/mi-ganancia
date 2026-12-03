@@ -28,9 +28,11 @@ function CardImage({ imageData, name, large = false }) {
 export function StockLabel({ stock, minStock, isDish, isAvailable = true, size = 'sm', overlay = false }) {
   const pill = overlay
     ? 'px-2.5 py-1 text-xs backdrop-blur-md shadow-sm'
-    : size === 'md'
-      ? 'mt-2 px-2.5 py-1 text-xs'
-      : 'mt-1.5 px-2 py-0.5 text-[10px]';
+    : size === 'inline'
+      ? 'px-2 py-0.5 text-[11px]'
+      : size === 'md'
+        ? 'mt-2 px-2.5 py-1 text-xs'
+        : 'mt-1.5 px-2 py-0.5 text-[10px]';
   const isOut = Number(stock || 0) <= 0;
   const isLow = !isOut && Number(stock) <= (minStock || 5);
 
@@ -65,6 +67,7 @@ export default function ProductCatalogCard({
   product,
   priceLabel,
   metaLabel,
+  titleMeta = null,
   topLeftBadge = null,
   topRightBadge = null,
   selected,
@@ -109,15 +112,20 @@ export default function ProductCatalogCard({
         </div>
 
         <div className={inlineAction ? 'px-4 pt-3.5 pb-1' : large ? 'p-4 pr-16' : 'p-3 pr-11'}>
-          <p className={
-            inlineAction
-              ? 'text-base sm:text-[17px] font-black leading-snug tracking-tight text-[var(--mg-text-primary)] line-clamp-2 transition-colors group-hover:text-[var(--mg-brand-text)]'
-              : large
-                ? 'min-h-[3.25rem] text-lg font-semibold leading-snug tracking-tight text-[var(--mg-text-primary)] line-clamp-2 transition-colors group-hover:text-[var(--mg-brand-text)]'
-                : 'min-h-[2.5rem] font-extrabold text-sm leading-snug tracking-tight text-[var(--mg-text-primary)] line-clamp-2 transition-colors group-hover:text-[var(--mg-brand-text)]'
-          }>
-            {product.name}
-          </p>
+          <div className={inlineAction ? 'flex items-center justify-between gap-2' : undefined}>
+            <p className={
+              inlineAction
+                ? 'min-w-0 flex-1 text-base sm:text-[17px] font-black leading-snug tracking-tight text-[var(--mg-text-primary)] line-clamp-2 transition-colors group-hover:text-[var(--mg-brand-text)]'
+                : large
+                  ? 'min-h-[3.25rem] text-lg font-semibold leading-snug tracking-tight text-[var(--mg-text-primary)] line-clamp-2 transition-colors group-hover:text-[var(--mg-brand-text)]'
+                  : 'min-h-[2.5rem] font-extrabold text-sm leading-snug tracking-tight text-[var(--mg-text-primary)] line-clamp-2 transition-colors group-hover:text-[var(--mg-brand-text)]'
+            }>
+              {product.name}
+            </p>
+            {inlineAction && titleMeta && (
+              <div className="shrink-0">{titleMeta}</div>
+            )}
+          </div>
 
           {product.brand && (
             <p className={`font-bold text-[var(--mg-text-muted)] uppercase tracking-wider truncate ${

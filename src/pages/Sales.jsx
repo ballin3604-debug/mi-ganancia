@@ -2296,20 +2296,17 @@ export default function Sales() {
         </div>
 
         {/* Sección de Pago */}
-        <div className="border-t border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] p-4 space-y-4 shrink-0">
+        <div className="border-t border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] p-3 space-y-2.5 shrink-0">
           {isRestaurantMode && (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               <div>
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">Tipo de pedido</p>
-                  {serviceModeRequiredHint && !orderServiceMode ? (
-                    <span className="text-[10px] font-bold text-[var(--mg-warning-text)]">Requerido</span>
-                  ) : null}
-                </div>
+                {serviceModeRequiredHint && !orderServiceMode ? (
+                  <p className="mb-1 text-[10px] font-bold text-[var(--mg-warning-text)]">Elegí tipo de pedido</p>
+                ) : null}
                 <div
                   role="radiogroup"
                   aria-label="Tipo de pedido"
-                  className={`grid grid-cols-2 gap-1.5 rounded-2xl border bg-[var(--mg-bg-surface)] p-1 transition-all ${
+                  className={`grid grid-cols-2 gap-1 rounded-xl border bg-[var(--mg-bg-surface)] p-1 transition-all ${
                     serviceModeRequiredHint && !orderServiceMode
                       ? 'border-[var(--mg-warning-border)] ring-2 ring-[var(--mg-warning-bg)]'
                       : 'border-[var(--mg-border)]'
@@ -2331,7 +2328,7 @@ export default function Sales() {
                             setTableAreaRequiredHint(false);
                           }
                         }}
-                        className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition-all ${
+                        className={`flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold transition-all ${
                           selected
                             ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-sm'
                             : 'text-[var(--mg-text-secondary)] hover:bg-[var(--mg-bg-surface)]'
@@ -2347,16 +2344,13 @@ export default function Sales() {
 
               {orderServiceMode === 'mesa' && (
                 <div>
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">Zona de mesa</p>
-                    {tableAreaRequiredHint && !tableArea ? (
-                      <span className="text-[10px] font-bold text-[var(--mg-warning-text)]">Requerido</span>
-                    ) : null}
-                  </div>
+                  {tableAreaRequiredHint && !tableArea ? (
+                    <p className="mb-1 text-[10px] font-bold text-[var(--mg-warning-text)]">Elegí zona de mesa</p>
+                  ) : null}
                   <div
                     role="radiogroup"
                     aria-label="Zona de mesa"
-                    className={`grid grid-cols-2 gap-1.5 rounded-2xl border bg-[var(--mg-bg-surface)] p-1 transition-all ${
+                    className={`grid grid-cols-2 gap-1 rounded-xl border bg-[var(--mg-bg-surface)] p-1 transition-all ${
                       tableAreaRequiredHint && !tableArea
                         ? 'border-[var(--mg-warning-border)] ring-2 ring-[var(--mg-warning-bg)]'
                         : 'border-[var(--mg-border)]'
@@ -2374,7 +2368,7 @@ export default function Sales() {
                             setTableArea(area.id);
                             setTableAreaRequiredHint(false);
                           }}
-                          className={`flex min-h-[40px] items-center justify-center rounded-xl px-2 text-xs font-bold transition-all ${
+                          className={`flex min-h-[34px] items-center justify-center rounded-lg px-2 text-xs font-bold transition-all ${
                             selected
                               ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-sm'
                               : 'text-[var(--mg-text-secondary)] hover:bg-[var(--mg-bg-surface)]'
@@ -3216,13 +3210,13 @@ export default function Sales() {
                         <ProductCatalogCard
                           product={product}
                           priceLabel={priceLabel}
-                          topLeftBadge={showStock ? (
+                          titleMeta={showStock ? (
                             <StockLabel
                               stock={product.stock}
                               minStock={product.minStock}
                               isDish={product.isDish}
                               isAvailable={product.isAvailable}
-                              overlay
+                              size="inline"
                             />
                           ) : null}
                           topRightBadge={showStock && hasPack ? (
