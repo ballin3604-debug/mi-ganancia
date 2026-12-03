@@ -119,9 +119,17 @@ export default function Dashboard() {
       })
       .finally(() => setLoading(false));
 
+    const handleSynced = (event) => {
+      if (event?.detail?.businessId && event.detail.businessId !== businessId) return;
+      setDaySyncVersion((v) => v + 1);
+      getProducts(businessId).then(setProducts).catch(() => {});
+    };
+    window.addEventListener('tuganancia-cache-synced', handleSynced);
+
     return () => {
       unsubSales();
       unsubOrderChanges();
+      window.removeEventListener('tuganancia-cache-synced', handleSynced);
     };
   }, [businessId]);
 
@@ -242,7 +250,7 @@ export default function Dashboard() {
     if (!businessId || daySales.length === 0) return;
     let alive = true;
     daySales.forEach((sale) => {
-      if (daySyncVersion === 0 && salesItemsMap[sale.id]) return;
+      if (daySyncVersion === 0 && Array.isArray(salesItemsMap[sale.id]) && salesItemsMap[sale.id].length > 0) return;
       getSaleItems(businessId, sale.id)
         .then((items) => {
           if (!alive) return;

@@ -60,6 +60,8 @@ export default function SalesReportSection({
   onCategoryChange,
   categories,
   isRestaurantMode,
+  serviceFilter = 'Todos',
+  onServiceFilterChange,
   orderFilter,
   onOrderFilterChange,
   isOwner,
@@ -231,6 +233,20 @@ export default function SalesReportSection({
                 <option key={name} value={name} className={optionClass}>{name}</option>
               ))}
             </FilterSelectPill>
+
+            {isRestaurantMode && typeof onServiceFilterChange === 'function' && (
+              <FilterSelectPill
+                icon="paquete"
+                label="Consumo"
+                value={serviceFilter}
+                onChange={onServiceFilterChange}
+                ariaLabel="Filtrar reporte por consumo"
+              >
+                <option value="Todos" className={optionClass}>Todos</option>
+                <option value="mesa" className={optionClass}>Mesa</option>
+                <option value="para_llevar" className={optionClass}>Para llevar</option>
+              </FilterSelectPill>
+            )}
 
             {isRestaurantMode && (
               <FilterSelectPill

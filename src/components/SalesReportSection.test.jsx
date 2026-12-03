@@ -99,4 +99,21 @@ describe('SalesReportSection', () => {
     fireEvent.change(fromInput, { target: { value: '2026-11-01' } });
     expect(props.onStartDateChange).toHaveBeenCalledWith('2026-11-01');
   });
+
+  it('muestra el filtro de Consumo cuando está en modo restaurante', () => {
+    const onServiceFilterChange = vi.fn();
+    render(
+      <SalesReportSection
+        {...buildProps({
+          isRestaurantMode: true,
+          serviceFilter: 'Todos',
+          onServiceFilterChange,
+        })}
+      />
+    );
+
+    const select = screen.getByLabelText('Filtrar reporte por consumo');
+    fireEvent.change(select, { target: { value: 'para_llevar' } });
+    expect(onServiceFilterChange).toHaveBeenCalledWith('para_llevar');
+  });
 });

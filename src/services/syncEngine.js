@@ -22,20 +22,42 @@ let pendingCount = 0;
 let errorCount = 0;
 let syncPromise = null;
 let syncRequested = false;
+let liveSalesPromise = null;
+let liveSalesRequested = false;
+let liveSalesTimer = null;
+let syncBroadcast = null;
 const listeners = new Set();
 
-// ── Cadencia del sync (antes: pull COMPLETO de todo cada 15 s, que quemaba
-// el egress del plan) ────────────────────────────────────────────────
-//  · Cada POLL_INTERVAL_MS se sincroniza de forma INCREMENTAL: products y
-//    branch_stock por updated_at, y solo las ventas de hoy (acotadas al día).
-//  · Cada FULL_SYNC_INTERVAL_MS se hace un pase COMPLETO de las tablas
-//    chicas (sin updated_at) + una reconciliación de borrados por id.
 const POLL_INTERVAL_MS = 30000;
+const LIVE_SALES_POLL_MS = 10000;
 const FULL_SYNC_INTERVAL_MS = 5 * 60 * 1000;
-// PostgREST corta las respuestas en max-rows (típicamente 1000). Se pagina
-// con .range() para no truncar catálogos grandes (antes, un producto #1001+
-// no llegaba del server y la caché local lo BORRABA).
 const PAGE_SIZE = 1000;
+
+function getSyncBroadcast() {
+  if (syncBroadcast !== null || typeof BroadcastChannel === 'undefined') return syncBroadcast;
+  try {
+    syncBroadcast = new BroadcastChannel('tuganancia-sync');
+  } catch {
+    syncBroadcast = undefined;
+  }
+  return syncBroadcast;
+}
+
+export function emitCacheSynced(businessId, broadcast = true) {
+  if (!businessId) return;
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('tuganancia-cache-synced', { detail: { businessId } }));
+  }
+  if (broadcast) broadcastSyncEvent(businessId);
+}
+
+export function broadcastSyncEvent(businessId) {
+  if (!businessId) return;
+  try {
+    getSyncBroadcast()?.postMessage({ type: 'cache-synced', businessId });
+  } catch {
+  }
+}
 
 export async function checkOnlineStatus() {
   if (!navigator.onLine) return false;
@@ -147,30 +169,55 @@ export async function initializeSyncEngine(businessId) {
     }
   }, POLL_INTERVAL_MS);
 
-  // Al volver la app a primer plano (móvil/PC) se sincroniza de inmediato:
-  // es justo cuando el usuario mira la pantalla y espera datos al día.
   const handleVisibility = () => {
     if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
     checkOnlineStatus().then((isOn) => {
       online = isOn;
       notifyListeners();
-      if (isOn) triggerSync(businessId);
+      if (isOn) {
+        syncLiveSalesFromServer(businessId);
+        triggerSync(businessId);
+      }
     });
   };
+  const handleFocus = () => {
+    if (!online && typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    syncLiveSalesFromServer(businessId);
+  };
+  const liveIntervalId = setInterval(() => {
+    if (!online || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+    syncLiveSalesFromServer(businessId);
+  }, LIVE_SALES_POLL_MS);
+
+  const channel = getSyncBroadcast();
+  const handleBroadcastMessage = (event) => {
+    const data = event?.data;
+    if (data?.type === 'cache-synced' && data?.businessId === businessId) {
+      emitCacheSynced(businessId, false);
+    }
+  };
+  channel?.addEventListener?.('message', handleBroadcastMessage);
+
+  const unsubRealtime = subscribeBusinessRealtime(businessId);
+
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', handleVisibility);
   }
+  window.addEventListener('focus', handleFocus);
 
-  // Initial check
   handleConnectivityChange();
 
   return () => {
     window.removeEventListener('online', handleConnectivityChange);
     window.removeEventListener('offline', handleConnectivityChange);
+    window.removeEventListener('focus', handleFocus);
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', handleVisibility);
     }
+    channel?.removeEventListener?.('message', handleBroadcastMessage);
     clearInterval(intervalId);
+    clearInterval(liveIntervalId);
+    unsubRealtime?.();
   };
 }
 
@@ -1524,6 +1571,193 @@ async function saveSyncState(businessId, patch) {
   await db.sync_state.put({ ...cur, ...patch });
 }
 
+async function syncTodaySalesAndCash(businessId, pendingIds, { fullChangesHistory = false } = {}) {
+  const belongsToBiz = (item) => item.business_id === businessId;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  try {
+    const sales = await fetchAll((from, to) => assertSupabase()
+      .from('sales')
+      .select('*')
+      .eq('business_id', businessId)
+      .gte('created_at', today.toISOString())
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, to));
+
+    const isTodaysSale = (item) => {
+      if (item.business_id !== businessId) return false;
+      const d = item.created_at ? new Date(item.created_at) : null;
+      return !!d && d >= today;
+    };
+    await safeSyncTable(db.sales, sales, (item) => pendingIds.has(item.id), isTodaysSale);
+
+    const saleIds = sales.map((s) => s.id);
+    if (saleIds.length > 0) {
+      const items = await fetchAll((from, to) => assertSupabase()
+        .from('sale_items').select('*').in('sale_id', saleIds)
+        .order('id', { ascending: true }).range(from, to));
+      const scopedItems = attachSaleItemBusinessIds(sales, items);
+      const todaySaleIdSet = new Set(saleIds);
+      await safeSyncTable(db.sale_items, scopedItems, (item) => pendingIds.has(item.sale_id), (item) => todaySaleIdSet.has(item.sale_id));
+    }
+  } catch (err) {
+    console.warn('syncEngine: no se pudo sincronizar sales:', err);
+  }
+
+  try {
+    const deletedSales = await fetchAll((from, to) => assertSupabase()
+      .from('deleted_sales')
+      .select('id')
+      .eq('business_id', businessId)
+      .order('deleted_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, to));
+    if (deletedSales.length > 0) {
+      const deletedIds = new Set(
+        deletedSales.map((row) => row.id).filter((id) => id && !pendingIds.has(id))
+      );
+      if (deletedIds.size > 0) {
+        const localSales = await db.sales.where('business_id').equals(businessId).toArray();
+        const saleIds = localSales.filter((sale) => deletedIds.has(sale.id)).map((sale) => sale.id);
+        const localItems = await db.sale_items.where('business_id').equals(businessId).toArray();
+        const itemIds = localItems.filter((item) => deletedIds.has(item.sale_id)).map((item) => item.id);
+        if (saleIds.length > 0 || itemIds.length > 0) {
+          await db.transaction('rw', db.sales, db.sale_items, async () => {
+            if (saleIds.length > 0) await db.sales.bulkDelete(saleIds);
+            if (itemIds.length > 0) await db.sale_items.bulkDelete(itemIds);
+          });
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('syncEngine: no se pudieron aplicar ventas eliminadas:', err?.message || err);
+  }
+
+  if (db.cash_arqueos) {
+    try {
+      const rows = await fetchAll((from, to) => assertSupabase()
+        .from('cash_arqueos')
+        .select('*')
+        .eq('business_id', businessId)
+        .order('closed_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to));
+      await safeSyncTable(db.cash_arqueos, rows, (item) => pendingIds.has(item.id), belongsToBiz);
+    } catch (err) {
+      console.warn('syncEngine: no se pudieron sincronizar los arqueos de caja:', err);
+    }
+  }
+
+  if (db.cash_sessions) {
+    try {
+      const rows = await fetchAll((from, to) => assertSupabase()
+        .from('cash_sessions')
+        .select('*')
+        .eq('business_id', businessId)
+        .order('opened_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to));
+      await safeSyncTable(db.cash_sessions, rows, (item) => pendingIds.has(item.id), belongsToBiz);
+    } catch (err) {
+      console.warn('syncEngine: no se pudieron sincronizar las sesiones de caja:', err);
+    }
+  }
+
+  try {
+    const since = new Date();
+    if (fullChangesHistory) {
+      since.setDate(since.getDate() - 365);
+    } else {
+      since.setHours(0, 0, 0, 0);
+    }
+    const changes = await fetchAll((from, to) => assertSupabase()
+      .from('sale_changes').select('*').eq('business_id', businessId)
+      .gte('created_at', since.toISOString())
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, to));
+    const normalized = changes.map((change) => ({ ...change, sync_status: 'confirmed' }));
+    await upsertRows(db.sale_changes, normalized);
+  } catch (err) {
+    console.warn('syncEngine: no se pudo sincronizar la bitácora de pedidos:', err);
+  }
+}
+
+async function runLiveSalesSync(businessId) {
+  if (!businessId || !isSupabaseConfigured) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  try {
+    const pendingIds = await getLivePendingRecordIds();
+    await syncTodaySalesAndCash(businessId, pendingIds, { fullChangesHistory: false });
+    emitCacheSynced(businessId, false);
+  } catch (err) {
+    console.warn('syncEngine: fallo en sincronización en vivo de ventas:', err?.message || err);
+  }
+}
+
+export function syncLiveSalesFromServer(businessId) {
+  if (!businessId) return Promise.resolve();
+  if (liveSalesPromise) {
+    liveSalesRequested = true;
+    return liveSalesPromise;
+  }
+  liveSalesPromise = (async () => {
+    try {
+      do {
+        liveSalesRequested = false;
+        await runLiveSalesSync(businessId);
+      } while (liveSalesRequested);
+    } finally {
+      liveSalesPromise = null;
+    }
+  })();
+  return liveSalesPromise;
+}
+
+function scheduleLiveSalesSync(businessId, delayMs = 180) {
+  if (!businessId) return;
+  if (liveSalesTimer) clearTimeout(liveSalesTimer);
+  liveSalesTimer = setTimeout(() => {
+    liveSalesTimer = null;
+    syncLiveSalesFromServer(businessId);
+  }, delayMs);
+}
+
+export function subscribeBusinessRealtime(businessId) {
+  if (!businessId || !isSupabaseConfigured) return () => {};
+  let client;
+  try {
+    client = assertSupabase();
+  } catch {
+    return () => {};
+  }
+  if (!client || typeof client.channel !== 'function') return () => {};
+
+  const filter = `business_id=eq.${businessId}`;
+  const onChange = () => scheduleLiveSalesSync(businessId, 180);
+  const channel = client
+    .channel(`business-live-${businessId}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'sales', filter }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'sale_changes', filter }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'cash_sessions', filter }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'cash_arqueos', filter }, onChange)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'deleted_sales', filter }, onChange)
+    .subscribe();
+
+  return () => {
+    if (liveSalesTimer) {
+      clearTimeout(liveSalesTimer);
+      liveSalesTimer = null;
+    }
+    try {
+      client.removeChannel?.(channel);
+    } catch {
+    }
+  };
+}
+
 export async function syncCacheFromServer(businessId) {
   if (!businessId) return;
   const isOnline = await checkOnlineStatus();
@@ -1772,106 +2006,7 @@ export async function syncCacheFromServer(businessId) {
       }
     }
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    try {
-      const sales = await fetchAll((from, to) => assertSupabase()
-        .from('sales')
-        .select('*')
-        .eq('business_id', businessId)
-        .gte('created_at', today.toISOString())
-        .order('created_at', { ascending: true })
-        .order('id', { ascending: true })
-        .range(from, to));
-
-      // Solo se pidió al servidor "de hoy en adelante" — restringimos el
-      // borrado local a ese mismo rango, si no cualquier venta local de un
-      // día anterior "no está en el servidor" (porque no se la pidió) y se
-      // borraba igual, dejando el historial local recortado a "solo hoy".
-      const isTodaysSale = (item) => {
-        if (item.business_id !== businessId) return false;
-        const d = item.created_at ? new Date(item.created_at) : null;
-        return !!d && d >= today;
-      };
-      await safeSyncTable(db.sales, sales, (item) => pendingIds.has(item.id), isTodaysSale);
-
-      const saleIds = sales.map((s) => s.id);
-      if (saleIds.length > 0) {
-        const items = await fetchAll((from, to) => assertSupabase()
-          .from('sale_items').select('*').in('sale_id', saleIds)
-          .order('id', { ascending: true }).range(from, to));
-        const scopedItems = attachSaleItemBusinessIds(sales, items);
-        const todaySaleIdSet = new Set(saleIds);
-        await safeSyncTable(db.sale_items, scopedItems, (item) => pendingIds.has(item.sale_id), (item) => todaySaleIdSet.has(item.sale_id));
-      }
-    } catch (err) {
-      console.warn('syncEngine: no se pudo sincronizar sales:', err);
-    }
-
-    // Ventas borradas definitivamente en el servidor: se eliminan también de
-    // la caché local de todos los dispositivos. Sin esto, un borrado duro
-    // dejaba la venta visible para siempre en los equipos que ya la tenían,
-    // porque la sincronización de ventas es incremental y no borra.
-    try {
-      const deletedSales = await fetchAll((from, to) => assertSupabase()
-        .from('deleted_sales')
-        .select('id')
-        .eq('business_id', businessId)
-        .order('deleted_at', { ascending: false })
-        .order('id', { ascending: true })
-        .range(from, to));
-      if (deletedSales.length > 0) {
-        const deletedIds = new Set(
-          deletedSales.map((row) => row.id).filter((id) => id && !pendingIds.has(id))
-        );
-        if (deletedIds.size > 0) {
-          const localSales = await db.sales.where('business_id').equals(businessId).toArray();
-          const saleIds = localSales.filter((sale) => deletedIds.has(sale.id)).map((sale) => sale.id);
-          const localItems = await db.sale_items.where('business_id').equals(businessId).toArray();
-          const itemIds = localItems.filter((item) => deletedIds.has(item.sale_id)).map((item) => item.id);
-          if (saleIds.length > 0 || itemIds.length > 0) {
-            await db.transaction('rw', db.sales, db.sale_items, async () => {
-              if (saleIds.length > 0) await db.sales.bulkDelete(saleIds);
-              if (itemIds.length > 0) await db.sale_items.bulkDelete(itemIds);
-            });
-          }
-        }
-      }
-    } catch (err) {
-      // Si la migración de tombstones aún no se aplicó, la tabla no existe:
-      // se ignora y el resto del sync sigue normal.
-      console.warn('syncEngine: no se pudieron aplicar ventas eliminadas:', err?.message || err);
-    }
-
-    if (db.cash_arqueos) {
-      try {
-        const rows = await fetchAll((from, to) => assertSupabase()
-          .from('cash_arqueos')
-          .select('*')
-          .eq('business_id', businessId)
-          .order('closed_at', { ascending: true })
-          .order('id', { ascending: true })
-          .range(from, to));
-        await safeSyncTable(db.cash_arqueos, rows, (item) => pendingIds.has(item.id), belongsToBiz);
-      } catch (err) {
-        console.warn('syncEngine: no se pudieron sincronizar los arqueos de caja:', err);
-      }
-    }
-
-    if (db.cash_sessions) {
-      try {
-        const rows = await fetchAll((from, to) => assertSupabase()
-          .from('cash_sessions')
-          .select('*')
-          .eq('business_id', businessId)
-          .order('opened_at', { ascending: true })
-          .order('id', { ascending: true })
-          .range(from, to));
-        await safeSyncTable(db.cash_sessions, rows, (item) => pendingIds.has(item.id), belongsToBiz);
-      } catch (err) {
-        console.warn('syncEngine: no se pudieron sincronizar las sesiones de caja:', err);
-      }
-    }
+    await syncTodaySalesAndCash(businessId, pendingIds, { fullChangesHistory: true });
 
     if (db.local_cashiers) {
       try {
@@ -1888,24 +2023,6 @@ export async function syncCacheFromServer(businessId) {
       }
     }
 
-    // ── BITÁCORA DE PEDIDOS: cambios de los últimos 12 meses. Se hace
-    // upsert sin borrado porque la bitácora es acumulativa. ──
-    try {
-      const since = new Date();
-      since.setDate(since.getDate() - 365);
-      const changes = await fetchAll((from, to) => assertSupabase()
-        .from('sale_changes').select('*').eq('business_id', businessId)
-        .gte('created_at', since.toISOString())
-        .order('created_at', { ascending: true })
-        .order('id', { ascending: true })
-        .range(from, to));
-      const normalized = changes.map((change) => ({ ...change, sync_status: 'confirmed' }));
-      await upsertRows(db.sale_changes, normalized);
-    } catch (err) {
-      console.warn('syncEngine: no se pudo sincronizar la bitácora de pedidos:', err);
-    }
-
-    // Sync business settings
     const { data: settingsData, error: settingsErr } = await assertSupabase()
       .from('business_settings')
       .select('*')
@@ -1972,10 +2089,7 @@ export async function syncCacheFromServer(businessId) {
 
     await saveSyncState(businessId, { ...stampPatch, last_sync_at: new Date().toISOString() });
 
-    // Broadcast cache sync event to refresh local service views without circular imports
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('tuganancia-cache-synced', { detail: { businessId } }));
-    }
+    emitCacheSynced(businessId);
   } catch (err) {
     console.error('Error synchronizing local cache from server:', err);
   }

@@ -37,7 +37,7 @@ import PresentationPicker from '../components/PresentationPicker';
 import { useBranches } from '../context/BranchContext';
 import { getSellOptions, defaultSellOption, presShortLabel, getAvailablePackages } from '../utils/presentations';
 import { readCategoryFilter, saveCategoryFilter } from '../utils/categoryPreference';
-import { ORDER_SERVICE_OPTIONS, formatOrderServiceLabel } from '../utils/orderService';
+import { ORDER_SERVICE_OPTIONS, formatOrderServiceLabel, isOrderServiceLabel } from '../utils/orderService';
 import { AppIcon, getCategoryIconName } from '../components/icons';
 import { BranchSelect } from '../components/BranchSelect';
 import MetricCard from '../components/ui/MetricCard';
@@ -73,7 +73,7 @@ function formatPortionRange(options) {
 
 const REPORT_FILTERS_PREFIX = 'mg-sales-report-filters';
 const REPORT_SORT_KEYS = new Set([
-  'fecha', 'hora', 'numeroVenta', 'producto', 'categoria', 'cantidad',
+  'fecha', 'hora', 'numeroVenta', 'producto', 'consumo', 'categoria', 'cantidad',
   'pCompra', 'pVenta', 'metodoPago', 'vendedor', 'totalVenta', 'ganancia',
 ]);
 const REPORT_TICKET_SORT_KEYS = new Set([
@@ -751,6 +751,7 @@ export default function Sales() {
         ganancia,
         paymentMethod: s.paymentMethod,
         sellerName: s.seller_name,
+        consumo: s.clientName || s.client_name || '',
       };
     })
   ), [orderFilteredSalesReport, itemsBySaleId, saleNumberById]);
@@ -765,6 +766,11 @@ export default function Sales() {
     typeof savedReportFilters.category === 'string' && savedReportFilters.category
       ? savedReportFilters.category
       : 'Todas'
+  ));
+  const [reportServiceFilter, setReportServiceFilter] = useState(() => (
+    isRestaurantMode && ['mesa', 'para_llevar'].includes(savedReportFilters.serviceFilter)
+      ? savedReportFilters.serviceFilter
+      : 'Todos'
   ));
   const [reportProductSearch, setReportProductSearch] = useState(() => (
     typeof savedReportFilters.product === 'string' ? savedReportFilters.product : ''
@@ -799,6 +805,7 @@ export default function Sales() {
         cashier: isOwner ? reportCashier : 'Todos',
         payment: reportPaymentFilter,
         category: reportCategoryFilter,
+        serviceFilter: isRestaurantMode ? reportServiceFilter : 'Todos',
         product: reportProductSearch,
         sort: reportSort,
         view: reportView,
@@ -810,7 +817,7 @@ export default function Sales() {
   }, [
     businessId, user?.uid, isRestaurantMode, isOwner,
     reportStartDate, reportEndDate, reportOrderFilter, reportBranch,
-    reportCashier, reportPaymentFilter, reportCategoryFilter, reportProductSearch, reportSort,
+    reportCashier, reportPaymentFilter, reportCategoryFilter, reportServiceFilter, reportProductSearch, reportSort,
     reportView, reportTicketSort,
   ]);
 
@@ -845,6 +852,12 @@ export default function Sales() {
     return [...set].sort((a, b) => a.localeCompare(b, 'es'));
   }, [salesReportRows]);
 
+  const matchesServiceFilter = (clientValue) => {
+    if (!isRestaurantMode || reportServiceFilter === 'Todos') return true;
+    const norm = String(clientValue || '').trim().toLowerCase();
+    return reportServiceFilter === 'mesa' ? norm === 'mesa' : norm === 'para llevar';
+  };
+
   const isCancelledOrderReport = reportOrderFilter === 'cancelled';
   const reportProductQuery = reportProductSearch.trim().toLowerCase();
   const cashierRows = useMemo(() => (
@@ -852,10 +865,11 @@ export default function Sales() {
       if (reportCashier !== 'Todos' && (row.sellerName || 'Sin nombre') !== reportCashier) return false;
       if (reportPaymentFilter !== 'Todos' && row.paymentMethod !== reportPaymentFilter) return false;
       if (reportCategoryFilter !== 'Todas' && (row.category || 'Otros') !== reportCategoryFilter) return false;
+      if (!matchesServiceFilter(row.consumo)) return false;
       if (reportProductQuery && !String(row.productName || '').toLowerCase().includes(reportProductQuery)) return false;
       return true;
     })
-  ), [salesReportRows, reportCashier, reportPaymentFilter, reportCategoryFilter, reportProductQuery]);
+  ), [salesReportRows, reportCashier, reportPaymentFilter, reportCategoryFilter, reportServiceFilter, isRestaurantMode, reportProductQuery]);
   const filteredCashierSales = useMemo(() => {
     const ids = new Set(cashierRows.map((row) => row.saleId).filter(Boolean));
     return orderFilteredSalesReport.filter((sale) => ids.has(sale.id));
@@ -883,6 +897,7 @@ export default function Sales() {
     if (reportCashier !== 'Todos' && seller !== reportCashier) return false;
     const method = sale.paymentMethod || sale.payment_method || 'cash';
     if (reportPaymentFilter !== 'Todos' && method !== reportPaymentFilter) return false;
+    if (!matchesServiceFilter(sale.clientName || sale.client_name)) return false;
     if (reportCategoryFilter !== 'Todas') {
       const saleItems = itemsBySaleId[sale.id] || [];
       if (!saleItems.some((item) => (item.category || 'Otros') === reportCategoryFilter)) return false;
@@ -913,7 +928,7 @@ export default function Sales() {
       branchId: sale.branchId || sale.branch_id || mainBranchId,
     };
   }), [
-    orderFilteredSalesReport, reportCashier, reportPaymentFilter, reportCategoryFilter, reportProductQuery,
+    orderFilteredSalesReport, reportCashier, reportPaymentFilter, reportCategoryFilter, reportServiceFilter, isRestaurantMode, reportProductQuery,
     itemsBySaleId, saleNumberById, mainBranchId,
   ]);
   const reportTicketsTotal = useMemo(
@@ -976,6 +991,23 @@ export default function Sales() {
     );
   }
 
+  function serviceBadge(value, emptyFallback = '—') {
+    if (!isOrderServiceLabel(value)) {
+      return <span className="text-[var(--mg-text-faint)]">{emptyFallback}</span>;
+    }
+    const isTakeaway = String(value).trim().toLowerCase() === 'para llevar';
+    return (
+      <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${
+        isTakeaway
+          ? 'border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]'
+          : 'border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]'
+      }`}>
+        <AppIcon name={isTakeaway ? 'paquete' : 'restaurante'} size={12} />
+        {isTakeaway ? 'Para llevar' : 'Mesa'}
+      </span>
+    );
+  }
+
   // Tabla de detalle del reporte de ventas.
   const rowDate = (r) => (r.createdAt?.toDate ? r.createdAt.toDate() : new Date(r.createdAt));
   const detailColumns = [
@@ -1005,6 +1037,11 @@ export default function Sales() {
       key: 'producto', label: 'Producto', align: 'left', sortable: true,
       sortValue: (r) => String(r.productName || '').toLowerCase(),
       render: (r) => <span className="block max-w-[190px] font-semibold leading-snug">{r.productName}</span>,
+    },
+    {
+      key: 'consumo', label: 'Consumo', align: 'center', width: 'w-28', sortable: true,
+      sortValue: (r) => (isOrderServiceLabel(r.consumo) ? String(r.consumo).toLowerCase() : 'zzz'),
+      render: (r) => serviceBadge(r.consumo),
     },
     {
       key: 'categoria', label: 'Categoría', align: 'left', width: 'w-32', sortable: true,
@@ -1087,9 +1124,11 @@ export default function Sales() {
       render: (r) => <span className="font-mono text-xs font-bold whitespace-nowrap">{`#${String(r.saleNumber).padStart(4, '0')}`}</span>,
     },
     {
-      key: 'cliente', label: 'Cliente', align: 'left', sortable: true,
+      key: 'cliente', label: isRestaurantMode ? 'Consumo' : 'Cliente', align: isRestaurantMode ? 'center' : 'left', sortable: true,
       sortValue: (r) => String(r.clientName || '').toLowerCase(),
-      render: (r) => <span className="block max-w-[180px] truncate">{r.clientName}</span>,
+      render: (r) => (isRestaurantMode
+        ? serviceBadge(r.clientName)
+        : <span className="block max-w-[180px] truncate">{r.clientName}</span>),
     },
     {
       key: 'vendedor', label: 'Vendedor', align: 'left', width: 'w-32', sortable: true,
@@ -1147,7 +1186,12 @@ export default function Sales() {
 
   function renderDetailTable(rows, emptyMessage, footerLabel) {
     const showCosts = canSeeCosts && reportOrderFilter !== 'cancelled';
-    const visibleColumns = (showCosts ? detailColumns : detailColumns.filter((c) => c.key !== 'pCompra' && c.key !== 'ganancia'))
+    const baseColumns = detailColumns.filter((c) => {
+      if (!isRestaurantMode && c.key === 'consumo') return false;
+      if (!showCosts && (c.key === 'pCompra' || c.key === 'ganancia')) return false;
+      return true;
+    });
+    const visibleColumns = baseColumns
       .map((column) => column.key === 'totalVenta' && reportOrderFilter === 'cancelled'
         ? { ...column, label: 'Monto cancelado' }
         : column);
@@ -1208,55 +1252,64 @@ export default function Sales() {
   function handleExportSales() {
     const labels = { cash: 'Efectivo', qr: 'QR', mixto: 'Mixto' };
     const cancelledReport = isCancelledOrderReport;
-    const columns = [
-      { label: 'Fecha' },
-      { label: 'N° Venta' },
-      { label: 'Producto' },
-      { label: 'Categoría' },
-      { label: 'Cantidad', align: 'right' },
-      { label: 'P. Compra', align: 'right' },
-      { label: 'P. Venta', align: 'right' },
-      { label: 'Método de pago', align: 'center' },
-      { label: 'Vendedor' },
-      { label: cancelledReport ? 'Monto cancelado' : 'Total Venta', align: 'right' },
-      { label: 'Ganancia', align: 'right' },
+    const columnDefs = [
+      { key: 'fecha', label: 'Fecha' },
+      { key: 'numeroVenta', label: 'N° Venta' },
+      { key: 'producto', label: 'Producto' },
+      { key: 'consumo', label: 'Consumo' },
+      { key: 'categoria', label: 'Categoría' },
+      { key: 'cantidad', label: 'Cantidad', align: 'right' },
+      { key: 'pCompra', label: 'P. Compra', align: 'right' },
+      { key: 'pVenta', label: 'P. Venta', align: 'right' },
+      { key: 'metodoPago', label: 'Método de pago', align: 'center' },
+      { key: 'vendedor', label: 'Vendedor' },
+      { key: 'totalVenta', label: cancelledReport ? 'Monto cancelado' : 'Total Venta', align: 'right' },
+      { key: 'ganancia', label: 'Ganancia', align: 'right' },
     ];
+    const visibleDefs = columnDefs.filter((col) => {
+      if (!isRestaurantMode && col.key === 'consumo') return false;
+      if ((!canSeeCosts || cancelledReport) && (col.key === 'pCompra' || col.key === 'ganancia')) return false;
+      return true;
+    });
     const rows = cashierRows.map((r) => {
       const d = r.createdAt?.toDate ? r.createdAt.toDate() : new Date(r.createdAt);
-      return [
-        d.toLocaleDateString('es-BO'),
-        `#${String(r.saleNumber).padStart(4, '0')}`,
-        r.productName,
-        r.category,
-        r.quantityLabel ?? r.quantity,
-        formatBs(r.supplierPrice),
-        formatBs(r.price),
-        labels[r.paymentMethod] || r.paymentMethod,
-        r.sellerName || '',
-        formatBs(r.subtotal),
-        formatBs(r.ganancia),
-      ];
+      const cellByKey = {
+        fecha: d.toLocaleDateString('es-BO'),
+        numeroVenta: `#${String(r.saleNumber).padStart(4, '0')}`,
+        producto: r.productName,
+        consumo: isOrderServiceLabel(r.consumo) ? r.consumo : '—',
+        categoria: r.category,
+        cantidad: r.quantityLabel ?? r.quantity,
+        pCompra: formatBs(r.supplierPrice),
+        pVenta: formatBs(r.price),
+        metodoPago: labels[r.paymentMethod] || r.paymentMethod,
+        vendedor: r.sellerName || '',
+        totalVenta: formatBs(r.subtotal),
+        ganancia: formatBs(r.ganancia),
+      };
+      return visibleDefs.map((col) => cellByKey[col.key]);
     });
     const formattedStart = reportStart.toLocaleDateString('es-BO', { day: '2-digit', month: 'long', year: 'numeric' });
     const formattedEnd = reportEnd.toLocaleDateString('es-BO', { day: '2-digit', month: 'long', year: 'numeric' });
-    // El cajero exporta sin costos ni ganancias (mismas columnas que ve).
-    const visibleIdx = columns.map((_, i) => i).filter((i) => (canSeeCosts && !cancelledReport) || (i !== 5 && i !== 10));
+    const sumValues = {
+      cantidad: cashierRows.reduce((sum, r) => sum + Number(r.baseQty ?? r.quantity ?? 0), 0),
+      totalVenta: formatBs(cashierRows.reduce((sum, r) => sum + Number(r.subtotal || 0), 0)),
+      ganancia: formatBs(cashierRows.reduce((sum, r) => sum + Number(r.ganancia || 0), 0)),
+    };
+    const totalPositions = {};
+    visibleDefs.forEach((col, idx) => {
+      if (sumValues[col.key] !== undefined) totalPositions[idx] = sumValues[col.key];
+    });
     exportReportToPDF({
       businessName: settings?.businessName,
       title: cancelledReport ? 'Pedidos Cancelados' : reportCashier === 'Todos' ? 'Reporte de Ventas' : `Ventas de ${reportCashier}`,
       subtitle: cancelledReport ? 'Detalle e importe de los pedidos anulados; no se incluyen como ventas netas.' : 'Historial detallado de ventas por producto.',
       periodLabel: `Periodo: ${formattedStart} hasta ${formattedEnd}`,
-      columns: visibleIdx.map((i) => columns[i]),
-      rows: rows.map((r) => visibleIdx.map((i) => r[i])),
+      columns: visibleDefs.map(({ label, align }) => (align ? { label, align } : { label })),
+      rows,
       totals: {
         label: cancelledReport ? 'Importe cancelado' : 'Total del período',
-        values: Object.fromEntries(
-          Object.entries({
-            4: cashierRows.reduce((sum, r) => sum + Number(r.baseQty ?? r.quantity ?? 0), 0),
-            9: formatBs(cashierRows.reduce((sum, r) => sum + Number(r.subtotal || 0), 0)),
-            10: formatBs(cashierRows.reduce((sum, r) => sum + Number(r.ganancia || 0), 0)),
-          }).filter(([k]) => visibleIdx.includes(Number(k))).map(([k, v]) => [visibleIdx.indexOf(Number(k)), v])
-        ),
+        values: totalPositions,
       },
     });
   }
@@ -2852,6 +2905,8 @@ export default function Sales() {
               onCategoryChange={setReportCategoryFilter}
               categories={categoriesInReportRange}
               isRestaurantMode={isRestaurantMode}
+              serviceFilter={reportServiceFilter}
+              onServiceFilterChange={setReportServiceFilter}
               orderFilter={reportOrderFilter}
               onOrderFilterChange={setReportOrderFilter}
               isOwner={isOwner}

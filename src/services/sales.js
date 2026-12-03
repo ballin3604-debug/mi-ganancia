@@ -2,6 +2,7 @@ import { db, generateUUID } from './localDb';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import {
   attachSaleItemBusinessIds,
+  broadcastSyncEvent,
   buildOutboxOp,
   getLivePendingRecordIds,
   refreshOutboxState,
@@ -107,11 +108,16 @@ function notifyOrderChanges(businessId) {
   });
 }
 
-export function notifySaleChanges(businessId) {
+function notifyLocalSalesSubscribers(businessId) {
   notifyTodaySales(businessId);
   notifyAllSales(businessId);
   notifySaleItems(businessId);
   notifyOrderChanges(businessId);
+}
+
+export function notifySaleChanges(businessId) {
+  notifyLocalSalesSubscribers(businessId);
+  broadcastSyncEvent?.(businessId);
 }
 
 export async function registerSale(
@@ -1047,7 +1053,7 @@ export async function exportDetailedCSV(businessId) {
 if (typeof window !== 'undefined') {
   window.addEventListener('tuganancia-cache-synced', (e) => {
     if (e.detail && e.detail.businessId) {
-      notifySaleChanges(e.detail.businessId);
+      notifyLocalSalesSubscribers(e.detail.businessId);
     }
   });
 }

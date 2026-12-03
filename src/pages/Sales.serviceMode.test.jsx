@@ -15,9 +15,9 @@ vi.mock('../context/AuthContext', () => ({
     businessId: 'biz-rest-1',
     user: { uid: 'cashier-1', displayName: 'Ana' },
     sellerName: 'Ana',
-    role: 'cashier',
-    hasPermission: () => false,
-    isLocalCashier: true,
+    role: mocks.role || 'cashier',
+    hasPermission: () => mocks.role === 'owner',
+    isLocalCashier: mocks.role !== 'owner',
   }),
 }));
 
@@ -65,8 +65,8 @@ vi.mock('../services/products', () => ({
 
 vi.mock('../services/sales', () => ({
   registerSale: mocks.registerSale,
-  subscribeToSales: vi.fn((_, cb) => { cb([]); return () => {}; }),
-  subscribeToSaleItems: vi.fn((_, cb) => { cb([]); return () => {}; }),
+  subscribeToSales: vi.fn((_, cb) => { cb(mocks.sales || []); return () => {}; }),
+  subscribeToSaleItems: vi.fn((_, cb) => { cb(mocks.saleItems || []); return () => {}; }),
   subscribeToSaleChanges: vi.fn((_, cb) => { cb([]); return () => {}; }),
   getSaleItems: vi.fn(async () => []),
   getSaleNumber: vi.fn(async () => 1),
@@ -100,6 +100,9 @@ const { default: Sales } = await import('./Sales');
 describe('Sales carrito Mesa y Para llevar', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.role = 'cashier';
+    mocks.sales = [];
+    mocks.saleItems = [];
     window.matchMedia = vi.fn().mockImplementation((query) => ({
       matches: true,
       media: query,
@@ -143,5 +146,52 @@ describe('Sales carrito Mesa y Para llevar', () => {
     const modal = await screen.findByRole('dialog');
     expect(within(modal).getByText('Consumo:')).toBeInTheDocument();
     expect(within(modal).getByText('Para llevar')).toBeInTheDocument();
+  });
+
+  it('muestra la columna Consumo (Mesa y Para llevar) en el Reporte de Ventas', async () => {
+    mocks.role = 'owner';
+    const nowIso = new Date().toISOString();
+    mocks.sales = [
+      {
+        id: 's-mesa',
+        total: 37,
+        paymentMethod: 'cash',
+        clientName: 'Mesa',
+        seller_name: 'Ana',
+        status: 'completed',
+        created_at: nowIso,
+        createdAt: { toDate: () => new Date(nowIso) },
+      },
+      {
+        id: 's-llevar',
+        total: 40,
+        paymentMethod: 'qr',
+        clientName: 'Para llevar',
+        seller_name: 'Ana',
+        status: 'completed',
+        created_at: nowIso,
+        createdAt: { toDate: () => new Date(nowIso) },
+      },
+    ];
+    mocks.saleItems = [
+      { id: 'si-1', saleId: 's-mesa', sale_id: 's-mesa', productId: 'prod-alitas', productName: 'ALITAS CRSPY', category: 'Platos', quantity: 1, price: 37, subtotal: 37 },
+      { id: 'si-2', saleId: 's-llevar', sale_id: 's-llevar', productId: 'prod-alitas', productName: 'ALITAS CRSPY', category: 'Platos', quantity: 1, price: 40, subtotal: 40 },
+    ];
+
+    render(
+      <MemoryRouter initialEntries={['/ventas?tab=reporte']}>
+        <Sales />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Reporte de Ventas')).toBeInTheDocument();
+    const table = screen.getByRole('table');
+    expect(within(table).getByText('Consumo')).toBeInTheDocument();
+    expect(within(table).getByText('Mesa')).toBeInTheDocument();
+    expect(within(table).getByText('Para llevar')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Filtrar reporte por consumo'), { target: { value: 'para_llevar' } });
+    expect(within(table).queryByText('Mesa')).not.toBeInTheDocument();
+    expect(within(table).getByText('Para llevar')).toBeInTheDocument();
   });
 });
