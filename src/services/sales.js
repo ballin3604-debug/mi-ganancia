@@ -147,9 +147,18 @@ export async function registerSale(
   const branchId = extraFields.branchId || null;
   // Totales por PRESENTACIÓN: precio de la presentación × cantidad.
   // factor = unidades base por presentación (1 en unidad, N en paquete).
-  const total = cartItems.reduce(
-    (sum, item) => sum + Number(item.unitPrice ?? item.product.price) * Number(item.quantity), 0
+  // Si el carrito trae promociones, `netSubtotal`/`netUnitPrice` ya vienen
+  // calculados por el motor: se registra el precio neto y el ahorro aparte.
+  const unitPriceOf = (item) => Number(
+    item.netUnitPrice ?? item.unitPrice ?? item.product.price
   );
+  const subtotalOf = (item) => {
+    if (item.netSubtotal !== undefined && item.netSubtotal !== null) return Number(item.netSubtotal);
+    return unitPriceOf(item) * Number(item.quantity || 0);
+  };
+  const total = cartItems.reduce((sum, item) => sum + subtotalOf(item), 0);
+  const discountTotal = Math.max(0, Number(extraFields.discountTotal || 0));
+  const promotionDetails = Array.isArray(extraFields.promotionDetails) ? extraFields.promotionDetails : [];
 
   const localSale = {
     id: saleId,
@@ -160,6 +169,8 @@ export async function registerSale(
     client_nit: clientNit || '',
     payment_method: paymentMethod || 'cash',
     total,
+    discount_total: discountTotal,
+    promotion_details: promotionDetails,
     branch_id: branchId,
     item_count: cartItems.reduce((sum, item) => sum + Number(item.quantity) * Number(item.factor || 1), 0),
     created_at: now,
@@ -185,7 +196,8 @@ export async function registerSale(
       product_brand: item.product.brand || '',
       category: item.product.category || 'Otros',
       quantity: Number(item.quantity),
-      price: Number(item.unitPrice ?? item.product.price),
+      price: unitPriceOf(item),
+      subtotal: subtotalOf(item),
       supplier_price: supplierPrice,
       presentation_id: item.presentationId || null,
       presentation: item.presLabel || '',
@@ -199,7 +211,7 @@ export async function registerSale(
     product_id: item.product.id,
     quantity: Number(item.quantity),
     factor: Number(item.factor || 1),
-    price: Number(item.unitPrice ?? item.product.price),
+    price: unitPriceOf(item),
     presentation: item.presLabel || '',
     presentation_id: item.presentationId || null,
     variant: item.variant || '',
@@ -250,7 +262,7 @@ export async function registerSale(
           ? Number(item.product.supplier_price)
           : null);
       const factor = Number(item.factor || 1);
-      const unitPrice = Number(item.unitPrice ?? item.product.price);
+      const unitPrice = unitPriceOf(item);
       const qty = Number(item.quantity);
 
       const localItem = {
@@ -264,7 +276,7 @@ export async function registerSale(
         image_url: item.product.imageData || '',
         quantity: qty,
         price: unitPrice,
-        subtotal: unitPrice * qty,
+        subtotal: subtotalOf(item),
         supplier_price: supplierPrice,
         presentation: item.presLabel || '',
         presentation_id: item.presentationId || null,

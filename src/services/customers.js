@@ -12,9 +12,16 @@ function cleanCreditLimit(value) {
 }
 
 function buildCustomerFields(customerData = {}) {
+  const firstName = cleanText(customerData.first_name ?? customerData.firstName);
+  const lastName = cleanText(customerData.last_name ?? customerData.lastName);
+  const rawName = cleanText(customerData.name);
+  const name = rawName || [firstName, lastName].filter(Boolean).join(' ').trim();
+
   return {
-    name: cleanText(customerData.name),
-    nit: cleanText(customerData.nit),
+    name,
+    first_name: firstName || null,
+    last_name: lastName || null,
+    nit: cleanText(customerData.nit ?? customerData.carnet),
     phone: cleanText(customerData.phone),
     address: cleanText(customerData.address),
     birthday: cleanText(customerData.birthday) || null,

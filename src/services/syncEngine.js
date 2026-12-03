@@ -506,6 +506,8 @@ async function getServerCaps() {
     replenishmentPurchaseInfo: true,
     priceAlerts: true,
     branchTables: true,
+    promotions: true,
+    salesDiscount: true,
     businessSettings: null, // null = aún no probado; objeto {col: true/false}
     expenseExtra: null,
     atomicTransfer: null, // null = no probado; true/false tras primer uso
@@ -577,6 +579,18 @@ async function getServerCaps() {
     if (error) serverCaps.salesBranch = false;
   } catch {
     serverCaps.salesBranch = false;
+  }
+  try {
+    const { error } = await assertSupabase().from('sales').select('discount_total').limit(0);
+    if (error) serverCaps.salesDiscount = false;
+  } catch {
+    serverCaps.salesDiscount = false;
+  }
+  try {
+    const { error } = await assertSupabase().from('promotions').select('id').limit(0);
+    if (error) serverCaps.promotions = false;
+  } catch {
+    serverCaps.promotions = false;
   }
   // Tablas Fase 2: si no existen, todo lo de sedes se omite (local sigue válido).
   try {
@@ -727,6 +741,34 @@ function throwIfReadError(res, context) {
   return res?.data;
 }
 
+// Sella en la venta del servidor el ahorro por promociones. Es ciego e
+// idempotente: el RPC no conoce estas columnas y se actualizan después.
+async function stampSaleDiscount(payload) {
+  const discount = Number(payload?.extraFields?.discountTotal || 0);
+  const details = payload?.extraFields?.promotionDetails;
+  if (!(discount > 0) && !Array.isArray(details)) return;
+  if ((await getServerCaps()).salesDiscount === false) return;
+  try {
+    const { error } = await assertSupabase()
+      .from('sales')
+      .update({
+        discount_total: discount,
+        promotion_details: Array.isArray(details) ? details : [],
+      })
+      .eq('id', payload.client_generated_id);
+    if (error) {
+      if (isMissingColumnError(error)) (await getServerCaps()).salesDiscount = false;
+      else throw error;
+    }
+  } catch (err) {
+    if (isMissingColumnError(err)) {
+      (await getServerCaps()).salesDiscount = false;
+      return;
+    }
+    throw err;
+  }
+}
+
 async function processOperation(op, businessId) {
   const { operation_type, payload } = op;
 
@@ -754,6 +796,26 @@ async function processOperation(op, businessId) {
     }
     case 'DELETE_PRODUCT': {
       const { error } = await assertSupabase().from('products').delete().eq('id', payload.id);
+      if (error) throw error;
+      break;
+    }
+    case 'ADD_PROMOTION': {
+      if ((await getServerCaps()).promotions === false) break;
+      const body = { ...payload };
+      const { error } = await assertSupabase().from('promotions').insert(body);
+      if (error) throw error;
+      break;
+    }
+    case 'UPDATE_PROMOTION': {
+      if ((await getServerCaps()).promotions === false) break;
+      const { id, ...updateData } = payload;
+      const { error } = await assertSupabase().from('promotions').update(updateData).eq('id', id);
+      if (error) throw error;
+      break;
+    }
+    case 'DELETE_PROMOTION': {
+      if ((await getServerCaps()).promotions === false) break;
+      const { error } = await assertSupabase().from('promotions').delete().eq('id', payload.id);
       if (error) throw error;
       break;
     }
@@ -857,6 +919,7 @@ async function processOperation(op, businessId) {
       } catch (confirmErr) {
         console.warn('syncEngine: no se pudo marcar venta configurable como confirmada:', confirmErr);
       }
+      await stampSaleDiscount(payload);
       break;
     }
     case 'REGISTER_SALE': {
@@ -1088,6 +1151,9 @@ async function processOperation(op, businessId) {
           else throw brErr;
         }
       }
+
+      // 3e. Ahorro por promociones en la venta (ciego, idempotente).
+      await stampSaleDiscount(payload);
 
       // 4. Alertas de stock negativo (solo lectura; nunca bloquea la venta).
       if (didCreate) {
@@ -1865,6 +1931,11 @@ export async function syncCacheFromServer(businessId) {
         case 'DELETE_CUSTOMER':
           if (op.payload.id) pendingIds.add(op.payload.id);
           break;
+        case 'ADD_PROMOTION':
+        case 'UPDATE_PROMOTION':
+        case 'DELETE_PROMOTION':
+          if (op.payload.id) pendingIds.add(op.payload.id);
+          break;
         case 'ADD_EXPENSE':
         case 'UPDATE_EXPENSE':
         case 'DELETE_EXPENSE':
@@ -1949,6 +2020,23 @@ export async function syncCacheFromServer(businessId) {
       if (m) stampPatch.products = m;
     } catch (err) {
       console.warn('syncEngine: no se pudo sincronizar products:', err);
+    }
+
+    // ── PROMOTIONS: tabla chica, se baja completa y reconcilia borrados. ──
+    if (db.promotions && caps.promotions !== false) {
+      try {
+        const rows = await fetchAll((from, to) => assertSupabase()
+          .from('promotions')
+          .select('*')
+          .eq('business_id', businessId)
+          .order('updated_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to));
+        await safeSyncTable(db.promotions, rows, (item) => pendingIds.has(item.id), belongsToBiz);
+      } catch (err) {
+        caps.promotions = false;
+        console.warn('syncEngine: no se pudieron sincronizar las promociones:', err);
+      }
     }
 
     // ── BRANCH_STOCK: incremental por updated_at (tolerante si falta la tabla). ──

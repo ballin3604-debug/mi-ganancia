@@ -108,6 +108,7 @@ export function SaleDetailModal({ sale, businessId, business, settings, saleNumb
         subtotal: Number(it.subtotal || 0),
       })),
       total,
+      discount: Number(sale.discountTotal ?? sale.discount_total ?? 0),
       date,
       clientName: sale.clientName || 'Consumidor Final',
       clientNit: sale.clientNit || '0',

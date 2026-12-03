@@ -35,6 +35,13 @@ function BoxIcon() {
     </svg>
   );
 }
+function TagIcon() {
+  return (
+    <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M7 7h.01M7 3h5a2 2 0 011.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A2 2 0 013 12V7a4 4 0 014-4z" />
+    </svg>
+  );
+}
 function WalletIcon() {
   return (
     <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
@@ -110,6 +117,12 @@ const NAV_ITEMS = [
     ],
   },
   {
+    label: 'Promociones', Icon: TagIcon, ownerOnly: true, key: 'promotions', basePath: '/promociones', section: 'Gestión',
+    children: [
+      { to: '/promociones', label: 'Descuentos y combos', key: 'promotions-list' },
+    ],
+  },
+  {
     label: 'Egresos', Icon: WalletIcon, ownerOnly: true, key: 'expenses', basePath: '/egresos',
     children: [
       { to: '/egresos', label: 'Egresos', key: 'expenses-list' },
@@ -118,12 +131,11 @@ const NAV_ITEMS = [
   },
   {
     label: 'Clientes', Icon: UsersIcon, ownerOnly: true, key: 'customers', basePath: '/clientes', section: 'Gestión',
-    agencyOnly: true,
     matchPaths: ['/clientes', '/cxc'],
     children: [
       { to: '/clientes', label: 'Directorio', key: 'customers-list' },
-      { to: '/cxc?tab=pending', label: 'Por cobrar', key: 'cxc-pending' },
-      { to: '/cxc?tab=paid', label: 'Cobros realizados', key: 'cxc-paid' },
+      { to: '/cxc?tab=pending', label: 'Por cobrar', key: 'cxc-pending', agencyOnly: true },
+      { to: '/cxc?tab=paid', label: 'Cobros realizados', key: 'cxc-paid', agencyOnly: true },
     ],
   },
   {
@@ -191,6 +203,7 @@ export default function Layout() {
   const businessLogoAlt = business?.name ? `Logo de ${business.name}` : 'Logo Mi Ganancia';
   const isRestaurantMode = !!sectorConfig?.features?.dishes;
   const hasReceivables = !!sectorConfig?.features?.receivables;
+  const hasCustomers = !!sectorConfig?.features?.customers;
   const { online, pendingCount, errorCount } = useSyncStatus();
   const { can } = usePlan();
   const location = useLocation();
@@ -279,20 +292,24 @@ export default function Layout() {
     setExpandedGroups((prev) => ({ ...prev, [key]: !prev[key] }));
   }
 
-  const OWNER_ONLY_PATHS = ['/configuracion', '/egresos', '/inventario', '/reportes', '/sucursales', '/equipo', '/terminal', '/arqueo', '/arqueo/historial', '/equipo/arqueo', '/equipo/arqueo/historial', '/clientes', '/cxc'];
+  const OWNER_ONLY_PATHS = ['/configuracion', '/egresos', '/inventario', '/promociones', '/reportes', '/sucursales', '/equipo', '/terminal', '/arqueo', '/arqueo/historial', '/equipo/arqueo', '/equipo/arqueo/historial', '/clientes', '/cxc'];
   if (isCashier && OWNER_ONLY_PATHS.includes(location.pathname)) {
     return <Navigate to="/" replace />;
   }
   if (isRestaurantMode && location.pathname.startsWith('/sucursales')) {
     return <Navigate to="/" replace />;
   }
-  if (!hasReceivables && (location.pathname.startsWith('/clientes') || location.pathname.startsWith('/cxc'))) {
+  if (!hasCustomers && location.pathname.startsWith('/clientes')) {
+    return <Navigate to="/" replace />;
+  }
+  if (!hasReceivables && location.pathname.startsWith('/cxc')) {
     return <Navigate to="/" replace />;
   }
 
   const visibleItems = NAV_ITEMS.filter((item) => !item.ownerOnly || !isCashier)
     .filter((item) => !(isRestaurantMode && item.key === 'branches'))
     .filter((item) => !item.agencyOnly || hasReceivables)
+    .filter((item) => item.key !== 'customers' || hasCustomers)
     .filter((item) => item.key !== 'branches' || can('branches'))
     .map((item) => (
       item.children

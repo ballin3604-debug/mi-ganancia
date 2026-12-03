@@ -3,6 +3,8 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext';
 import { getProducts, subscribeToProducts } from '../services/products';
+import { subscribeToPromotions } from '../services/promotions';
+import { computeCartPromotions } from '../utils/promotionEngine';
 import ProductCatalogCard, { StockLabel } from '../components/ProductCatalogCard';
 import ProductAvailabilityMeta from '../components/ProductAvailabilityMeta';
 import ProductListRow, { RowAddButton } from '../components/ProductListRow';
@@ -183,6 +185,7 @@ export default function Sales() {
     return 'all';
   });
   const [products, setProducts] = useState([]);
+  const [promotions, setPromotions] = useState([]);
   const [cart, setCart] = useState({});
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -403,6 +406,14 @@ export default function Sales() {
   useEffect(() => {
     if (!businessId) return;
     const unsub = subscribeToSales(businessId, setSalesList);
+    return unsub;
+  }, [businessId]);
+
+  // Promociones vigentes: se recargan solas cuando el dueño las edita en
+  // otro dispositivo (o al volver la conexión) sin refrescar la caja.
+  useEffect(() => {
+    if (!businessId) return undefined;
+    const unsub = subscribeToPromotions(businessId, setPromotions);
     return unsub;
   }, [businessId]);
 
@@ -1565,6 +1576,7 @@ export default function Sales() {
         sale: {
           id: sale.id,
           total: Number(sale.total || 0),
+          discountTotal: Number(sale.discountTotal ?? sale.discount_total ?? 0),
           date,
           clientName: sale.clientName || sale.client_name || 'Consumidor Final',
           clientNit: sale.clientNit || sale.client_nit || '0',
@@ -1599,6 +1611,7 @@ export default function Sales() {
       saleNumber,
       items: receiptItems,
       total: Number(sale.total || 0),
+      discount: Number(sale.discountTotal ?? sale.discount_total ?? 0),
       date,
       clientName: sale.clientName || sale.client_name || 'Consumidor Final',
       clientNit: sale.clientNit || sale.client_nit || '0',
@@ -1704,7 +1717,33 @@ export default function Sales() {
     })
     .filter((item) => item.product);
 
-  const total = cartItems.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+  // Promociones automáticas: se calculan sobre el carrito en cada cambio.
+  // Devuelve el ahorro por línea y el precio neto que se registra en la venta.
+  const promoResult = computeCartPromotions({
+    items: cartItems.map((item) => ({
+      key: item.key,
+      productId: item.product.id,
+      category: item.product.category || '',
+      unitPrice: item.unitPrice,
+      quantity: item.quantity,
+    })),
+    promotions,
+  });
+  const promoLineByKey = new Map(promoResult.lines.map((line) => [line.key, line]));
+  const cartLines = cartItems.map((item) => {
+    const promoLine = promoLineByKey.get(item.key);
+    const netUnitPrice = promoLine ? promoLine.netUnitPrice : item.unitPrice;
+    const netSubtotal = promoLine ? promoLine.netSubtotal : item.unitPrice * item.quantity;
+    return {
+      ...item,
+      netUnitPrice,
+      netSubtotal,
+      lineDiscount: promoLine ? promoLine.discount : 0,
+    };
+  });
+  const grossTotal = promoResult.grossTotal;
+  const discountTotal = promoResult.discountTotal;
+  const total = promoResult.total;
   // Unidades base (paquetes × su factor) para mostrar y validar stock
   const totalBaseUnits = cartItems.reduce((sum, item) => sum + item.quantity * item.factor, 0);
   const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
@@ -1910,11 +1949,15 @@ export default function Sales() {
       }
       // Sede operativa de esta venta (para reportes por sucursal)
       if (activeBranchId) extraFields.branchId = activeBranchId;
+      if (discountTotal > 0) {
+        extraFields.discountTotal = discountTotal;
+        extraFields.promotionDetails = promoResult.applied;
+      }
 
       const saleId = await registerSale(
         businessId,
         user.uid,
-        cartItems,
+        cartLines,
         finalClientName,
         finalClientNit,
         paymentMethod,
@@ -1923,8 +1966,8 @@ export default function Sales() {
       );
 
       const saleNumber = await getSaleNumber(businessId, saleId).catch(() => null);
-      const printItems = cartItems.map((it) => {
-        const unitPrice = Number(it.unitPrice ?? it.product.price ?? 0);
+      const printItems = cartLines.map((it) => {
+        const unitPrice = Number(it.netUnitPrice ?? it.unitPrice ?? it.product.price ?? 0);
         const quantity = Number(it.quantity || 0);
         return {
           quantity,
@@ -1932,7 +1975,7 @@ export default function Sales() {
           presentation: it.presLabel || '',
           productBrand: it.product.brand || '',
           price: unitPrice,
-          subtotal: unitPrice * quantity,
+          subtotal: Number(it.netSubtotal ?? unitPrice * quantity),
         };
       });
 
@@ -1940,12 +1983,15 @@ export default function Sales() {
         saleId,
         saleNumber,
         total,
+        grossTotal,
+        discountTotal,
+        promotionDetails: promoResult.applied,
         clientName: finalClientName,
         clientNit: finalClientNit,
         paymentMethod,
         itemCount: totalBaseUnits,
         time: new Date().toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }),
-        items: [...cartItems],
+        items: [...cartLines],
         printItems,
         montoRecibido: paymentMethod === 'cash' && cashReceived !== '' ? Number(cashReceived) : null,
         montoEfectivo: paymentMethod === 'mixto' ? Number(mixedCash || 0) : null,
@@ -1992,6 +2038,7 @@ export default function Sales() {
           sale: {
             id: saleId,
             total,
+            discountTotal,
             date: new Date(),
             clientName: finalClientName,
             clientNit: finalClientNit,
@@ -2157,8 +2204,8 @@ export default function Sales() {
       productName: it.factor > 1 ? `${it.product.name} · ${it.presLabel}` : it.product.name,
       presentation: it.factor > 1 ? it.presLabel : '',
       productBrand: it.product.brand || '',
-      price: it.unitPrice,
-      subtotal: it.unitPrice * it.quantity,
+      price: Number(it.netUnitPrice ?? it.unitPrice ?? 0),
+      subtotal: Number(it.netSubtotal ?? it.unitPrice * it.quantity),
     }));
     const agentConfig = getPrintAgentConfig();
     if (agentConfig.enabled) {
@@ -2169,6 +2216,7 @@ export default function Sales() {
         sale: {
           id: showSuccessModal.saleId,
           total: showSuccessModal.total,
+          discountTotal: showSuccessModal.discountTotal || 0,
           date: new Date(),
           clientName: showSuccessModal.clientName,
           clientNit: showSuccessModal.clientNit,
@@ -2202,6 +2250,7 @@ export default function Sales() {
         productName: it.presentation ? `${it.productName} · ${it.presentation}` : it.productName,
       })),
       total: showSuccessModal.total,
+      discount: showSuccessModal.discountTotal || 0,
       date: new Date(),
       clientName: showSuccessModal.clientName,
       clientNit: showSuccessModal.clientNit,
@@ -2224,6 +2273,16 @@ export default function Sales() {
   }
 
   const renderCartContent = (isMobile = false) => {
+    const normalizedTypedName = (typedClientName || '').trim().toLowerCase();
+    const matchedClientRecord = selectedCustomer || (normalizedTypedName
+      ? customers.find((c) => (c.name || '').trim().toLowerCase() === normalizedTypedName)
+      : null);
+    const matchedClientOrders = matchedClientRecord
+      ? sales.filter((s) => {
+          const n = (s.clientName || s.client_name || '').trim().toLowerCase();
+          return n && n === (matchedClientRecord.name || '').trim().toLowerCase();
+        }).length
+      : 0;
     return (
       <div className="flex flex-col h-full overflow-hidden">
         {/* Header del Cart */}
@@ -2270,6 +2329,7 @@ export default function Sales() {
               line={item}
               product={item.product}
               siblingBaseUsed={siblingBaseUsed}
+              discount={item.lineDiscount}
               onUpdate={(newQty) => {
                 setCart((prev) => {
                   if (newQty <= 0) {
@@ -2421,29 +2481,54 @@ export default function Sales() {
           </div>
 
           {isRestaurantMode ? (
-            <div className="grid grid-cols-[1.35fr_1fr] gap-1.5">
-              <input
-                type="text"
-                value={typedClientName}
-                onChange={(e) => setTypedClientName(e.target.value)}
-                placeholder="Nombre (opcional)"
-                aria-label="Nombre del cliente"
-                maxLength={60}
-                className="mg-input py-2 text-xs font-medium min-w-0"
-              />
-              <input
-                type="text"
-                inputMode="numeric"
-                value={typedClientNit}
-                onChange={(e) => setTypedClientNit(e.target.value)}
-                placeholder="NIT / CI"
-                aria-label="NIT o CI"
-                maxLength={20}
-                className="mg-input py-2 text-xs font-medium min-w-0"
-              />
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-[1.35fr_1fr] gap-1.5">
+                <input
+                  type="text"
+                  list={`customer-names-${isMobile ? 'm' : 'd'}`}
+                  value={typedClientName}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setTypedClientName(v);
+                    const match = customers.find((c) => (c.name || '').trim().toLowerCase() === v.trim().toLowerCase());
+                    if (match) {
+                      setSelectedCustomer(match);
+                      setTypedClientNit(match.nit || '');
+                    } else {
+                      setSelectedCustomer(null);
+                    }
+                  }}
+                  placeholder="Nombre (opcional)"
+                  aria-label="Nombre del cliente"
+                  maxLength={60}
+                  className="mg-input py-2 text-xs font-medium min-w-0"
+                />
+                <datalist id={`customer-names-${isMobile ? 'm' : 'd'}`}>
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.name} />
+                  ))}
+                </datalist>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={typedClientNit}
+                  onChange={(e) => setTypedClientNit(e.target.value)}
+                  placeholder="NIT / CI"
+                  aria-label="NIT o CI"
+                  maxLength={20}
+                  className="mg-input py-2 text-xs font-medium min-w-0"
+                />
+              </div>
+              {matchedClientRecord && (
+                <div className="flex items-center gap-1.5 px-1">
+                  <span className="inline-flex items-center rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--mg-success-text)]">
+                    {matchedClientOrders > 0 ? `Cliente fiel · ${matchedClientOrders} ${matchedClientOrders === 1 ? 'pedido' : 'pedidos'}` : 'Cliente registrado'}
+                  </span>
+                </div>
+              )}
             </div>
           ) : (
-            <div>
+            <div className="space-y-1.5">
               {isCustomClient ? (
                 <div className="grid grid-cols-[1.35fr_1fr] gap-2">
                   <input
@@ -2477,6 +2562,13 @@ export default function Sales() {
                   ))}
                   <option value={CUSTOM_CLIENT_VALUE}>+ Escribir otro...</option>
                 </select>
+              )}
+              {matchedClientRecord && (
+                <div className="flex items-center gap-1.5 px-1">
+                  <span className="inline-flex items-center rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--mg-success-text)]">
+                    {matchedClientOrders > 0 ? `Cliente fiel · ${matchedClientOrders} ${matchedClientOrders === 1 ? 'pedido' : 'pedidos'}` : 'Cliente registrado'}
+                  </span>
+                </div>
               )}
             </div>
           )}
@@ -2619,6 +2711,30 @@ export default function Sales() {
             </div>
           )}
 
+          {/* Promociones aplicadas automáticamente */}
+          {promoResult.applied.length > 0 && (
+            <div className="rounded-2xl border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-[0.12em] text-[var(--mg-success-text)]">
+                  <AppIcon name="etiqueta" size={13} color="var(--mg-success-text)" />
+                  Promociones aplicadas
+                </p>
+                <span className="text-sm font-black tabular-nums text-[var(--mg-success-text)]">− {formatBs(discountTotal)}</span>
+              </div>
+              <ul className="mt-1.5 space-y-1">
+                {promoResult.applied.map((entry, idx) => (
+                  <li
+                    key={`${entry.id}-${idx}`}
+                    className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--mg-text-secondary)]"
+                  >
+                    <span className="truncate">{entry.name}{entry.detail ? ` · ${entry.detail}` : ''}</span>
+                    <span className="shrink-0 tabular-nums text-[var(--mg-success-text)]">− {formatBs(entry.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* Acciones principales */}
           <div className="pt-2">
             <div className="mg-checkout-panel rounded-2xl p-4 shadow-[var(--mg-shadow-md)]">
@@ -2626,6 +2742,14 @@ export default function Sales() {
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-[0.14em] opacity-60">Total a cobrar</p>
                   <p className="mt-1 text-3xl font-black tracking-tight tabular-nums">{formatBs(total)}</p>
+                  {discountTotal > 0 && (
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold opacity-60 line-through">{formatBs(grossTotal)}</span>
+                      <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-black">
+                        Ahorro {formatBs(discountTotal)}
+                      </span>
+                    </div>
+                  )}
                 </div>
                 <span className="mg-checkout-ghost flex h-10 w-10 items-center justify-center rounded-xl">
                   <AppIcon name="caja" size={19} />

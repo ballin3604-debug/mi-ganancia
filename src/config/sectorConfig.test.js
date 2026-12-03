@@ -52,7 +52,7 @@ describe('getSectorConfig', () => {
   it('la licorería minorista no recibe funciones mayoristas', () => {
     const licorera = getSectorConfig('licorera');
     expect(licorera.features.receivables).toBeFalsy();
-    expect(licorera.features.customers).toBeFalsy();
+    expect(licorera.features.customers).toBe(true);
     expect(licorera.defaultReceiptFormat).toBeUndefined();
   });
 

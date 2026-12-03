@@ -372,6 +372,11 @@ db.version(19).stores({
   local_cashiers: 'id, business_id, username_normalized, active, updated_at, [business_id+active], [business_id+username_normalized]'
 });
 
+// Version 20: promociones, descuentos y combos configurables por negocio.
+db.version(20).stores({
+  promotions: 'id, business_id, active, type, scope, updated_at, [business_id+active]'
+});
+
 export function generateUUID() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
     return crypto.randomUUID();

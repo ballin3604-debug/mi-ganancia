@@ -127,7 +127,11 @@ describe('syncEngine realtime live sales', () => {
     expect(cachedSales[0].seller_name).toBe('Ana Cajera');
     expect(cachedItems).toHaveLength(1);
     expect(cachedItems[0].product_name).toBe('Alitas Crispy');
-    expect(receivedEvents).toContain(businessId);
+    // El evento se emite al terminar toda la sincronización (arqueos, sesiones
+    // y bitácora incluidos), no apenas se escribe la venta en caché.
+    await vi.waitFor(() => {
+      expect(receivedEvents).toContain(businessId);
+    }, { timeout: 3000 });
 
     await syncLiveSalesFromServer(businessId);
     expect((await db.sales.where('business_id').equals(businessId).toArray())).toHaveLength(1);

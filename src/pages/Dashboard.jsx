@@ -502,6 +502,7 @@ export default function Dashboard() {
           sale: {
             id: sale.id,
             total: sale.total,
+            discountTotal: Number(sale.discountTotal ?? sale.discount_total ?? 0),
             date,
             clientName: sale.clientName || 'S/N',
             clientNit: sale.clientNit || '0',
@@ -526,6 +527,7 @@ export default function Dashboard() {
         saleNumber,
         items: receiptItems,
         total: sale.total,
+        discount: Number(sale.discountTotal ?? sale.discount_total ?? 0),
         date,
         clientName: sale.clientName || 'S/N',
         clientNit: sale.clientNit || '0',

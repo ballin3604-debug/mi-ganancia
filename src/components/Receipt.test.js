@@ -118,4 +118,32 @@ describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
     expect(retailHtml).not.toContain('class="kitchen-sheet"');
     expect(retailHtml).toContain('TOTAL A PAGAR:');
   });
+
+  it('muestra el ahorro de promociones sin duplicar el total', () => {
+    const base = {
+      business: { name: 'Bodega Central' },
+      settings: {},
+      saleId: 'sale-100',
+      saleNumber: 100,
+      items: [{ quantity: 2, productName: 'Gaseosa', price: 9, subtotal: 18 }],
+      total: 18,
+      discount: 2,
+      date: new Date('2026-12-03T12:00:00'),
+      clientName: 'Consumidor Final',
+      clientNit: '0',
+      paymentMethod: 'cash',
+    };
+
+    const retailHtml = buildReceiptHtml({ ...base, restaurantMode: false }).html;
+    expect(retailHtml).toContain('Subtotal:');
+    expect(retailHtml).toContain('Bs 20.00');
+    expect(retailHtml).toContain('- Bs 2.00');
+    expect(retailHtml).toContain('TOTAL A PAGAR:');
+    expect(retailHtml).toContain('Bs 18.00');
+
+    const [restaurantCaja] = buildReceiptHtml({ ...base, restaurantMode: true }).html.split('<div class="cut-separator">');
+    expect(restaurantCaja).toContain('Descuento:');
+    expect(restaurantCaja).toContain('- Bs 2.00');
+    expect(restaurantCaja).toContain('Total: Bs 18.00 · Efectivo');
+  });
 });

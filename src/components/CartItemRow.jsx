@@ -5,9 +5,12 @@ function formatBs(amount) {
   return `Bs ${Number(amount || 0).toFixed(2)}`;
 }
 
-export default function CartItemRow({ line, product, onUpdate, siblingBaseUsed = 0 }) {
+export default function CartItemRow({ line, product, onUpdate, siblingBaseUsed = 0, discount = 0 }) {
   const quantity = line.quantity ?? 0;
   const unitPrice = line.unitPrice;
+  const grossSubtotal = unitPrice * quantity;
+  const netSubtotal = Number(line.netSubtotal ?? (grossSubtotal - Number(discount || 0)));
+  const hasDiscount = Number(discount) > 0;
   const factor = line.factor || 1;
   const subLabel = (product.isDish && line.presentationId) || factor > 1
     ? (line.presLabel || '')
@@ -103,19 +106,31 @@ export default function CartItemRow({ line, product, onUpdate, siblingBaseUsed =
           </button>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          <span className="whitespace-nowrap text-sm font-black tabular-nums text-[var(--mg-accent-text)]">
-            {formatBs(unitPrice * quantity)}
-          </span>
-          <button
-            type="button"
-            onClick={() => onUpdate(0)}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--mg-text-muted)] transition-colors hover:bg-[var(--mg-danger-bg)] hover:text-[var(--mg-danger)]"
-            title="Eliminar producto"
-            aria-label={`Eliminar ${product.name}`}
-          >
-            <AppIcon name="cerrar" size={14} />
-          </button>
+        <div className="flex shrink-0 flex-col items-end gap-0.5">
+          {hasDiscount && (
+            <span className="whitespace-nowrap text-[10px] font-semibold text-[var(--mg-text-muted)] line-through">
+              {formatBs(grossSubtotal)}
+            </span>
+          )}
+          <div className="flex items-center gap-1.5">
+            <span className={`whitespace-nowrap text-sm font-black tabular-nums ${hasDiscount ? 'text-[var(--mg-success-text)]' : 'text-[var(--mg-accent-text)]'}`}>
+              {formatBs(netSubtotal)}
+            </span>
+            <button
+              type="button"
+              onClick={() => onUpdate(0)}
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--mg-text-muted)] transition-colors hover:bg-[var(--mg-danger-bg)] hover:text-[var(--mg-danger)]"
+              title="Eliminar producto"
+              aria-label={`Eliminar ${product.name}`}
+            >
+              <AppIcon name="cerrar" size={14} />
+            </button>
+          </div>
+          {hasDiscount && (
+            <span className="whitespace-nowrap text-[10px] font-bold text-[var(--mg-success-text)]">
+              Ahorro {formatBs(discount)}
+            </span>
+          )}
         </div>
       </div>
 

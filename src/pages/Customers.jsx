@@ -4,13 +4,15 @@ import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext';
 import { getCustomers, addCustomer, updateCustomer, deleteCustomer } from '../services/customers';
 import { getDebts } from '../services/debts';
+import { getSales } from '../services/sales';
 import { formatBs } from '../utils/currency';
 import SwipeableCard from '../components/SwipeableCard';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { AppIcon } from '../components/icons';
 
 const EMPTY_FORM = {
-    name: '',
+    first_name: '',
+    last_name: '',
     nit: '',
     phone: '',
     address: '',
@@ -31,10 +33,12 @@ export default function Customers() {
 
     const [customers, setCustomers] = useState([]);
     const [debts, setDebts] = useState([]);
+    const [sales, setSales] = useState([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingCustomer, setEditingCustomer] = useState(null);
+    const [detailCustomer, setDetailCustomer] = useState(null);
     const [formData, setFormData] = useState(EMPTY_FORM);
     const [saving, setSaving] = useState(false);
 
@@ -45,12 +49,14 @@ export default function Customers() {
     async function loadData() {
         setLoading(true);
         try {
-            const [customerList, debtList] = await Promise.all([
+            const [customerList, debtList, salesList] = await Promise.all([
                 getCustomers(businessId),
                 hasReceivables ? getDebts(businessId) : Promise.resolve([]),
+                getSales(businessId).catch(() => []),
             ]);
             setCustomers(customerList);
             setDebts(debtList);
+            setSales(Array.isArray(salesList) ? salesList : []);
         } catch (error) {
             console.error('Error al cargar clientes:', error);
         } finally {
@@ -77,11 +83,42 @@ export default function Customers() {
         [pendingByName]
     );
 
+    const ordersByCustomerName = useMemo(() => {
+        const map = new Map();
+        sales.forEach((sale) => {
+            const rawName = String(sale.clientName || sale.client_name || '').trim();
+            if (!rawName || rawName === 'S/N') return;
+            const key = normalizeName(rawName);
+            if (!key) return;
+            const list = map.get(key) || [];
+            list.push(sale);
+            map.set(key, list);
+        });
+        for (const list of map.values()) {
+            list.sort((a, b) => new Date(b.created_at || b.createdAt || 0) - new Date(a.created_at || a.createdAt || 0));
+        }
+        return map;
+    }, [sales]);
+
+    function getCustomerOrders(customer) {
+        const keys = [
+            normalizeName(customer.name),
+            normalizeName([customer.first_name, customer.last_name].filter(Boolean).join(' ')),
+        ].filter(Boolean);
+        for (const key of keys) {
+            const list = ordersByCustomerName.get(key);
+            if (list?.length) return list;
+        }
+        return [];
+    }
+
     const filteredCustomers = useMemo(() => {
         const q = search.trim().toLowerCase();
         if (!q) return customers;
         return customers.filter((c) => (
             (c.name || '').toLowerCase().includes(q)
+            || (c.first_name || '').toLowerCase().includes(q)
+            || (c.last_name || '').toLowerCase().includes(q)
             || (c.nit || '').toLowerCase().includes(q)
             || (c.phone || '').toLowerCase().includes(q)
             || (c.address || '').toLowerCase().includes(q)
@@ -90,9 +127,20 @@ export default function Customers() {
 
     function openModal(customer = null) {
         if (customer) {
+            const rawName = String(customer.name || '').trim();
+            const firstName = customer.first_name || customer.firstName || '';
+            const lastName = customer.last_name || customer.lastName || '';
+            let resolvedFirst = firstName;
+            let resolvedLast = lastName;
+            if (!resolvedFirst && !resolvedLast && rawName) {
+                const parts = rawName.split(/\s+/);
+                resolvedFirst = parts.shift() || '';
+                resolvedLast = parts.join(' ');
+            }
             setEditingCustomer(customer);
             setFormData({
-                name: customer.name || '',
+                first_name: resolvedFirst,
+                last_name: resolvedLast,
                 nit: customer.nit || '',
                 phone: customer.phone || '',
                 address: customer.address || '',
@@ -109,14 +157,23 @@ export default function Customers() {
 
     async function handleSubmit(e) {
         e.preventDefault();
-        if (!formData.name.trim() || saving) return;
+        const firstName = String(formData.first_name || '').trim();
+        const lastName = String(formData.last_name || '').trim();
+        if (!firstName || saving) return;
+
+        const payload = {
+            ...formData,
+            first_name: firstName,
+            last_name: lastName,
+            name: [firstName, lastName].filter(Boolean).join(' ').trim(),
+        };
 
         setSaving(true);
         try {
             if (editingCustomer) {
-                await updateCustomer(editingCustomer.id, formData);
+                await updateCustomer(editingCustomer.id, payload);
             } else {
-                await addCustomer(businessId, formData);
+                await addCustomer(businessId, payload);
             }
             setIsModalOpen(false);
             await loadData();
@@ -149,7 +206,7 @@ export default function Customers() {
                         Directorio de clientes
                     </h2>
                     <p className="mt-0.5 text-xs font-semibold text-[var(--mg-text-muted)]">
-                        Datos de contacto y crédito para ventas al por mayor
+                        Registra y consulta los datos de tus clientes
                     </p>
                 </div>
                 <button
@@ -196,7 +253,7 @@ export default function Customers() {
                         type="text"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Buscar por nombre, NIT/CI, teléfono o dirección…"
+                        placeholder="Buscar por nombre, apellido, carnet o teléfono…"
                         className="min-h-[40px] w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] py-2 pl-10 pr-10 text-xs font-semibold text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] transition-all focus:border-[var(--mg-accent)] focus:outline-none"
                     />
                     {search && (
@@ -236,6 +293,8 @@ export default function Customers() {
                         const pending = pendingByName.get(normalizeName(c.name)) || 0;
                         const creditLimit = Number(c.credit_limit ?? c.creditLimit ?? 0);
                         const overLimit = creditLimit > 0 && pending > creditLimit;
+                        const orders = getCustomerOrders(c);
+                        const orderCount = orders.length;
                         return (
                             <SwipeableCard key={c.id} onEdit={() => openModal(c)} onDelete={() => handleDelete(c.id)}>
                                 <div className="group flex items-start justify-between gap-3 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 shadow-sm">
@@ -246,6 +305,11 @@ export default function Customers() {
                                         <div className="min-w-0 flex-1">
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <span className="truncate text-base font-bold text-[var(--mg-text-primary)]">{c.name}</span>
+                                                {orderCount > 0 && (
+                                                    <span className="rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-2 py-0.5 text-[10px] font-black text-[var(--mg-success-text)]">
+                                                        {orderCount} {orderCount === 1 ? 'pedido' : 'pedidos'}
+                                                    </span>
+                                                )}
                                                 {pending > 0 && (
                                                     <span className={`rounded-full border px-2 py-0.5 text-[10px] font-black ${
                                                         overLimit
@@ -257,7 +321,7 @@ export default function Customers() {
                                                 )}
                                             </div>
                                             <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium text-[var(--mg-text-muted)]">
-                                                {c.nit && <span>CI/NIT: {c.nit}</span>}
+                                                {c.nit && <span>Carnet: {c.nit}</span>}
                                                 {c.phone && <span>📞 {c.phone}</span>}
                                                 {c.address && <span>📍 {c.address}</span>}
                                                 {c.birthday && <span>🎂 {c.birthday}</span>}
@@ -275,6 +339,14 @@ export default function Customers() {
                                         </div>
                                     </div>
                                     <div className="flex shrink-0 items-center gap-1 transition-opacity duration-200 lg:opacity-0 lg:group-hover:opacity-100">
+                                        <button
+                                            type="button"
+                                            onClick={(e) => { e.stopPropagation(); setDetailCustomer(c); }}
+                                            className="flex h-9 w-9 items-center justify-center rounded-xl text-gray-500 transition-all hover:bg-[var(--mg-accent-bg)] hover:text-[var(--mg-accent-text)] active:scale-95"
+                                            title="Ver pedidos"
+                                        >
+                                            <AppIcon name="recibo" size={16} />
+                                        </button>
                                         <button
                                             type="button"
                                             onClick={(e) => { e.stopPropagation(); openModal(c); }}
@@ -315,37 +387,25 @@ export default function Customers() {
                             </button>
                         </div>
                         <form onSubmit={handleSubmit} className="space-y-3.5 overflow-y-auto p-5">
-                            <div>
-                                <label className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">Nombre completo *</label>
-                                <input type="text" required value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} className="w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-input)] px-4 py-3 text-sm font-semibold text-[var(--mg-text-primary)] outline-none transition-all focus:ring-2 focus:ring-[var(--mg-accent)]" placeholder="Ej. Juan Pérez" />
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <div>
+                                    <label className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">Nombre *</label>
+                                    <input type="text" required value={formData.first_name} onChange={e => setFormData({ ...formData, first_name: e.target.value })} className="w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-input)] px-4 py-3 text-sm font-semibold text-[var(--mg-text-primary)] outline-none transition-all focus:ring-2 focus:ring-[var(--mg-accent)]" placeholder="Ej. Juan" />
+                                </div>
+                                <div>
+                                    <label className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">Apellido</label>
+                                    <input type="text" value={formData.last_name} onChange={e => setFormData({ ...formData, last_name: e.target.value })} className="w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-input)] px-4 py-3 text-sm font-semibold text-[var(--mg-text-primary)] outline-none transition-all focus:ring-2 focus:ring-[var(--mg-accent)]" placeholder="Ej. Pérez" />
+                                </div>
                             </div>
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <div>
-                                    <label className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">CI / NIT</label>
+                                    <label className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">N° de Carnet</label>
                                     <input type="text" value={formData.nit} onChange={e => setFormData({ ...formData, nit: e.target.value })} className="w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-input)] px-4 py-3 text-sm font-semibold text-[var(--mg-text-primary)] outline-none transition-all focus:ring-2 focus:ring-[var(--mg-accent)]" placeholder="Ej. 4938201" />
                                 </div>
                                 <div>
                                     <label className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">Teléfono</label>
                                     <input type="tel" value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} className="w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-input)] px-4 py-3 text-sm font-semibold text-[var(--mg-text-primary)] outline-none transition-all focus:ring-2 focus:ring-[var(--mg-accent)]" placeholder="Ej. 77712345" />
                                 </div>
-                            </div>
-                            <div>
-                                <label className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">Dirección</label>
-                                <input type="text" value={formData.address} onChange={e => setFormData({ ...formData, address: e.target.value })} className="w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-input)] px-4 py-3 text-sm font-semibold text-[var(--mg-text-primary)] outline-none transition-all focus:ring-2 focus:ring-[var(--mg-accent)]" placeholder="Ej. Calle 1 #123, zona central" />
-                            </div>
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <div>
-                                    <label className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">Cumpleaños</label>
-                                    <input type="date" value={formData.birthday} onChange={e => setFormData({ ...formData, birthday: e.target.value })} className="w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-input)] px-4 py-3 text-sm font-semibold text-[var(--mg-text-primary)] outline-none transition-all focus:ring-2 focus:ring-[var(--mg-accent)]" />
-                                </div>
-                                <div>
-                                    <label className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">Límite de crédito (Bs)</label>
-                                    <input type="number" min="0" step="0.01" value={formData.credit_limit} onChange={e => setFormData({ ...formData, credit_limit: e.target.value })} className="w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-input)] px-4 py-3 text-sm font-semibold text-[var(--mg-text-primary)] outline-none transition-all focus:ring-2 focus:ring-[var(--mg-accent)]" placeholder="0 = sin límite" />
-                                </div>
-                            </div>
-                            <div>
-                                <label className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">Notas</label>
-                                <textarea value={formData.notes} onChange={e => setFormData({ ...formData, notes: e.target.value })} rows={2} className="w-full resize-none rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-input)] px-4 py-3 text-sm font-medium text-[var(--mg-text-primary)] outline-none transition-all focus:ring-2 focus:ring-[var(--mg-accent)]" placeholder="Ej. Paga los viernes, entregar por la tarde…" />
                             </div>
                             <div className="flex gap-3 pt-2">
                                 <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 rounded-xl bg-[var(--mg-bg-elevated)] py-3.5 font-semibold text-[var(--mg-text-secondary)] transition-all active:scale-95">
@@ -359,6 +419,71 @@ export default function Customers() {
                     </div>
                 </div>
             )}
+
+            {detailCustomer && (() => {
+                const orders = getCustomerOrders(detailCustomer);
+                const totalComprado = orders.reduce((sum, s) => sum + (Number(s.total) || 0), 0);
+                return (
+                    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+                        <div className="mg-slide-up flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-[var(--mg-bg-base)] shadow-2xl sm:rounded-3xl">
+                            <div className="flex items-center justify-between border-b border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] p-5">
+                                <div>
+                                    <h3 className="text-lg font-black tracking-tight text-[var(--mg-text-primary)]">
+                                        {detailCustomer.name}
+                                    </h3>
+                                    <p className="text-xs font-semibold text-[var(--mg-text-muted)]">
+                                        {orders.length} {orders.length === 1 ? 'pedido' : 'pedidos'} · {formatBs(totalComprado)}
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setDetailCustomer(null)}
+                                    className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] text-lg font-bold text-[var(--mg-text-muted)] transition-all active:scale-95"
+                                >
+                                    ✕
+                                </button>
+                            </div>
+                            <div className="overflow-y-auto p-4 space-y-2.5">
+                                {orders.length === 0 ? (
+                                    <div className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-6 text-center">
+                                        <p className="text-sm font-bold text-[var(--mg-text-primary)]">Sin pedidos registrados</p>
+                                        <p className="mt-1 text-xs text-[var(--mg-text-muted)]">Cuando este cliente compre, sus pedidos aparecerán aquí.</p>
+                                    </div>
+                                ) : (
+                                    orders.map((sale) => {
+                                        const date = new Date(sale.created_at || sale.createdAt || 0);
+                                        const dateLabel = Number.isNaN(date.getTime())
+                                            ? 'Sin fecha'
+                                            : date.toLocaleString('es-BO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+                                        const status = sale.status === 'cancelled' ? 'Cancelado' : 'Completado';
+                                        return (
+                                            <div key={sale.id} className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-3.5">
+                                                <div className="flex items-start justify-between gap-3">
+                                                    <div className="min-w-0">
+                                                        <p className="text-sm font-bold text-[var(--mg-text-primary)]">{formatBs(sale.total)}</p>
+                                                        <p className="text-[11px] text-[var(--mg-text-muted)]">{dateLabel}</p>
+                                                    </div>
+                                                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                                        sale.status === 'cancelled'
+                                                            ? 'bg-red-50 text-[var(--mg-danger)]'
+                                                            : 'bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]'
+                                                    }`}>
+                                                        {status}
+                                                    </span>
+                                                </div>
+                                                <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--mg-text-secondary)]">
+                                                    <span>Pago: {sale.paymentMethod || sale.payment_method || '—'}</span>
+                                                    {sale.seller_name && <span>Vendedor: {sale.seller_name}</span>}
+                                                </div>
+                                            </div>
+                                        );
+                                    })
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                );
+            })()}
         </div>
     );
 }

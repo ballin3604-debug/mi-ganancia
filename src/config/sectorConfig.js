@@ -21,6 +21,8 @@ export const SECTOR_FEATURES = {
   stock: true,
   // Botones de escaneo de códigos de barras (el dueño puede desactivarlos).
   scanner: true,
+  // Directorio de clientes y asociación de pedidos.
+  customers: true,
 };
 
 const LICORERA_SECTOR = {

@@ -54,6 +54,7 @@ export function buildCustomerTicket({
   const date = normalizeDate(sale?.date);
   const cleanItems = normalizeItems(items);
   const total = Number(sale?.total || 0);
+  const discount = Math.max(0, Number(sale?.discountTotal ?? sale?.discount_total ?? 0));
   const bizName = business?.name || settings?.businessName || 'Mi Negocio';
   const slogan = settings?.slogan || '';
   const legalName = settings?.legal_name || settings?.legalName || '';
@@ -137,6 +138,9 @@ export function buildCustomerTicket({
   const change = sale?.cambio !== undefined && sale?.cambio !== null ? Number(sale.cambio) : null;
 
   if (isRestaurant) {
+    if (discount > 0) {
+      lines.push({ type: 'row', left: 'Descuento:', right: `- Bs ${money(discount)}` });
+    }
     lines.push({
       type: 'text',
       text: restaurantTotalLine({
@@ -153,8 +157,8 @@ export function buildCustomerTicket({
       lines.push({ type: 'row', left: 'Cambio:', right: `Bs ${money(change)}` });
     }
   } else {
-    lines.push({ type: 'row', left: 'Subtotal:', right: `Bs ${money(total)}` });
-    lines.push({ type: 'row', left: 'Descuento:', right: 'Bs 0.00' });
+    lines.push({ type: 'row', left: 'Subtotal:', right: `Bs ${money(total + discount)}` });
+    lines.push({ type: 'row', left: 'Descuento:', right: discount > 0 ? `- Bs ${money(discount)}` : 'Bs 0.00' });
     lines.push({ type: 'row', left: 'Pago:', right: payLabel });
     lines.push({ type: 'text', text: `TOTAL  Bs ${money(total)}`, align: 'center', bold: true, big: true });
 

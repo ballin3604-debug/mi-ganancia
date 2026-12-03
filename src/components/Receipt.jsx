@@ -83,7 +83,7 @@ function buildThermalHtml(ctx) {
     business, settings, isPurchase, items, total, receiptNum, day, month, year, time,
     clientName, clientNit, sellerName, supplier, payLabel,
     montoRecibido, cambio, cleanExtraRows, productsSubtotal, orderNumber,
-    isRestaurant, montoEfectivo, montoQR, paymentMethod, isReprint,
+    isRestaurant, montoEfectivo, montoQR, paymentMethod, isReprint, discount = 0,
   } = ctx;
   const legalName = settings?.legal_name || settings?.legalName || '';
   const bizNit = settings?.nit || '';
@@ -273,17 +273,23 @@ function buildThermalHtml(ctx) {
       <span>Bs ${Number(total).toFixed(2)}</span>
     </div>
     ` : isRestaurant ? `
+    ${Number(discount) > 0 ? `
+    <div class="total-row">
+      <span>Descuento:</span>
+      <span>- Bs ${Number(discount).toFixed(2)}</span>
+    </div>
+    ` : ''}
     <div class="total-row main-total">
       <span style="font-size:11.5px;">${escapeHtml(restaurantTotalLine({ total, paymentMethod, montoEfectivo, montoQR }))}</span>
     </div>
     ` : `
     <div class="total-row">
       <span>Subtotal:</span>
-      <span>Bs ${Number(total).toFixed(2)}</span>
+      <span>Bs ${(Number(total) + Number(discount || 0)).toFixed(2)}</span>
     </div>
     <div class="total-row">
       <span>Descuento:</span>
-      <span>Bs 0.00</span>
+      <span>${Number(discount) > 0 ? `- Bs ${Number(discount).toFixed(2)}` : 'Bs 0.00'}</span>
     </div>
     <div class="total-row">
       <span>Pago con:</span>
@@ -344,7 +350,7 @@ function buildSheetHtml(ctx) {
     business, settings, isPurchase, items, total, receiptNum, day, month, year, time,
     clientName, clientNit, sellerName, supplier, payLabel, isFiado,
     montoRecibido, cambio, cleanExtraRows, orderNumber,
-    isRestaurant, montoEfectivo, montoQR, paymentMethod,
+    isRestaurant, montoEfectivo, montoQR, paymentMethod, discount = 0,
   } = ctx;
 
   const totalNum = Number(total) || 0;
@@ -626,6 +632,11 @@ function buildSheetHtml(ctx) {
       <span class="rotulo">La suma de:</span>
       <span class="valor">${escapeHtml(amountToWords(totalNum))}</span>
     </div>
+    ${Number(discount) > 0 ? `
+    <div class="suma">
+      <span class="rotulo">Descuento aplicado:</span>
+      <span class="valor">- Bs ${Number(discount).toFixed(2)}</span>
+    </div>` : ''}
 
     <!-- DETALLE -->
     <table>
@@ -735,6 +746,7 @@ export function buildReceiptHtml({
   isReprint = false,
   supplier,
   extraCostRows,
+  discount = 0,
 }) {
   const isPurchase = type === 'purchase';
   const isRestaurant = !isPurchase && (!!restaurantMode || isRestaurantSettings(settings));
@@ -766,6 +778,7 @@ export function buildReceiptHtml({
     payLabel, isFiado: paymentMethod === 'fiado', orderNumber,
     montoRecibido, cambio, cleanExtraRows, productsSubtotal,
     isRestaurant, montoEfectivo, montoQR, paymentMethod, isReprint: !!isReprint,
+    discount: Math.max(0, Number(discount) || 0),
   };
 
   const chosen = format || getReceiptFormat(defaultFormat, formatCategory);

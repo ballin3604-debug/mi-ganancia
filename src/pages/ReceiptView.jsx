@@ -133,6 +133,7 @@ export default function ReceiptView() {
         sale: {
           id: sale.id,
           total,
+          discountTotal: Number(sale.discountTotal ?? sale.discount_total ?? 0),
           date,
           clientName: sale.clientName || 'Consumidor Final',
           clientNit: sale.clientNit || '0',
@@ -167,6 +168,7 @@ export default function ReceiptView() {
       saleNumber: resolvedNumber,
       items: receiptItems,
       total,
+      discount: Number(sale.discountTotal ?? sale.discount_total ?? 0),
       date,
       clientName: sale.clientName || 'Consumidor Final',
       clientNit: sale.clientNit || '0',
