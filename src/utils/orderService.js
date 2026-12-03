@@ -14,25 +14,42 @@ export function formatTableAreaLabel(area) {
   return '';
 }
 
-export function formatOrderServiceLabel(mode, tableArea = '') {
-  if (mode === 'para_llevar') return 'Para llevar';
-  if (mode === 'mesa') {
+function cleanOptionalCustomerName(value) {
+  const cleaned = String(value || '').replace(/\s+/g, ' ').trim();
+  if (!cleaned || cleaned.toUpperCase() === 'S/N') return '';
+  return cleaned;
+}
+
+export function formatOrderServiceLabel(mode, tableArea = '', customerName = '') {
+  let base = '';
+  if (mode === 'para_llevar') base = 'Para llevar';
+  else if (mode === 'mesa') {
     const areaLabel = formatTableAreaLabel(tableArea);
-    return areaLabel ? `Mesa · ${areaLabel}` : 'Mesa';
+    base = areaLabel ? `Mesa · ${areaLabel}` : 'Mesa';
   }
-  return '';
+  if (!base) return '';
+  const customer = cleanOptionalCustomerName(customerName);
+  return customer ? `${base} — ${customer}` : base;
 }
 
 export function parseOrderService(value) {
   const raw = String(value || '').trim();
-  const normalized = raw.toLowerCase();
+  if (!raw) return null;
+  const separatorMatch = raw.match(/^(.*?)\s*[—|]\s*(.+)$/);
+  const basePart = separatorMatch ? separatorMatch[1].trim() : raw;
+  const trailingName = separatorMatch ? cleanOptionalCustomerName(separatorMatch[2]) : '';
+  const normalized = basePart.toLowerCase();
+
   if (normalized === 'para llevar') {
     return {
       mode: 'para_llevar',
       area: '',
       areaLabel: '',
-      label: 'Para llevar',
+      serviceLabel: 'Para llevar',
+      customerName: trailingName,
+      label: trailingName ? `Para llevar — ${trailingName}` : 'Para llevar',
       kitchenText: 'PARA LLEVAR',
+      kitchenLines: ['PARA LLEVAR'],
     };
   }
   if (normalized === 'mesa') {
@@ -40,8 +57,11 @@ export function parseOrderService(value) {
       mode: 'mesa',
       area: '',
       areaLabel: '',
-      label: 'Mesa',
+      serviceLabel: 'Mesa',
+      customerName: trailingName,
+      label: trailingName ? `Mesa — ${trailingName}` : 'Mesa',
       kitchenText: 'MESA',
+      kitchenLines: ['MESA'],
     };
   }
   if (/^mesa\s*[·\-–]\s*sala comedor$/.test(normalized) || normalized === 'sala comedor') {
@@ -49,8 +69,11 @@ export function parseOrderService(value) {
       mode: 'mesa',
       area: 'sala_comedor',
       areaLabel: 'Sala Comedor',
-      label: 'Mesa · Sala Comedor',
+      serviceLabel: 'Mesa · Sala Comedor',
+      customerName: trailingName,
+      label: trailingName ? `Mesa · Sala Comedor — ${trailingName}` : 'Mesa · Sala Comedor',
       kitchenText: 'MESA · SALA COMEDOR',
+      kitchenLines: ['MESA', 'SALA COMEDOR'],
     };
   }
   if (/^mesa\s*[·\-–]\s*patio bar$/.test(normalized) || normalized === 'patio bar') {
@@ -58,8 +81,11 @@ export function parseOrderService(value) {
       mode: 'mesa',
       area: 'patio_bar',
       areaLabel: 'Patio Bar',
-      label: 'Mesa · Patio Bar',
+      serviceLabel: 'Mesa · Patio Bar',
+      customerName: trailingName,
+      label: trailingName ? `Mesa · Patio Bar — ${trailingName}` : 'Mesa · Patio Bar',
       kitchenText: 'MESA · PATIO BAR',
+      kitchenLines: ['MESA', 'PATIO BAR'],
     };
   }
   return null;

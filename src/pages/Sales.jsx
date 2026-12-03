@@ -194,6 +194,7 @@ export default function Sales() {
   const [customers, setCustomers] = useState([]);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [typedClientName, setTypedClientName] = useState('');
+  const [typedClientNit, setTypedClientNit] = useState('');
   const [isCustomClient, setIsCustomClient] = useState(false);
   const [cashReceived, setCashReceived] = useState('');
   const [mixedCash, setMixedCash] = useState('');
@@ -257,7 +258,7 @@ export default function Sales() {
   const hasRestoredRef = useRef(false);
   const draftStateRef = useRef(null);
   draftStateRef.current = {
-    cart, paymentMethod, orderServiceMode, tableArea, selectedCustomer, typedClientName, isCustomClient,
+    cart, paymentMethod, orderServiceMode, tableArea, selectedCustomer, typedClientName, typedClientNit, isCustomClient,
     cashReceived, mixedCash, mixedQr, clientPhone, dueDate,
   };
 
@@ -269,6 +270,7 @@ export default function Sales() {
       tableArea: s.tableArea,
       selectedCustomerId: s.selectedCustomer?.id || null,
       typedClientName: s.typedClientName,
+      typedClientNit: s.typedClientNit,
       isCustomClient: s.isCustomClient,
       cashReceived: s.cashReceived,
       mixedCash: s.mixedCash,
@@ -345,6 +347,7 @@ export default function Sales() {
         setOrderServiceMode(draft.orderServiceMode || '');
         setTableArea(draft.tableArea || '');
         setTypedClientName(draft.typedClientName || '');
+        setTypedClientNit(draft.typedClientNit || '');
         setIsCustomClient(!!draft.isCustomClient);
         if (draft.selectedCustomerId) {
           setSelectedCustomer(clis.find((c) => c.id === draft.selectedCustomerId) || null);
@@ -368,7 +371,7 @@ export default function Sales() {
       saveCartDraft(businessId, user.uid, buildDraftPayload(draftStateRef.current));
     }, 500);
     return () => clearTimeout(timer);
-  }, [businessId, user?.uid, cart, paymentMethod, orderServiceMode, tableArea, selectedCustomer, typedClientName, isCustomClient, cashReceived, mixedCash, mixedQr, clientPhone, dueDate]);
+  }, [businessId, user?.uid, cart, paymentMethod, orderServiceMode, tableArea, selectedCustomer, typedClientName, typedClientNit, isCustomClient, cashReceived, mixedCash, mixedQr, clientPhone, dueDate]);
 
   useEffect(() => {
     if (!businessId || !user?.uid) return;
@@ -1007,14 +1010,21 @@ export default function Sales() {
     }
     const isTakeaway = parsed.mode === 'para_llevar';
     return (
-      <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${
-        isTakeaway
-          ? 'border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]'
-          : 'border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]'
-      }`}>
-        <AppIcon name={isTakeaway ? 'paquete' : 'restaurante'} size={12} />
-        {parsed.label}
-      </span>
+      <div className="inline-flex flex-col items-center gap-0.5">
+        <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${
+          isTakeaway
+            ? 'border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]'
+            : 'border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]'
+        }`}>
+          <AppIcon name={isTakeaway ? 'paquete' : 'restaurante'} size={12} />
+          {parsed.serviceLabel}
+        </span>
+        {parsed.customerName && (
+          <span className="max-w-[140px] truncate text-[10px] font-semibold text-[var(--mg-text-secondary)]">
+            {parsed.customerName}
+          </span>
+        )}
+      </div>
     );
   }
 
@@ -1840,15 +1850,18 @@ export default function Sales() {
       setSelectedCustomer(null);
       setIsCustomClient(true);
       setTypedClientName('');
+      setTypedClientNit('');
     } else if (value === '') {
       setSelectedCustomer(null);
       setIsCustomClient(false);
       setTypedClientName('');
+      setTypedClientNit('');
     } else {
       const c = customers.find((cust) => cust.id === value);
       setSelectedCustomer(c || null);
       setIsCustomClient(false);
       setTypedClientName(c?.name || '');
+      setTypedClientNit(c?.nit || '');
     }
   }
 
@@ -1859,11 +1872,11 @@ export default function Sales() {
       return;
     }
 
-    const serviceLabel = isRestaurantMode ? formatOrderServiceLabel(orderServiceMode, tableArea) : '';
+    const serviceLabel = isRestaurantMode ? formatOrderServiceLabel(orderServiceMode, tableArea, typedClientName) : '';
     const finalClientName = isRestaurantMode
-      ? (serviceLabel || 'S/N')
+      ? (serviceLabel || typedClientName.trim() || 'S/N')
       : ((selectedCustomer?.name || typedClientName).trim() || 'S/N');
-    const finalClientNit = selectedCustomer?.nit || '0';
+    const finalClientNit = typedClientNit.trim() || selectedCustomer?.nit || '0';
 
     setRegistering(true);
     try {
@@ -2110,6 +2123,7 @@ export default function Sales() {
     setCart({});
     setSearch('');
     setTypedClientName('');
+    setTypedClientNit('');
     setSelectedCustomer(null);
     setIsCustomClient(false);
     setPaymentMethod('');
@@ -2405,35 +2419,73 @@ export default function Sales() {
             </div>
           </div>
 
-          {/* Cliente (fuera en restaurante: el ticket va sin cliente) */}
-          {!isRestaurantMode && (
-          <div>
-            <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
-              Cliente
-            </p>
-            {isCustomClient ? (
-              <input
-                type="text"
-                value={typedClientName}
-                onChange={(e) => setTypedClientName(e.target.value)}
-                placeholder="Nombre del cliente"
-                autoFocus
-                className="mg-input py-2.5 text-sm font-medium"
-              />
-            ) : (
-              <select
-                value={selectedCustomer?.id || ''}
-                onChange={(e) => handleClientSelect(e.target.value)}
-                className="mg-input py-2.5 text-sm font-medium"
-              >
-                <option value="">Sin cliente</option>
-                {customers.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-                <option value={CUSTOM_CLIENT_VALUE}>+ Escribir otro...</option>
-              </select>
-            )}
-          </div>
+          {isRestaurantMode ? (
+            <div>
+              <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
+                Nombre y NIT (opcional)
+              </p>
+              <div className="grid grid-cols-[1.35fr_1fr] gap-2">
+                <input
+                  type="text"
+                  value={typedClientName}
+                  onChange={(e) => setTypedClientName(e.target.value)}
+                  placeholder="Nombre"
+                  aria-label="Nombre del cliente"
+                  maxLength={60}
+                  className="mg-input py-2 text-xs font-medium min-w-0"
+                />
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={typedClientNit}
+                  onChange={(e) => setTypedClientNit(e.target.value)}
+                  placeholder="NIT / CI"
+                  aria-label="NIT o CI"
+                  maxLength={20}
+                  className="mg-input py-2 text-xs font-medium min-w-0"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
+                Cliente
+              </p>
+              {isCustomClient ? (
+                <div className="grid grid-cols-[1.35fr_1fr] gap-2">
+                  <input
+                    type="text"
+                    value={typedClientName}
+                    onChange={(e) => setTypedClientName(e.target.value)}
+                    placeholder="Nombre del cliente"
+                    autoFocus
+                    className="mg-input py-2.5 text-sm font-medium min-w-0"
+                  />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={typedClientNit}
+                    onChange={(e) => setTypedClientNit(e.target.value)}
+                    placeholder="NIT / CI"
+                    aria-label="NIT o CI"
+                    maxLength={20}
+                    className="mg-input py-2.5 text-sm font-medium min-w-0"
+                  />
+                </div>
+              ) : (
+                <select
+                  value={selectedCustomer?.id || ''}
+                  onChange={(e) => handleClientSelect(e.target.value)}
+                  className="mg-input py-2.5 text-sm font-medium"
+                >
+                  <option value="">Sin cliente</option>
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                  <option value={CUSTOM_CLIENT_VALUE}>+ Escribir otro...</option>
+                </select>
+              )}
+            </div>
           )}
 
           {/* Datos del fiado: contacto y fecha límite de pago */}
@@ -3329,6 +3381,7 @@ export default function Sales() {
         onConfirm={() => {
           setCart({});
           setTypedClientName('');
+          setTypedClientNit('');
           setSelectedCustomer(null);
           setIsCustomClient(false);
           setPaymentMethod('');

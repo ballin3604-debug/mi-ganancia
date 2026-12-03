@@ -1,7 +1,7 @@
 import { amountToWords } from '../utils/numberToWords';
 import { getReceiptFormat, RECEIPT_FORMATS } from '../utils/receiptFormat';
 import { isRestaurantSettings, restaurantPaymentSummary, restaurantTotalLine } from '../utils/receiptTotals';
-import { isOrderServiceLabel } from '../utils/orderService';
+import { isOrderServiceLabel, parseOrderService } from '../utils/orderService';
 
 function escapeHtml(str) {
   return String(str ?? '').replace(/[&<>"']/g, (c) => ({
@@ -107,12 +107,26 @@ function buildThermalHtml(ctx) {
     <span>Proveedor:</span>
     <span class="info-val">${escapeHtml(supplier || 'Sin proveedor')}</span>
   </div>
-  ` : isRestaurant && isOrderServiceLabel(clientName) ? `
+  ` : isRestaurant && isOrderServiceLabel(clientName) ? (() => {
+    const parsedService = parseOrderService(clientName);
+    const showNitRow = parsedService?.customerName || (clientNit && String(clientNit).trim() !== '0');
+    return `
   <div class="info-row">
     <span>Consumo:</span>
-    <span class="info-val">${escapeHtml(clientName)}</span>
+    <span class="info-val">${escapeHtml(parsedService?.serviceLabel || clientName)}</span>
   </div>
-  ` : `
+  ${parsedService?.customerName ? `
+  <div class="info-row">
+    <span>Cliente:</span>
+    <span class="info-val">${escapeHtml(parsedService.customerName)}</span>
+  </div>` : ''}
+  ${showNitRow ? `
+  <div class="info-row">
+    <span>CI / NIT:</span>
+    <span class="info-val">${escapeHtml(clientNit || '0')}</span>
+  </div>` : ''}
+  `;
+  })() : `
   <div class="info-row">
     <span>Cliente:</span>
     <span class="info-val">${escapeHtml(clientName || 'S/N')}</span>

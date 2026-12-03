@@ -71,14 +71,21 @@ export default function OrderTicketCard({
           const parsedService = parseOrderService(clientName);
           if (parsedService) {
             return (
-              <p className="mt-2.5 flex items-center gap-1.5 text-sm font-black text-[var(--mg-text-primary)]">
-                <AppIcon
-                  name={parsedService.mode === 'para_llevar' ? 'paquete' : 'restaurante'}
-                  size={14}
-                  className="text-[var(--mg-brand-text)] shrink-0"
-                />
-                <span className="truncate">{parsedService.label}</span>
-              </p>
+              <div className="mt-2.5 space-y-0.5">
+                <p className="flex items-center gap-1.5 text-sm font-black text-[var(--mg-text-primary)]">
+                  <AppIcon
+                    name={parsedService.mode === 'para_llevar' ? 'paquete' : 'restaurante'}
+                    size={14}
+                    className="text-[var(--mg-brand-text)] shrink-0"
+                  />
+                  <span className="truncate">{parsedService.serviceLabel}</span>
+                </p>
+                {parsedService.customerName && (
+                  <p className="truncate text-xs font-bold text-[var(--mg-text-secondary)]">
+                    {parsedService.customerName}
+                  </p>
+                )}
+              </div>
             );
           }
           return <p className="mt-2.5 truncate text-sm font-black text-[var(--mg-text-primary)]">{clientName}</p>;

@@ -38,6 +38,42 @@ function normalizeItems(items) {
   });
 }
 
+function wrapTicketText(text, maxChars = 28) {
+  const words = String(text || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  if (words.length === 0) return '';
+  const lines = [];
+  let current = '';
+  words.forEach((word) => {
+    if (!current) {
+      if (word.length <= maxChars) {
+        current = word;
+      } else {
+        for (let i = 0; i < word.length; i += maxChars) {
+          lines.push(word.slice(i, i + maxChars));
+        }
+      }
+      return;
+    }
+    if (current.length + 1 + word.length <= maxChars) {
+      current = `${current} ${word}`;
+    } else {
+      lines.push(current);
+      if (word.length <= maxChars) {
+        current = word;
+      } else {
+        for (let i = 0; i < word.length; i += maxChars) {
+          const chunk = word.slice(i, i + maxChars);
+          if (i + maxChars >= word.length) current = chunk;
+          else lines.push(chunk);
+        }
+        if (current === word.slice(0, maxChars)) current = '';
+      }
+    }
+  });
+  if (current) lines.push(current);
+  return lines.join('\n');
+}
+
 export function orderLabel(saleNumber, saleId) {
   if (saleNumber) return `#${String(saleNumber).padStart(4, '0')}`;
   if (saleId) return `#${String(saleId).replace(/-/g, '').slice(-6).toUpperCase()}`;
@@ -100,7 +136,13 @@ export function buildCustomerTicket({
   const parsedService = parseOrderService(clientName);
   if (sellerName) lines.push({ type: 'row', left: 'Cajero:', right: sellerName });
   if (isRestaurant && parsedService) {
-    lines.push({ type: 'row', left: 'Consumo:', right: parsedService.label, bold: true });
+    lines.push({ type: 'row', left: 'Consumo:', right: parsedService.serviceLabel, bold: true });
+    if (parsedService.customerName) {
+      lines.push({ type: 'row', left: 'Cliente:', right: parsedService.customerName });
+    }
+    if (parsedService.customerName || (clientNit && String(clientNit).trim() !== '0')) {
+      lines.push({ type: 'row', left: 'CI/NIT:', right: clientNit || '0' });
+    }
   } else {
     lines.push({ type: 'row', left: 'Cliente:', right: clientName });
     lines.push({ type: 'row', left: 'CI/NIT:', right: clientNit });
@@ -175,36 +217,48 @@ export function buildCustomerTicket({
 }
 
 export function buildKitchenTicket({
-  business,
   sale,
   items,
   saleNumber,
+  paperWidth = 58,
 }) {
   const date = normalizeDate(sale?.date);
   const cleanItems = normalizeItems(items);
-  const total = Number(sale?.total || 0);
-  const bizName = business?.name || 'Mi Negocio';
   const clientName = sale?.clientName || 'S/N';
-  const payLabel = PAY_LABELS[sale?.paymentMethod] || PAY_LABELS.cash;
+  const sellerName = String(sale?.sellerName || '').trim();
   const order = orderLabel(saleNumber, sale?.id);
+  const parsedService = parseOrderService(clientName);
+  const customerName = parsedService
+    ? parsedService.customerName
+    : (clientName && clientName !== 'S/N' ? String(clientName).trim() : '');
+  const maxNameChars = paperWidth === 80 ? 40 : 26;
 
   const lines = [];
   lines.push({ type: 'text', text: 'COCINA', align: 'center', bold: true, big: true });
-  lines.push({ type: 'text', text: bizName, align: 'center' });
-  lines.push({ type: 'divider' });
-  const parsedService = parseOrderService(clientName);
   lines.push({ type: 'text', text: `PEDIDO ${order}`, align: 'center', bold: true, big: true });
-  if (parsedService) {
-    lines.push({ type: 'text', text: parsedService.kitchenText, align: 'center', bold: true, big: true });
-  }
   lines.push({
     type: 'text',
     text: `${date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })} · ${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()}`,
     align: 'center',
   });
-  if (!parsedService) {
-    lines.push({ type: 'row', left: 'Cliente:', right: clientName });
+
+  if (sellerName || customerName) {
+    lines.push({ type: 'divider' });
+    if (sellerName) {
+      lines.push({ type: 'text', text: wrapTicketText(`Usuario: ${sellerName}`, maxNameChars), align: 'left', bold: true });
+    }
+    if (customerName) {
+      lines.push({ type: 'text', text: wrapTicketText(`Cliente: ${customerName}`, maxNameChars), align: 'left', bold: true });
+    }
   }
+
+  if (parsedService) {
+    lines.push({ type: 'divider' });
+    parsedService.kitchenLines.forEach((zoneLine) => {
+      lines.push({ type: 'text', text: zoneLine, align: 'center', bold: true, big: true });
+    });
+  }
+
   lines.push({ type: 'divider' });
 
   cleanItems.forEach((item) => {
@@ -213,11 +267,6 @@ export function buildKitchenTicket({
     if (item.brand) lines.push({ type: 'text', text: item.brand });
   });
 
-  lines.push({ type: 'divider' });
-  lines.push({ type: 'row', left: 'TOTAL:', right: `Bs ${money(total)}`, bold: true });
-  lines.push({ type: 'row', left: 'Pago:', right: payLabel });
-  lines.push({ type: 'text', text: 'Ticket de cocina', align: 'center', bold: true });
-  lines.push({ type: 'text', text: 'Respaldo de caja', align: 'center' });
   lines.push({ type: 'feed', lines: 2 });
   return lines;
 }
@@ -266,7 +315,7 @@ export function buildSalePrintJobs({ business, settings, sale, items, saleNumber
   if (config?.printKitchen && config?.kitchenPrinter) {
     jobs.push(jobFor({
       printer: config.kitchenPrinter,
-      lines: buildKitchenTicket({ business, sale, items, saleNumber }),
+      lines: buildKitchenTicket({ business, sale, items, saleNumber, paperWidth: config?.paperWidth }),
       config,
     }));
   }

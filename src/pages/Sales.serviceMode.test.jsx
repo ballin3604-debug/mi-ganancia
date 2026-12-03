@@ -175,11 +175,21 @@ describe('Sales carrito Mesa y Para llevar', () => {
     expect(patio).toHaveAttribute('aria-checked', 'true');
     expect(comedor).toHaveAttribute('aria-checked', 'false');
 
+    fireEvent.change(screen.getByLabelText('Nombre del cliente'), { target: { value: 'Carlos Mendoza' } });
+    fireEvent.change(screen.getByLabelText('NIT o CI'), { target: { value: '7894561' } });
+
     fireEvent.click(screen.getByRole('button', { name: 'Cobrar' }));
     await waitFor(() => {
       expect(mocks.registerSale).toHaveBeenCalledTimes(1);
     });
-    expect(mocks.registerSale.mock.calls[0][3]).toBe('Mesa · Patio Bar');
+    expect(mocks.registerSale.mock.calls[0][3]).toBe('Mesa · Patio Bar — Carlos Mendoza');
+    expect(mocks.registerSale.mock.calls[0][4]).toBe('7894561');
+
+    const modal = await screen.findByRole('dialog');
+    expect(within(modal).getByText('Consumo:')).toBeInTheDocument();
+    expect(within(modal).getByText('Mesa · Patio Bar')).toBeInTheDocument();
+    expect(within(modal).getByText('Carlos Mendoza')).toBeInTheDocument();
+    expect(within(modal).getByText('7894561')).toBeInTheDocument();
   });
 
   it('muestra y filtra Mesa · Sala Comedor, Mesa · Patio Bar y Para llevar en el Reporte de Ventas', async () => {
