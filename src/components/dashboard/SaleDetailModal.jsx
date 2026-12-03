@@ -87,7 +87,16 @@ export function SaleDetailModal({ sale, businessId, business, settings, saleNumb
   function handlePrint() {
     printReceipt({
       business: { name: bizName },
-      settings: { slogan, phone, address, logoData: logo, qrData: settings?.qrData },
+      settings: {
+        slogan,
+        phone,
+        address,
+        logoData: logo,
+        qrData: settings?.qrData,
+        show_qr: settings?.show_qr,
+        showQrOnTicket: settings?.showQrOnTicket,
+        showQr: settings?.showQr,
+      },
       type: 'sale',
       saleId: sale.id,
       saleNumber,
@@ -109,6 +118,7 @@ export function SaleDetailModal({ sale, businessId, business, settings, saleNumb
       montoEfectivo: sale.montoEfectivo,
       montoQR: sale.montoQR,
       restaurantMode: isRestaurantReceipt,
+      isReprint: true,
       defaultFormat: sectorConfig?.defaultReceiptFormat,
       formatCategory: tipoNegocio,
     });

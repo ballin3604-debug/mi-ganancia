@@ -41,7 +41,7 @@ function formatKitchenZoneLabel(parsedService) {
 
 function buildKitchenHtmlSection({
   items, receiptNum, orderNumber, day, month, year, time,
-  clientName, sellerName,
+  clientName,
 }) {
   const parsedService = parseOrderService(clientName);
   const cleanClient = String(clientName || '').trim();
@@ -49,7 +49,6 @@ function buildKitchenHtmlSection({
     ? parsedService.customerName
     : (cleanClient && cleanClient !== 'S/N' && cleanClient !== 'Consumidor Final' ? cleanClient : '');
   const zoneLabel = formatKitchenZoneLabel(parsedService);
-  const cleanSeller = String(sellerName || '').trim();
   const orderLabelText = orderNumber ? `PEDIDO ${orderNumber}` : `TICKET #${receiptNum}`;
   const topLeftLabel = kitchenCustomer || orderLabelText;
 
@@ -63,7 +62,6 @@ function buildKitchenHtmlSection({
 
     <div class="kitchen-meta">
       <p>${kitchenCustomer ? `${escapeHtml(orderLabelText)} · ` : ''}${escapeHtml(time)} · ${day}/${month}/${year}</p>
-      ${cleanSeller ? `<p><strong>Usuario:</strong> ${escapeHtml(cleanSeller)}</p>` : ''}
     </div>
 
     <div class="separator"></div>
@@ -85,7 +83,7 @@ function buildThermalHtml(ctx) {
     business, settings, isPurchase, items, total, receiptNum, day, month, year, time,
     clientName, clientNit, sellerName, supplier, payLabel,
     montoRecibido, cambio, cleanExtraRows, productsSubtotal, orderNumber,
-    isRestaurant, montoEfectivo, montoQR, paymentMethod,
+    isRestaurant, montoEfectivo, montoQR, paymentMethod, isReprint,
   } = ctx;
   const legalName = settings?.legal_name || settings?.legalName || '';
   const bizNit = settings?.nit || '';
@@ -95,7 +93,9 @@ function buildThermalHtml(ctx) {
     : (bizCity || '');
   const footerMsg = (settings?.footer_message || settings?.footerMessage || '').trim()
     || (isPurchase ? 'Compra registrada' : '¡Gracias por su compra!');
-  const showQr = (settings?.show_qr ?? settings?.showQrOnTicket ?? settings?.showQr ?? true) && !!settings?.qrData;
+  const showQr = !isReprint
+    && (settings?.show_qr ?? settings?.showQrOnTicket ?? settings?.showQr ?? true)
+    && !!(settings?.qrData || settings?.qr_data);
   const logo = settings?.logoData || settings?.logo_data || '';
   const brand = resolveReceiptHeaderBrand({
     businessName: business?.name || settings?.businessName || '',
@@ -327,7 +327,7 @@ function buildThermalHtml(ctx) {
   </div>
   ${!isPurchase && isRestaurant ? buildKitchenHtmlSection({
     items, receiptNum, orderNumber, day, month, year, time,
-    clientName, sellerName,
+    clientName,
   }) : ''}
 ${AUTO_PRINT_SCRIPT}
 </body>
@@ -732,6 +732,7 @@ export function buildReceiptHtml({
   montoEfectivo,
   montoQR,
   restaurantMode,
+  isReprint = false,
   supplier,
   extraCostRows,
 }) {
@@ -764,7 +765,7 @@ export function buildReceiptHtml({
     day, month, year, time, clientName, clientNit, sellerName, supplier,
     payLabel, isFiado: paymentMethod === 'fiado', orderNumber,
     montoRecibido, cambio, cleanExtraRows, productsSubtotal,
-    isRestaurant, montoEfectivo, montoQR, paymentMethod,
+    isRestaurant, montoEfectivo, montoQR, paymentMethod, isReprint: !!isReprint,
   };
 
   const chosen = format || getReceiptFormat(defaultFormat, formatCategory);

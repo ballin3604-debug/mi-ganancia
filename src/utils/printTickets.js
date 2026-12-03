@@ -38,42 +38,6 @@ function normalizeItems(items) {
   });
 }
 
-function wrapTicketText(text, maxChars = 28) {
-  const words = String(text || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
-  if (words.length === 0) return '';
-  const lines = [];
-  let current = '';
-  words.forEach((word) => {
-    if (!current) {
-      if (word.length <= maxChars) {
-        current = word;
-      } else {
-        for (let i = 0; i < word.length; i += maxChars) {
-          lines.push(word.slice(i, i + maxChars));
-        }
-      }
-      return;
-    }
-    if (current.length + 1 + word.length <= maxChars) {
-      current = `${current} ${word}`;
-    } else {
-      lines.push(current);
-      if (word.length <= maxChars) {
-        current = word;
-      } else {
-        for (let i = 0; i < word.length; i += maxChars) {
-          const chunk = word.slice(i, i + maxChars);
-          if (i + maxChars >= word.length) current = chunk;
-          else lines.push(chunk);
-        }
-        if (current === word.slice(0, maxChars)) current = '';
-      }
-    }
-  });
-  if (current) lines.push(current);
-  return lines.join('\n');
-}
-
 export function orderLabel(saleNumber, saleId) {
   if (saleNumber) return `#${String(saleNumber).padStart(4, '0')}`;
   if (saleId) return `#${String(saleId).replace(/-/g, '').slice(-6).toUpperCase()}`;
@@ -100,7 +64,9 @@ export function buildCustomerTicket({
   const phone = settings?.phone || '';
   const logo = settings?.logoData || settings?.logo_data || '';
   const qrData = settings?.qrData || settings?.qr_data || '';
-  const showQr = (settings?.show_qr ?? settings?.showQrOnTicket ?? settings?.showQr ?? true) && !!qrData;
+  const showQr = !sale?.isReprint
+    && (settings?.show_qr ?? settings?.showQrOnTicket ?? settings?.showQr ?? true)
+    && !!qrData;
   const footer = (settings?.footer_message || settings?.footerMessage || '').trim()
     || '¡Gracias por su compra!';
   const payLabel = PAY_LABELS[sale?.paymentMethod] || PAY_LABELS.cash;
@@ -224,18 +190,15 @@ export function buildKitchenTicket({
   sale,
   items,
   saleNumber,
-  paperWidth = 58,
 }) {
   const date = normalizeDate(sale?.date);
   const cleanItems = normalizeItems(items);
   const clientName = sale?.clientName || 'S/N';
-  const sellerName = String(sale?.sellerName || '').trim();
   const order = orderLabel(saleNumber, sale?.id);
   const parsedService = parseOrderService(clientName);
   const customerName = parsedService
     ? parsedService.customerName
     : (clientName && clientName !== 'S/N' ? String(clientName).trim() : '');
-  const maxNameChars = paperWidth === 80 ? 40 : 26;
 
   const zoneText = parsedService
     ? String(parsedService.areaLabel || parsedService.serviceLabel || '').toUpperCase()
@@ -253,9 +216,6 @@ export function buildKitchenTicket({
     text: `${customerName ? `Pedido ${order} · ` : ''}${date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })} · ${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()}`,
     align: 'left',
   });
-  if (sellerName) {
-    lines.push({ type: 'text', text: wrapTicketText(`Usuario: ${sellerName}`, maxNameChars), align: 'left', bold: true });
-  }
 
   lines.push({ type: 'divider' });
 

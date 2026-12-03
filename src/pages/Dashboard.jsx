@@ -512,6 +512,7 @@ export default function Dashboard() {
             montoEfectivo: sale.montoEfectivo,
             montoQR: sale.montoQR,
             restaurantMode: isRestaurantMode,
+            isReprint: true,
           },
           items: printItems,
           saleNumber,
@@ -535,6 +536,7 @@ export default function Dashboard() {
         montoEfectivo: sale.montoEfectivo,
         montoQR: sale.montoQR,
         restaurantMode: isRestaurantMode,
+        isReprint: true,
         defaultFormat: sectorConfig?.defaultReceiptFormat,
         formatCategory: tipoNegocio,
       });

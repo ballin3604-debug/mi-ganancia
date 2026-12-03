@@ -27,8 +27,12 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
     expect(isOrderServiceLabel('Cliente Ocasional')).toBe(false);
   });
 
-  it('oculta Consumo en Caja y coloca arriba el cliente a la izquierda y la zona a la derecha en cocina sin decir Cocina', () => {
-    const restaurantSettings = { sector_config: { features: { dishes: true } } };
+  it('oculta Consumo en Caja, omite QR en reimpresión y quita Cocina y Usuario en cocina', () => {
+    const restaurantSettings = {
+      sector_config: { features: { dishes: true } },
+      qrData: 'data:image/png;base64,QR_COBRO',
+      show_qr: true,
+    };
     const sale = {
       id: 'sale-1',
       total: 37,
@@ -36,6 +40,7 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
       clientNit: '7894561',
       sellerName: 'Ana María Mendoza',
       paymentMethod: 'cash',
+      isReprint: true,
       date: new Date('2026-12-02T21:10:00.000Z'),
     };
     const items = [{ quantity: 1, productName: 'ALITAS CRSPY', price: 37, subtotal: 37 }];
@@ -51,23 +56,22 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
     expect(customerLines.some((l) => l.left === 'Cliente:' && l.right === 'Carlos Eduardo Rodriguez Quispe')).toBe(true);
     expect(customerLines.some((l) => l.left === 'CI/NIT:' && l.right === '7894561')).toBe(true);
     expect(customerLines.some((l) => l.left === '1 x ALITAS CRSPY' && l.right === '37.00')).toBe(true);
+    expect(customerLines.some((l) => l.data === 'data:image/png;base64,QR_COBRO')).toBe(false);
 
     const kitchenLines = buildKitchenTicket({
       business: { name: 'FOO BAR' },
       sale,
       items,
       saleNumber: 12,
-      paperWidth: 58,
     });
     const texts = kitchenLines.map((l) => l.text || `${l.left || ''}${l.right || ''}`);
-    expect(texts.some((t) => /TOTAL:|Pago:|COCINA|Ticket de cocina|Respaldo de caja/i.test(t))).toBe(false);
+    expect(texts.some((t) => /TOTAL:|Pago:|COCINA|Usuario:|Ana María|Ticket de cocina|Respaldo de caja/i.test(t))).toBe(false);
     expect(kitchenLines[0]).toMatchObject({
       type: 'row',
       left: 'Carlos Eduardo Rodriguez Quispe',
       right: 'PATIO BAR',
       bold: true,
     });
-    expect(texts.some((t) => t.startsWith('Usuario: Ana'))).toBe(true);
   });
 
   it('une Caja y Cocina en un solo trabajo cuando comparten impresora y acepta restaurantMode en venta', () => {
@@ -98,7 +102,7 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
     expect(jobs).toHaveLength(1);
     const texts = jobs[0].lines.map((l) => l.text || `${l.left || ''}${l.right || ''}`);
     expect(texts.some((t) => t.includes('Consumo:'))).toBe(false);
-    expect(texts.some((t) => t.includes('COCINA'))).toBe(false);
+    expect(texts.some((t) => /COCINA|Usuario:/i.test(t))).toBe(false);
     expect(jobs[0].lines.some((l) => l.left === 'Lucía' && l.right === 'SALA COMEDOR')).toBe(true);
     expect(texts.some((t) => t.includes('CI/NIT:'))).toBe(false);
   });

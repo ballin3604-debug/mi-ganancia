@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { buildReceiptHtml } from './Receipt';
 
 describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
-  it('usa banner 1/3 más chico centrado, evita repetir precio y diseña Cocina sin título con cliente y zona arriba', () => {
+  it('usa banner 1/3 más chico centrado, evita repetir precio y diseña Cocina sin título ni Usuario', () => {
     const { html, isSheet } = buildReceiptHtml({
       business: { name: 'FOO 🔥 BAR' },
       settings: {
         logoData: 'data:image/png;base64,OLD_SQUARE_LOGO',
+        qrData: 'data:image/png;base64,QR_COBRO_TEST',
+        show_qr: true,
       },
       saleId: 'sale-20',
       saleNumber: 20,
@@ -21,6 +23,7 @@ describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
       sellerName: 'Alan Rodriguez',
       paymentMethod: 'cash',
       restaurantMode: true,
+      isReprint: true,
     });
 
     expect(isSheet).toBe(false);
@@ -36,6 +39,8 @@ describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
 
     expect(cajaHtml).not.toContain('Consumo:');
     expect(cajaHtml).not.toContain('Mesa · Patio Bar');
+    expect(cajaHtml).toContain('Cajero:');
+    expect(cajaHtml).toContain('Alan Rodriguez');
     expect(cajaHtml).toContain('Fabricio Alexander Mendoza');
     expect(cajaHtml).not.toContain('CI / NIT:');
     expect(cajaHtml).not.toContain('class="col-price"');
@@ -45,13 +50,14 @@ describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
     expect(cajaHtml).toContain('Total: Bs 64.00 · Efectivo');
     expect(cajaHtml).not.toContain('Descuento:');
     expect(cajaHtml).not.toContain('TOTAL A PAGAR:');
+    expect(cajaHtml).not.toContain('QR_COBRO_TEST');
+    expect(cajaHtml).not.toContain('ESCANEA PARA PAGAR');
 
-    expect(cocinaHtml).not.toMatch(/cocina/i);
+    expect(cocinaHtml).not.toMatch(/cocina|usuario|Alan Rodriguez/i);
     expect(cocinaHtml).toContain('class="kitchen-top-row"');
     expect(cocinaHtml).toContain('<p class="kitchen-client-big">Fabricio Alexander Mendoza</p>');
     expect(cocinaHtml).toContain('<p class="kitchen-zone-right">PATIO BAR</p>');
     expect(cocinaHtml).toContain('PEDIDO #0020');
-    expect(cocinaHtml).toContain('Alan Rodriguez');
     expect(cocinaHtml).toContain('1 x AMERICANA · Plato');
     expect(cocinaHtml).toContain('2 x ALITAS CRSPY · 12 PIEZAS');
 
@@ -62,13 +68,13 @@ describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
     expect(zonePos).toBeGreaterThan(clientPos);
     expect(orderPos).toBeGreaterThan(zonePos);
 
-    expect(cocinaHtml).not.toMatch(/Total:|Subtotal|Descuento|Efectivo|GRACIAS|Mi Ganancia|40\.00|24\.00/i);
+    expect(cocinaHtml).not.toMatch(/Total:|Subtotal|Descuento|Efectivo|GRACIAS|Mi Ganancia|40\.00|24\.00|QR_COBRO_TEST/i);
   });
 
-  it('muestra Sala Comedor a la derecha en Cocina, oculta Consumo en Caja y mantiene retail estándar', () => {
-    const restSala = buildReceiptHtml({
+  it('muestra QR solo en primera impresión si está activado y mantiene Sala Comedor / retail', () => {
+    const firstPrintWithQr = buildReceiptHtml({
       business: { name: 'FOO BAR' },
-      settings: {},
+      settings: { qrData: 'data:image/png;base64,QR_ACTIVO', show_qr: true },
       saleId: 'sale-21',
       saleNumber: 21,
       items: [{ quantity: 1, productName: 'PIZZA', price: 60, subtotal: 60 }],
@@ -81,14 +87,16 @@ describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
       restaurantMode: true,
     }).html;
 
-    const [cajaSala, cocinaSala] = restSala.split('<div class="cut-separator">');
+    const [cajaSala, cocinaSala] = firstPrintWithQr.split('<div class="cut-separator">');
+    expect(cajaSala).toContain('QR_ACTIVO');
+    expect(cajaSala).toContain('ESCANEA PARA PAGAR');
     expect(cajaSala).not.toContain('Consumo:');
     expect(cajaSala).not.toContain('Sala Comedor');
     expect(cajaSala).toContain('CI / NIT:');
     expect(cajaSala).toContain('7894561');
     expect(cocinaSala).toContain('<p class="kitchen-client-big">Sofía</p>');
     expect(cocinaSala).toContain('<p class="kitchen-zone-right">SALA COMEDOR</p>');
-    expect(cocinaSala).not.toMatch(/cocina/i);
+    expect(cocinaSala).not.toMatch(/cocina|usuario|Ana/i);
 
     const retailHtml = buildReceiptHtml({
       business: { name: 'Bodega Central' },
