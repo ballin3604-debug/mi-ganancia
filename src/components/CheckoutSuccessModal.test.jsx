@@ -68,4 +68,26 @@ describe('CheckoutSuccessModal', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('muestra Consumo cuando la venta es Mesa o Para llevar', () => {
+    render(
+      <CheckoutSuccessModal
+        sale={{
+          saleId: 's3',
+          total: 37,
+          clientName: 'Para llevar',
+          clientNit: '0',
+          paymentMethod: 'cash',
+          itemCount: 1,
+          time: '09:10 p. m.',
+        }}
+        onPrint={() => {}}
+        onClose={() => {}}
+      />
+    );
+
+    expect(screen.getByText('Consumo:')).toBeInTheDocument();
+    expect(screen.getByText('Para llevar')).toBeInTheDocument();
+    expect(screen.queryByText('Cliente:')).not.toBeInTheDocument();
+  });
 });

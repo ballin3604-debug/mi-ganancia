@@ -37,6 +37,7 @@ import PresentationPicker from '../components/PresentationPicker';
 import { useBranches } from '../context/BranchContext';
 import { getSellOptions, defaultSellOption, presShortLabel, getAvailablePackages } from '../utils/presentations';
 import { readCategoryFilter, saveCategoryFilter } from '../utils/categoryPreference';
+import { ORDER_SERVICE_OPTIONS, formatOrderServiceLabel } from '../utils/orderService';
 import { AppIcon, getCategoryIconName } from '../components/icons';
 import { BranchSelect } from '../components/BranchSelect';
 import MetricCard from '../components/ui/MetricCard';
@@ -188,6 +189,7 @@ export default function Sales() {
   const [showSuccessModal, setShowSuccessModal] = useState(null);
   const [printNotice, setPrintNotice] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('');
+  const [orderServiceMode, setOrderServiceMode] = useState('');
   const [customers, setCustomers] = useState([]);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [typedClientName, setTypedClientName] = useState('');
@@ -205,6 +207,7 @@ export default function Sales() {
   const [savingPaymentChange, setSavingPaymentChange] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [paymentRequiredHint, setPaymentRequiredHint] = useState(false);
+  const [serviceModeRequiredHint, setServiceModeRequiredHint] = useState(false);
   const [cartOpen, setCartOpen] = useState(true);
   // En escritorio el panel del carrito vive a la derecha; en móvil se abre
   // como modal. El botón flotante solo se oculta en escritorio con el panel
@@ -252,7 +255,7 @@ export default function Sales() {
   const hasRestoredRef = useRef(false);
   const draftStateRef = useRef(null);
   draftStateRef.current = {
-    cart, paymentMethod, selectedCustomer, typedClientName, isCustomClient,
+    cart, paymentMethod, orderServiceMode, selectedCustomer, typedClientName, isCustomClient,
     cashReceived, mixedCash, mixedQr, clientPhone, dueDate,
   };
 
@@ -260,6 +263,7 @@ export default function Sales() {
     return {
       cart: s.cart,
       paymentMethod: s.paymentMethod,
+      orderServiceMode: s.orderServiceMode,
       selectedCustomerId: s.selectedCustomer?.id || null,
       typedClientName: s.typedClientName,
       isCustomClient: s.isCustomClient,
@@ -335,6 +339,7 @@ export default function Sales() {
 
         setCart(restoredCart);
         setPaymentMethod(draft.paymentMethod || '');
+        setOrderServiceMode(draft.orderServiceMode || '');
         setTypedClientName(draft.typedClientName || '');
         setIsCustomClient(!!draft.isCustomClient);
         if (draft.selectedCustomerId) {
@@ -359,7 +364,7 @@ export default function Sales() {
       saveCartDraft(businessId, user.uid, buildDraftPayload(draftStateRef.current));
     }, 500);
     return () => clearTimeout(timer);
-  }, [businessId, user?.uid, cart, paymentMethod, selectedCustomer, typedClientName, isCustomClient, cashReceived, mixedCash, mixedQr, clientPhone, dueDate]);
+  }, [businessId, user?.uid, cart, paymentMethod, orderServiceMode, selectedCustomer, typedClientName, isCustomClient, cashReceived, mixedCash, mixedQr, clientPhone, dueDate]);
 
   useEffect(() => {
     if (!businessId || !user?.uid) return;
@@ -1791,7 +1796,10 @@ export default function Sales() {
       return;
     }
 
-    const finalClientName = (selectedCustomer?.name || typedClientName).trim() || 'S/N';
+    const serviceLabel = isRestaurantMode ? formatOrderServiceLabel(orderServiceMode) : '';
+    const finalClientName = isRestaurantMode
+      ? (serviceLabel || 'S/N')
+      : ((selectedCustomer?.name || typedClientName).trim() || 'S/N');
     const finalClientNit = selectedCustomer?.nit || '0';
 
     setRegistering(true);
@@ -1943,6 +1951,16 @@ export default function Sales() {
 
   function handleCheckoutClick() {
     if (cartItems.length === 0) return;
+    if (isRestaurantMode && !orderServiceMode) {
+      setServiceModeRequiredHint(true);
+      setNoticeModal({
+        title: 'Elige tipo de pedido',
+        message: 'Selecciona Mesa o Para llevar antes de continuar con el cobro.',
+        tone: 'warning',
+        icon: 'restaurante',
+      });
+      return;
+    }
     if (!paymentMethod) {
       setPaymentRequiredHint(true);
       setNoticeModal({
@@ -2022,7 +2040,9 @@ export default function Sales() {
     setSelectedCustomer(null);
     setIsCustomClient(false);
     setPaymentMethod('');
+    setOrderServiceMode('');
     setPaymentRequiredHint(false);
+    setServiceModeRequiredHint(false);
     setCashReceived('');
     setMixedCash('');
     setMixedQr('');
@@ -2178,6 +2198,50 @@ export default function Sales() {
 
         {/* Sección de Pago */}
         <div className="border-t border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] p-4 space-y-4 shrink-0">
+          {isRestaurantMode && (
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">Tipo de pedido</p>
+                {serviceModeRequiredHint && !orderServiceMode ? (
+                  <span className="text-[10px] font-bold text-[var(--mg-warning-text)]">Requerido</span>
+                ) : null}
+              </div>
+              <div
+                role="radiogroup"
+                aria-label="Tipo de pedido"
+                className={`grid grid-cols-2 gap-1.5 rounded-2xl border bg-[var(--mg-bg-surface)] p-1 transition-all ${
+                  serviceModeRequiredHint && !orderServiceMode
+                    ? 'border-[var(--mg-warning-border)] ring-2 ring-[var(--mg-warning-bg)]'
+                    : 'border-[var(--mg-border)]'
+                }`}
+              >
+                {ORDER_SERVICE_OPTIONS.map((opt) => {
+                  const selected = orderServiceMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => {
+                        setOrderServiceMode(opt.id);
+                        setServiceModeRequiredHint(false);
+                      }}
+                      className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition-all ${
+                        selected
+                          ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-sm'
+                          : 'text-[var(--mg-text-secondary)] hover:bg-[var(--mg-bg-surface)]'
+                      }`}
+                    >
+                      <AppIcon name={opt.icon} size={14} color={selected ? 'var(--mg-brand-contrast)' : undefined} />
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Método de pago */}
           <div>
             <div className="mb-2 flex items-center justify-between gap-2">
@@ -3142,7 +3206,9 @@ export default function Sales() {
           setSelectedCustomer(null);
           setIsCustomClient(false);
           setPaymentMethod('');
+          setOrderServiceMode('');
           setPaymentRequiredHint(false);
+          setServiceModeRequiredHint(false);
           setCashReceived('');
           setMixedCash('');
           setMixedQr('');

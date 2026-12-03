@@ -1,4 +1,5 @@
 import { AppIcon } from './icons';
+import { isOrderServiceLabel } from '../utils/orderService';
 
 function formatBs(amount) {
   return `Bs ${Number(amount || 0).toFixed(2)}`;
@@ -66,7 +67,18 @@ export default function OrderTicketCard({
           </span>
         </div>
 
-        <p className="mt-2.5 truncate text-sm font-black text-[var(--mg-text-primary)]">{clientName}</p>
+        {isOrderServiceLabel(clientName) ? (
+          <p className="mt-2.5 flex items-center gap-1.5 text-sm font-black text-[var(--mg-text-primary)]">
+            <AppIcon
+              name={clientName.trim().toLowerCase() === 'para llevar' ? 'paquete' : 'restaurante'}
+              size={14}
+              className="text-[var(--mg-brand-text)] shrink-0"
+            />
+            <span className="truncate">{clientName}</span>
+          </p>
+        ) : (
+          <p className="mt-2.5 truncate text-sm font-black text-[var(--mg-text-primary)]">{clientName}</p>
+        )}
         <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] font-medium text-[var(--mg-text-muted)]">
           {paymentMeta?.icon ? (
             <AppIcon

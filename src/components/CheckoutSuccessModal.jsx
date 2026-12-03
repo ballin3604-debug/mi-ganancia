@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { motion, MotionConfig } from 'motion/react';
 import { AppIcon } from './icons';
+import { isOrderServiceLabel } from '../utils/orderService';
 
 function formatBs(amount) {
   return `Bs ${Number(amount || 0).toFixed(2)}`;
@@ -132,7 +133,9 @@ export default function CheckoutSuccessModal({
             className="my-5 space-y-2.5 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-4 text-left text-xs text-[var(--mg-text-secondary)]"
           >
             <div className="flex justify-between gap-3">
-              <span className="font-medium text-[var(--mg-text-muted)]">Cliente:</span>
+              <span className="font-medium text-[var(--mg-text-muted)]">
+                {isOrderServiceLabel(sale.clientName) ? 'Consumo:' : 'Cliente:'}
+              </span>
               <span className="max-w-[160px] truncate font-bold text-[var(--mg-text-primary)]">{sale.clientName}</span>
             </div>
             {hasNit && (
