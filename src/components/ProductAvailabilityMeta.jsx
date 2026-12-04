@@ -1,7 +1,7 @@
 import { StockLabel } from './ProductCatalogCard';
 import { getAvailablePackages } from '../utils/presentations';
 
-// Meta de Ventas: stock a la izquierda y paquetes completos a la derecha.
+// Meta de Ventas: paquetes completos a la izquierda del stock.
 // El badge es corto (📦 8) para no competir con el botón de agregar.
 export default function ProductAvailabilityMeta({ product, packageOption, showStock = true, size = 'sm' }) {
   if (!showStock) return null;
@@ -12,14 +12,7 @@ export default function ProductAvailabilityMeta({ product, packageOption, showSt
   const packLabel = packageOption?.label || 'Paquete';
 
   return (
-    <span className={`flex items-center gap-2 ${hasPack ? 'justify-between' : ''}`}>
-      <StockLabel
-        stock={product?.stock}
-        minStock={product?.minStock}
-        isDish={product?.isDish}
-        isAvailable={product?.isAvailable}
-        size={size}
-      />
+    <span className="flex items-center gap-2 flex-wrap">
       {hasPack && (
         <span
           title={`${packLabel} x${factor} · ${availablePackages} disponibles`}
@@ -31,6 +24,13 @@ export default function ProductAvailabilityMeta({ product, packageOption, showSt
           📦 {availablePackages}
         </span>
       )}
+      <StockLabel
+        stock={product?.stock}
+        minStock={product?.minStock}
+        isDish={product?.isDish}
+        isAvailable={product?.isAvailable}
+        size={size}
+      />
     </span>
   );
 }

@@ -1571,7 +1571,6 @@ export default function Inventory() {
                         priceLabel={formatBs(Number(sellOptions[0]?.price ?? prod.price ?? 0))}
                       meta={
                         <span className="flex items-center gap-1.5 flex-wrap mt-1">
-                          {showStock && <StockLabel stock={prod.stock} minStock={prod.minStock} isDish={prod.isDish} isAvailable={prod.isAvailable} />}
                           {hasPack && (
                             <span
                               title={hasSellPack
@@ -1582,6 +1581,7 @@ export default function Inventory() {
                               📦 {packLabel} x{packSize}{hasSellPack ? ` · ${availablePackages} disp.` : ' und.'}
                             </span>
                           )}
+                          {showStock && <StockLabel stock={prod.stock} minStock={prod.minStock} isDish={prod.isDish} isAvailable={prod.isAvailable} />}
                         </span>
                       }
                       onSelect={() => setSelectedDetailProduct(prod)}

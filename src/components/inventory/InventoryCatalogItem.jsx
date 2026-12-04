@@ -50,9 +50,6 @@ export function InventoryCatalogItem({ product, nearestExpiry, categoryColor, on
         priceLabel={formatBs(price)}
         metaLabel={
           <span className="flex items-center gap-1.5 flex-wrap">
-            {showStock && (
-              <StockLabel stock={product.stock} minStock={product.minStock} isDish={product.isDish} isAvailable={product.isAvailable} />
-            )}
             {hasPack && (
               <span
                 title={hasSellPack
@@ -62,6 +59,9 @@ export function InventoryCatalogItem({ product, nearestExpiry, categoryColor, on
               >
                 <AppIcon name="paquete" size={11} className="mr-1" /> {packLabel} x{packSize}{hasSellPack ? ` · ${availablePackages} disp.` : ' und.'}
               </span>
+            )}
+            {showStock && (
+              <StockLabel stock={product.stock} minStock={product.minStock} isDish={product.isDish} isAvailable={product.isAvailable} />
             )}
             {exp && (
               <span className={`inline-flex items-center mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-black ${exp.cls}`}>

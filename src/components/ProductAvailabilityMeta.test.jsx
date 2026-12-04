@@ -12,14 +12,16 @@ function renderMeta(props) {
 }
 
 describe('ProductAvailabilityMeta', () => {
-  it('muestra los paquetes abreviados a la derecha con stock 96 y factor 12', () => {
+  it('muestra los paquetes abreviados a la izquierda del stock con stock 96 y factor 12', () => {
     const { container } = renderMeta({ packageOption: { label: 'Paquete', factor: 12 } });
 
     const meta = container.firstChild;
-    expect(meta.className).toContain('justify-between');
-    expect(screen.getByText('Stock 96')).toBeTruthy();
-    expect(screen.getByLabelText('8 Paquete de 12 disponibles')).toBeTruthy();
-    expect(screen.getByLabelText('8 Paquete de 12 disponibles').textContent).toContain('📦 8');
+    expect(meta.className).toContain('gap-2');
+    const pack = screen.getByLabelText('8 Paquete de 12 disponibles');
+    const stock = screen.getByText('Stock 96');
+    expect(pack.textContent).toContain('📦 8');
+    expect(meta.firstChild).toBe(pack);
+    expect(pack.compareDocumentPosition(stock) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('no muestra paquetes cuando no hay presentación de compra', () => {
