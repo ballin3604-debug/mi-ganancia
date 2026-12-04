@@ -39,6 +39,7 @@ export default function Customers() {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingCustomer, setEditingCustomer] = useState(null);
     const [detailCustomer, setDetailCustomer] = useState(null);
+    const [rankingPeriod, setRankingPeriod] = useState('month');
     const [formData, setFormData] = useState(EMPTY_FORM);
     const [saving, setSaving] = useState(false);
 
@@ -111,6 +112,35 @@ export default function Customers() {
         }
         return [];
     }
+
+    const customerRanking = useMemo(() => {
+        const now = new Date();
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const startOfWeek = new Date(startOfToday);
+        const day = startOfWeek.getDay();
+        const diffToMonday = (day + 6) % 7;
+        startOfWeek.setDate(startOfWeek.getDate() - diffToMonday);
+        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+        const inPeriod = (sale) => {
+            if (sale.status === 'cancelled') return false;
+            const d = new Date(sale.created_at || sale.createdAt || 0);
+            if (Number.isNaN(d.getTime())) return false;
+            if (rankingPeriod === 'day') return d >= startOfToday;
+            if (rankingPeriod === 'week') return d >= startOfWeek;
+            if (rankingPeriod === 'month') return d >= startOfMonth;
+            return true;
+        };
+
+        return customers
+            .map((c) => {
+                const orders = getCustomerOrders(c).filter(inPeriod);
+                const total = orders.reduce((sum, s) => sum + (Number(s.total) || 0), 0);
+                return { customer: c, ordersCount: orders.length, total };
+            })
+            .filter((r) => r.ordersCount > 0)
+            .sort((a, b) => b.ordersCount - a.ordersCount || b.total - a.total || (a.customer.name || '').localeCompare(b.customer.name || ''));
+    }, [customers, ordersByCustomerName, rankingPeriod]);
 
     const filteredCustomers = useMemo(() => {
         const q = search.trim().toLowerCase();
@@ -269,6 +299,58 @@ export default function Customers() {
                 </div>
             </div>
 
+            <div className="rounded-[22px] border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-3.5 shadow-xs space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">Ranking de clientes</p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                    {[
+                        { id: 'day', label: 'Hoy' },
+                        { id: 'week', label: 'Semana' },
+                        { id: 'month', label: 'Mes' },
+                        { id: 'all', label: 'Todo' },
+                    ].map((opt) => (
+                        <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setRankingPeriod(opt.id)}
+                            className={`rounded-full px-3 py-1.5 text-[11px] font-bold transition-all ${
+                                rankingPeriod === opt.id
+                                    ? 'bg-[var(--mg-accent)] text-white'
+                                    : 'bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)] hover:bg-[var(--mg-border)]'
+                            }`}
+                        >
+                            {opt.label}
+                        </button>
+                    ))}
+                </div>
+                {customerRanking.length === 0 ? (
+                    <p className="text-xs text-[var(--mg-text-muted)] py-2">Sin pedidos en este período.</p>
+                ) : (
+                    <div className="space-y-2">
+                        {customerRanking.slice(0, 5).map((r, idx) => (
+                            <button
+                                key={r.customer.id}
+                                type="button"
+                                onClick={() => setDetailCustomer(r.customer)}
+                                className="w-full flex items-center justify-between gap-3 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-3 py-2.5 text-left hover:shadow-sm transition-all"
+                            >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--mg-accent-bg)] text-[11px] font-black text-[var(--mg-accent)]">
+                                        {idx + 1}
+                                    </span>
+                                    <span className="truncate text-sm font-semibold text-[var(--mg-text-primary)]">{r.customer.name}</span>
+                                </div>
+                                <div className="shrink-0 text-right">
+                                    <p className="text-xs font-bold text-[var(--mg-text-primary)]">{r.ordersCount} pedidos</p>
+                                    <p className="text-[10px] font-semibold text-[var(--mg-text-muted)]">{formatBs(r.total)}</p>
+                                </div>
+                            </button>
+                        ))}
+                    </div>
+                )}
+            </div>
+
             {customers.length > 0 && (
                 <p className="text-center text-xs text-[var(--mg-text-faint)]">
                     ← Desliza un cliente para editar o borrar
@@ -425,7 +507,7 @@ export default function Customers() {
                 const totalComprado = orders.reduce((sum, s) => sum + (Number(s.total) || 0), 0);
                 return (
                     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-4">
-                        <div className="mg-slide-up flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-[var(--mg-bg-base)] shadow-2xl sm:rounded-3xl">
+                        <div className="mg-slide-up flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-[var(--mg-bg-base)] shadow-2xl sm:rounded-3xl">
                             <div className="flex items-center justify-between border-b border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] p-5">
                                 <div>
                                     <h3 className="text-lg font-black tracking-tight text-[var(--mg-text-primary)]">
@@ -443,41 +525,53 @@ export default function Customers() {
                                     ✕
                                 </button>
                             </div>
-                            <div className="overflow-y-auto p-4 space-y-2.5">
+                            <div className="overflow-y-auto p-4">
                                 {orders.length === 0 ? (
                                     <div className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-6 text-center">
                                         <p className="text-sm font-bold text-[var(--mg-text-primary)]">Sin pedidos registrados</p>
                                         <p className="mt-1 text-xs text-[var(--mg-text-muted)]">Cuando este cliente compre, sus pedidos aparecerán aquí.</p>
                                     </div>
                                 ) : (
-                                    orders.map((sale) => {
-                                        const date = new Date(sale.created_at || sale.createdAt || 0);
-                                        const dateLabel = Number.isNaN(date.getTime())
-                                            ? 'Sin fecha'
-                                            : date.toLocaleString('es-BO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-                                        const status = sale.status === 'cancelled' ? 'Cancelado' : 'Completado';
-                                        return (
-                                            <div key={sale.id} className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-3.5">
-                                                <div className="flex items-start justify-between gap-3">
-                                                    <div className="min-w-0">
-                                                        <p className="text-sm font-bold text-[var(--mg-text-primary)]">{formatBs(sale.total)}</p>
-                                                        <p className="text-[11px] text-[var(--mg-text-muted)]">{dateLabel}</p>
-                                                    </div>
-                                                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                                        sale.status === 'cancelled'
-                                                            ? 'bg-red-50 text-[var(--mg-danger)]'
-                                                            : 'bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]'
-                                                    }`}>
-                                                        {status}
-                                                    </span>
-                                                </div>
-                                                <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--mg-text-secondary)]">
-                                                    <span>Pago: {sale.paymentMethod || sale.payment_method || '—'}</span>
-                                                    {sale.seller_name && <span>Vendedor: {sale.seller_name}</span>}
-                                                </div>
-                                            </div>
-                                        );
-                                    })
+                                    <div className="overflow-x-auto rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)]">
+                                        <table className="w-full min-w-[520px] text-left text-xs">
+                                            <thead className="bg-[var(--mg-bg-elevated)] text-[10px] uppercase tracking-wider text-[var(--mg-text-muted)]">
+                                                <tr>
+                                                    <th className="px-3 py-2.5 font-extrabold">Fecha</th>
+                                                    <th className="px-3 py-2.5 font-extrabold">Total</th>
+                                                    <th className="px-3 py-2.5 font-extrabold">Pago</th>
+                                                    <th className="px-3 py-2.5 font-extrabold">Estado</th>
+                                                    <th className="px-3 py-2.5 font-extrabold">Vendedor</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-[var(--mg-separator)]">
+                                                {orders.map((sale) => {
+                                                    const date = new Date(sale.created_at || sale.createdAt || 0);
+                                                    const dateLabel = Number.isNaN(date.getTime())
+                                                        ? 'Sin fecha'
+                                                        : date.toLocaleString('es-BO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+                                                    const status = sale.status === 'cancelled' ? 'Cancelado' : 'Completado';
+                                                    const payment = sale.paymentMethod || sale.payment_method || '—';
+                                                    return (
+                                                        <tr key={sale.id} className="text-[var(--mg-text-primary)]">
+                                                            <td className="px-3 py-2.5 whitespace-nowrap text-[var(--mg-text-secondary)]">{dateLabel}</td>
+                                                            <td className="px-3 py-2.5 whitespace-nowrap font-bold">{formatBs(sale.total)}</td>
+                                                            <td className="px-3 py-2.5 whitespace-nowrap text-[var(--mg-text-secondary)]">{payment}</td>
+                                                            <td className="px-3 py-2.5 whitespace-nowrap">
+                                                                <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                                                    sale.status === 'cancelled'
+                                                                        ? 'bg-red-50 text-[var(--mg-danger)]'
+                                                                        : 'bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]'
+                                                                }`}>
+                                                                    {status}
+                                                                </span>
+                                                            </td>
+                                                            <td className="px-3 py-2.5 whitespace-nowrap text-[var(--mg-text-secondary)]">{sale.seller_name || '—'}</td>
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    </div>
                                 )}
                             </div>
                         </div>
