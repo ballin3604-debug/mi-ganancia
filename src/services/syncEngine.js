@@ -509,6 +509,7 @@ async function getServerCaps() {
     promotions: true,
     salesDiscount: true,
     supplyTables: true,
+    cajaChicaTable: true,
     businessSettings: null, // null = aún no probado; objeto {col: true/false}
     expenseExtra: null,
     atomicTransfer: null, // null = no probado; true/false tras primer uso
@@ -582,6 +583,12 @@ async function getServerCaps() {
     } catch {
       serverCaps.supplyTables = false;
     }
+  }
+  try {
+    const { error } = await assertSupabase().from('caja_chica').select('id').limit(0);
+    if (error) serverCaps.cajaChicaTable = false;
+  } catch {
+    serverCaps.cajaChicaTable = false;
   }
   try {
     const { error } = await assertSupabase().from('sale_items').select('presentation').limit(0);
@@ -1383,6 +1390,34 @@ async function processOperation(op, businessId) {
       if (error) throw error;
       break;
     }
+    case 'ADD_CAJA_CHICA': {
+      if ((await getServerCaps()).cajaChicaTable === false) break;
+      try {
+        const { error } = await assertSupabase().from('caja_chica').insert(payload);
+        if (error) throw error;
+      } catch (err) {
+        if (isBranchTablesMissingError(err) || String(err?.code || '') === '42P01') {
+          (await getServerCaps()).cajaChicaTable = false;
+          break;
+        }
+        throw err;
+      }
+      break;
+    }
+    case 'DELETE_CAJA_CHICA': {
+      if ((await getServerCaps()).cajaChicaTable === false) break;
+      try {
+        const { error } = await assertSupabase().from('caja_chica').delete().eq('id', payload.id);
+        if (error) throw error;
+      } catch (err) {
+        if (isBranchTablesMissingError(err) || String(err?.code || '') === '42P01') {
+          (await getServerCaps()).cajaChicaTable = false;
+          break;
+        }
+        throw err;
+      }
+      break;
+    }
     case 'ADD_REPLENISHMENT': {
       const body = await stripUnknownReplenishmentKeys(payload);
       const { error } = await assertSupabase().from('replenishments').insert(body);
@@ -2039,6 +2074,10 @@ export async function syncCacheFromServer(businessId) {
         case 'DELETE_EXPENSE':
           if (op.payload.id) pendingIds.add(op.payload.id);
           break;
+        case 'ADD_CAJA_CHICA':
+        case 'DELETE_CAJA_CHICA':
+          if (op.payload.id) pendingIds.add(op.payload.id);
+          break;
         case 'ADD_CASH_ARQUEO':
         case 'OPEN_CASH_SESSION':
         case 'CLOSE_CASH_SESSION':
@@ -2268,6 +2307,9 @@ export async function syncCacheFromServer(businessId) {
         { table: db.replenishments, name: 'replenishments' },
         ...(db.supply_replenishments && caps.supplyTables !== false
           ? [{ table: db.supply_replenishments, name: 'supply_replenishments' }]
+          : []),
+        ...(db.caja_chica && caps.cajaChicaTable !== false
+          ? [{ table: db.caja_chica, name: 'caja_chica' }]
           : []),
         ...(db.purchase_price_alerts && caps.priceAlerts
           ? [{ table: db.purchase_price_alerts, name: 'purchase_price_alerts' }]

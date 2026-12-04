@@ -17,6 +17,7 @@ import { AppIcon } from '../components/icons';
 import MetricCard from '../components/ui/MetricCard';
 import EmptyState from '../components/ui/EmptyState';
 import SectionCard from '../components/ui/SectionCard';
+import CajaChicaPanel from '../components/expenses/CajaChicaPanel';
 
 const CATEGORY_ICONS = {
   'Mercadería': 'paquete',
@@ -56,7 +57,8 @@ function formatAlertDate(value) {
 export default function Expenses() {
   const { businessId } = useAuth();
   const { business } = useBusiness();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') === 'caja-chica' ? 'caja-chica' : 'gastos';
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
@@ -184,40 +186,73 @@ export default function Expenses() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3 sm:gap-4">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-[var(--mg-shadow-sm)]">
-              <AppIcon name="gastos" size={21} />
+              <AppIcon name={activeTab === 'caja-chica' ? 'cash' : 'gastos'} size={21} />
             </span>
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--mg-text-muted)]">Finanzas</p>
-              <h1 className="text-xl font-black tracking-tight text-[var(--mg-text-primary)] sm:text-2xl">Egresos</h1>
+              <h1 className="text-xl font-black tracking-tight text-[var(--mg-text-primary)] sm:text-2xl">
+                {activeTab === 'caja-chica' ? 'Caja chica' : 'Egresos'}
+              </h1>
               <p className="mt-0.5 text-xs font-medium leading-snug text-[var(--mg-text-muted)] sm:text-sm">
-                Gastos operativos, compras de caja y costos fijos del negocio.
+                {activeTab === 'caja-chica'
+                  ? 'Gastos menores con concepto y monto, para compras de proforma o gastos varios.'
+                  : 'Gastos operativos, compras de caja y costos fijos del negocio.'}
               </p>
             </div>
           </div>
-          <div className="flex w-full items-center gap-2 sm:w-auto sm:shrink-0">
-            <button
-              type="button"
-              onClick={handleExport}
-              disabled={filteredExpenses.length === 0 || exporting}
-              className="mg-btn-tertiary flex min-h-[42px] flex-1 items-center justify-center gap-1.5 px-3 py-2.5 text-xs sm:flex-none"
-            >
-              <AppIcon name="csv" size={15} />
-              <span className="hidden sm:inline">{exporting ? 'Generando...' : 'Exportar Excel'}</span>
-              <span className="sm:hidden">{exporting ? 'Generando...' : 'Excel'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => { setEditingExpense(null); setShowAddModal(true); }}
-              className="mg-btn-primary flex min-h-[42px] flex-1 items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs sm:flex-none"
-            >
-              <AppIcon name="agregar" size={15} color="#fff" />
-              Registrar
-            </button>
-          </div>
+          {activeTab === 'gastos' && (
+            <div className="flex w-full items-center gap-2 sm:w-auto sm:shrink-0">
+              <button
+                type="button"
+                onClick={handleExport}
+                disabled={filteredExpenses.length === 0 || exporting}
+                className="mg-btn-tertiary flex min-h-[42px] flex-1 items-center justify-center gap-1.5 px-3 py-2.5 text-xs sm:flex-none"
+              >
+                <AppIcon name="csv" size={15} />
+                <span className="hidden sm:inline">{exporting ? 'Generando...' : 'Exportar Excel'}</span>
+                <span className="sm:hidden">{exporting ? 'Generando...' : 'Excel'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setEditingExpense(null); setShowAddModal(true); }}
+                className="mg-btn-primary flex min-h-[42px] flex-1 items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs sm:flex-none"
+              >
+                <AppIcon name="agregar" size={15} color="#fff" />
+                Registrar
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-4 flex gap-2 border-t border-[var(--mg-separator)] pt-4">
+          <button
+            type="button"
+            onClick={() => setSearchParams({})}
+            className={`rounded-xl px-3.5 py-2 text-xs font-black transition-colors ${
+              activeTab === 'gastos'
+                ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]'
+                : 'border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)] hover:text-[var(--mg-text-primary)]'
+            }`}
+          >
+            Egresos
+          </button>
+          <button
+            type="button"
+            onClick={() => setSearchParams({ tab: 'caja-chica' })}
+            className={`rounded-xl px-3.5 py-2 text-xs font-black transition-colors ${
+              activeTab === 'caja-chica'
+                ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]'
+                : 'border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)] hover:text-[var(--mg-text-primary)]'
+            }`}
+          >
+            Caja chica
+          </button>
         </div>
       </header>
 
-      {loading ? (
+      {activeTab === 'caja-chica' ? (
+        <CajaChicaPanel />
+      ) : loading ? (
         <ExpensesSkeleton />
       ) : (
         <>

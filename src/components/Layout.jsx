@@ -127,6 +127,7 @@ const NAV_ITEMS = [
     label: 'Egresos', Icon: WalletIcon, ownerOnly: true, key: 'expenses', basePath: '/egresos',
     children: [
       { to: '/egresos', label: 'Egresos', key: 'expenses-list' },
+      { to: '/egresos?tab=caja-chica', label: 'Caja chica', key: 'expenses-petty-cash' },
       { to: '/reportes?type=expenses', label: 'Reporte de Egresos', key: 'expenses-report' },
     ],
   },

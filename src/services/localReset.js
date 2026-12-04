@@ -16,6 +16,7 @@ const OPERATIONS_TABLES = [
   'expenses',
   'replenishments',
   'supply_replenishments',
+  'caja_chica',
   'debts',
   'clientes',
   'transfers',

@@ -385,6 +385,11 @@ db.version(21).stores({
   supply_replenishments: 'id, business_id, supply_id, proforma_id, created_at, [business_id+created_at], [supply_id+created_at]'
 });
 
+// Version 22: caja chica para gastos menores con concepto y monto.
+db.version(22).stores({
+  caja_chica: 'id, business_id, type, created_at, [business_id+created_at]'
+});
+
 export function generateUUID() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
     return crypto.randomUUID();
