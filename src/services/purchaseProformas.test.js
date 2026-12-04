@@ -14,6 +14,7 @@ import {
   updatePurchaseProformaLine,
   validateProformaDraft,
 } from './purchaseProformas';
+import { createProformaItemFromProduct, resolvePurchasePresentation } from '../components/purchase-proformas/proformaUi';
 
 vi.mock('./supabaseClient', () => ({
   supabase: null,
@@ -156,7 +157,7 @@ describe('validación de la proforma', () => {
     const errors = validateProformaDraft({ header: {}, items: [] });
     expect(errors).toContain('Escribí el número de la proforma.');
     expect(errors).toContain('Elegí la fecha de la proforma.');
-    expect(errors).toContain('Agregá al menos un producto a la proforma.');
+    expect(errors).toContain('Agregá al menos un producto o insumo a la proforma.');
   });
 
   it('detecta productos incompletos y los identifica por nombre', () => {
@@ -779,5 +780,161 @@ describe('corrección de líneas de proforma', () => {
 
     const branchStock = await db.branch_stock.get(`${branchId}:${productId}`);
     expect(branchStock.stock).toBe(12);
+  });
+});
+
+describe('insumos en proformas', () => {
+  beforeEach(async () => {
+    await db.delete();
+    await db.open();
+  });
+
+  it('valida un insumo sin precio de venta', () => {
+    expect(validateProformaDraft({
+      header: { number: 'P-INS-1', date: '2026-12-03' },
+      items: [{
+        isSupply: true,
+        supplyId: 'ins-1',
+        productName: 'Alitas',
+        factor: 12,
+        packCount: '1',
+        costMode: 'package',
+        costInput: '120',
+        salePrice: '',
+        noExpiry: true,
+      }],
+    })).toEqual([]);
+  });
+
+  it('guarda compra de insumo, suma stock y registra egreso Insumos', async () => {
+    const businessId = generateUUID();
+    const supplyId = generateUUID();
+    const now = new Date().toISOString();
+
+    await db.supplies.add({
+      id: supplyId,
+      business_id: businessId,
+      name: 'Alitas',
+      category: 'Insumos',
+      stock: 10,
+      min_stock: 5,
+      unit: 'Unidad',
+      unit_label: 'Unidad',
+      package_size: 12,
+      package_label: 'Docena',
+      created_at: now,
+      updated_at: now,
+    });
+
+    const result = await savePurchaseProforma(businessId, {
+      header: {
+        number: 'PRF-202612-0001',
+        date: '2026-12-03',
+        supplier: 'Proveedor Insumos',
+        receivedBy: 'Ana',
+      },
+      items: [{
+        isSupply: true,
+        supplyId,
+        supplyName: 'Alitas',
+        productName: 'Alitas',
+        factor: 12,
+        packageQty: '2',
+        packagePrice: '120',
+        salePrice: '',
+        presentationName: 'Docena',
+        noExpiry: true,
+      }],
+    });
+
+    expect(result.itemCount).toBe(1);
+    expect(result.supplyItemCount).toBe(1);
+    expect(result.units).toBe(24);
+    expect(result.total).toBe(240);
+
+    const supply = await db.supplies.get(supplyId);
+    expect(supply.stock).toBe(34);
+    expect(supply.last_purchase_package_price).toBe(120);
+    expect(supply.last_purchase_package_factor).toBe(12);
+
+    const supplyReps = await db.supply_replenishments.where('business_id').equals(businessId).toArray();
+    expect(supplyReps).toHaveLength(1);
+    expect(supplyReps[0].supply_id).toBe(supplyId);
+    expect(supplyReps[0].quantity).toBe(24);
+    expect(supplyReps[0].total_cost).toBe(240);
+    expect(supplyReps[0].proforma_number).toBe('PRF-202612-0001');
+
+    const expenses = await db.expenses.where('business_id').equals(businessId).toArray();
+    expect(expenses).toHaveLength(1);
+    expect(expenses[0].category).toBe('Insumos');
+    expect(expenses[0].amount).toBe(240);
+    expect(expenses[0].description).toContain('Alitas');
+  });
+
+  it('agrupa proformas con productos e insumos', () => {
+    const groups = groupReplenishmentsByProforma([
+      {
+        id: 'linea-prod',
+        proformaId: 'pf-mixta',
+        proformaNumber: 'PRF-MIXTA',
+        proformaDate: '2026-12-03',
+        supplier: 'Proveedor',
+        lineNumber: 1,
+        productName: 'Cerveza',
+        quantity: 12,
+        supplierPrice: 10,
+        salePrice: 15,
+        totalCost: 120,
+        additionalExpenses: 0,
+      },
+    ], [
+      {
+        id: 'linea-ins',
+        proformaId: 'pf-mixta',
+        proformaNumber: 'PRF-MIXTA',
+        proformaDate: '2026-12-03',
+        supplier: 'Proveedor',
+        lineNumber: 2,
+        supplyId: 'ins-1',
+        supplyName: 'Alitas',
+        quantity: 24,
+        supplierPrice: 5,
+        totalCost: 120,
+        additionalExpenses: 0,
+        purchaseUnitType: 'package',
+        packageSize: 12,
+        packageCount: 2,
+        presentationName: 'Docena',
+      },
+    ]);
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0].itemCount).toBe(2);
+    expect(groups[0].productItemCount).toBe(1);
+    expect(groups[0].supplyItemCount).toBe(1);
+    expect(groups[0].units).toBe(36);
+    expect(groups[0].total).toBe(240);
+    expect(groups[0].items[1].isSupply).toBe(true);
+    expect(groups[0].items[1].productName).toBe('Alitas');
+  });
+});
+
+describe('paquete de compra en proforma', () => {
+  it('usa el tamaño de paquete configurado cuando no hay presentaciones de venta', () => {
+    const product = {
+      id: 'prod-rest',
+      name: 'Aceite',
+      price: 20,
+      packageSize: 12,
+      packLabel: 'Caja',
+      presentations: [],
+    };
+
+    const presentation = resolvePurchasePresentation(product);
+    expect(presentation.factor).toBe(12);
+
+    const item = createProformaItemFromProduct(product);
+    expect(item.factor).toBe(12);
+    expect(item.presentationName).toBe('Caja');
   });
 });
