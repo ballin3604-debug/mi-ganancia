@@ -124,11 +124,11 @@ const NAV_ITEMS = [
     ],
   },
   {
-    label: 'Egresos', Icon: WalletIcon, ownerOnly: true, key: 'expenses', basePath: '/egresos',
+    label: 'Egresos', Icon: WalletIcon, ownerOnly: false, key: 'expenses', basePath: '/egresos',
     children: [
-      { to: '/egresos', label: 'Egresos', key: 'expenses-list' },
+      { to: '/egresos', label: 'Egresos', key: 'expenses-list', ownerOnly: true },
       { to: '/egresos?tab=caja-chica', label: 'Caja chica', key: 'expenses-petty-cash' },
-      { to: '/reportes?type=expenses', label: 'Reporte de Egresos', key: 'expenses-report' },
+      { to: '/reportes?type=expenses', label: 'Reporte de Egresos', key: 'expenses-report', ownerOnly: true },
     ],
   },
   {
@@ -294,9 +294,12 @@ export default function Layout() {
     setExpandedGroups((prev) => ({ ...prev, [key]: !prev[key] }));
   }
 
-  const OWNER_ONLY_PATHS = ['/configuracion', '/egresos', '/inventario', '/insumos', '/promociones', '/reportes', '/sucursales', '/equipo', '/terminal', '/arqueo', '/arqueo/historial', '/equipo/arqueo', '/equipo/arqueo/historial', '/clientes', '/cxc'];
+  const OWNER_ONLY_PATHS = ['/configuracion', '/inventario', '/insumos', '/promociones', '/reportes', '/sucursales', '/equipo', '/terminal', '/arqueo', '/arqueo/historial', '/equipo/arqueo', '/equipo/arqueo/historial', '/clientes', '/cxc'];
   if (isCashier && OWNER_ONLY_PATHS.includes(location.pathname)) {
     return <Navigate to="/" replace />;
+  }
+  if (isCashier && location.pathname === '/egresos' && new URLSearchParams(location.search).get('tab') !== 'caja-chica') {
+    return <Navigate to="/egresos?tab=caja-chica" replace />;
   }
   if (isRestaurantMode && location.pathname.startsWith('/sucursales')) {
     return <Navigate to="/" replace />;
