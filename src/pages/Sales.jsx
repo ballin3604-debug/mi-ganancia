@@ -52,6 +52,7 @@ import { ConfirmModal } from '../components/settings/ConfirmModal';
 import PaymentChangeModal from '../components/PaymentChangeModal';
 import { canModifySaleByRole } from '../utils/saleWindow';
 import { canAccessSalesReport } from '../utils/salesReportAccess';
+import { SALES_CATALOG_VIEWS, getSalesCatalogViewFromSettings } from '../utils/salesCatalogView';
 
 function formatBs(amount) {
   return `Bs ${Number(amount || 0).toFixed(2)}`;
@@ -117,6 +118,8 @@ export default function Sales() {
   const isRestaurantMode = !!sectorConfig?.features?.dishes;
   const showStock = sectorConfig?.features?.stock !== false;
   const scannerEnabled = sectorConfig?.features?.scanner !== false;
+  const salesCatalogView = getSalesCatalogViewFromSettings(settings, sectorConfig);
+  const isCompactCatalog = salesCatalogView === SALES_CATALOG_VIEWS.COMPACT;
   // Agencia de licorería: venta al fiado y recibo A4 por defecto.
   const hasReceivables = !!sectorConfig?.features?.receivables;
   const receiptDefaults = {
@@ -3298,9 +3301,16 @@ export default function Sales() {
 
           <div className="flex-1 min-h-0 overflow-y-auto pb-24">
             {filtered.length > 0 ? (
-              <div className={`grid grid-cols-1 gap-2 p-1 mg-stagger sm:grid-cols-2 sm:gap-5 md:grid-cols-3 ${
-                cartOpen ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
-              }`}>
+              <div
+                data-sales-catalog-view={salesCatalogView}
+                className={
+                  isCompactCatalog
+                    ? 'grid grid-cols-1 gap-2 p-1 mg-stagger sm:grid-cols-[repeat(auto-fill,minmax(165px,1fr))] sm:gap-3'
+                    : `grid grid-cols-1 gap-2 p-1 mg-stagger sm:grid-cols-2 sm:gap-5 md:grid-cols-3 ${
+                      cartOpen ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
+                    }`
+                }
+              >
                 {filtered.map((product) => {
                   const options = getSellOptions(product);
                   const packOpt = options.find((option) => option.factor > 1);
@@ -3315,7 +3325,6 @@ export default function Sales() {
                       .filter((item) => item.product.id === product.id)
                       .reduce((sum, item) => sum + item.quantity, 0)
                     : 0;
-                  // Stepper de la tarjeta: línea de UNIDAD (rápido); el paquete se elige con tap
                   const unitKey = options[0]?.key;
                   const inCart = (unitKey && cart[unitKey] && typeof cart[unitKey].qty === 'number')
                     ? cart[unitKey].qty
@@ -3372,6 +3381,71 @@ export default function Sales() {
                   ) : (
                     <RowAddButton onAdd={() => handleProductTap(product)} disabled={maxed} />
                   );
+                  const compactDesktopAction = isPortionDish ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPickerProduct(product);
+                      }}
+                      disabled={maxed}
+                      title="Elegir porción"
+                      aria-label="Elegir porción"
+                      className="relative flex h-7 items-center justify-center rounded-lg bg-[var(--mg-brand)] px-2.5 text-[11px] font-bold text-[var(--mg-brand-contrast)] shadow-sm transition-all hover:bg-[var(--mg-brand-hover)] active:scale-90 disabled:opacity-40"
+                    >
+                      Elegir
+                      {portionCount > 0 && (
+                        <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-[var(--mg-brand-border)] bg-[var(--mg-bg-surface)] px-1 text-[9px] font-black text-[var(--mg-brand-text)] shadow-sm">
+                          {portionCount}
+                        </span>
+                      )}
+                    </button>
+                  ) : inCart > 0 ? (
+                    <div
+                      className="flex items-center gap-0.5 rounded-full bg-[var(--mg-brand)] p-0.5 shadow-sm"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => removeFromCart(product.id)}
+                        className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 text-sm font-black text-[var(--mg-brand-contrast)] active:scale-90"
+                      >
+                        −
+                      </button>
+                      <span className="min-w-[1.25rem] px-0.5 text-center text-xs font-black tabular-nums text-[var(--mg-brand-contrast)]">{inCart}</span>
+                      <button
+                        type="button"
+                        onClick={() => addToCart(product)}
+                        disabled={maxed}
+                        className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 text-sm font-black text-[var(--mg-brand-contrast)] active:scale-90 disabled:opacity-40"
+                      >
+                        +
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleProductTap(product)}
+                      disabled={maxed}
+                      aria-label={`Agregar ${product.name}`}
+                      className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--mg-brand)] text-base font-black leading-none text-[var(--mg-brand-contrast)] shadow-sm active:scale-90 disabled:opacity-40"
+                    >
+                      +
+                    </button>
+                  );
+                  const desktopActionArea = isCompactCatalog
+                    ? compactDesktopAction
+                    : (isPortionDish || inCart > 0 ? actionArea : (
+                      <button
+                        type="button"
+                        onClick={() => handleProductTap(product)}
+                        disabled={maxed}
+                        aria-label={`Agregar ${product.name}`}
+                        className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--mg-brand)] text-xl font-black leading-none text-[var(--mg-brand-contrast)] shadow-sm active:scale-90 disabled:opacity-40"
+                      >
+                        +
+                      </button>
+                    ));
                   return (
                     <Fragment key={product.id}>
                       {/* Lista para celular */}
@@ -3388,11 +3462,11 @@ export default function Sales() {
                         />
                       </div>
                       {/* Tarjetas para desktop */}
-                      <div className="hidden sm:block">
+                      <div className="hidden sm:block h-full">
                         <ProductCatalogCard
                           product={product}
                           priceLabel={priceLabel}
-                          titleMeta={showStock ? (
+                          titleMeta={!isCompactCatalog && showStock ? (
                             <StockLabel
                               stock={product.stock}
                               minStock={product.minStock}
@@ -3401,12 +3475,23 @@ export default function Sales() {
                               size="inline"
                             />
                           ) : null}
+                          metaLabel={isCompactCatalog && showStock ? (
+                            <StockLabel
+                              stock={product.stock}
+                              minStock={product.minStock}
+                              isDish={product.isDish}
+                              isAvailable={product.isAvailable}
+                              size="compact"
+                            />
+                          ) : null}
                           topRightBadge={showStock && hasPack ? (
                             <span className="inline-flex rounded-full bg-[var(--mg-bg-surface)]/80">
                               <span
                                 title={`${packOpt.label || 'Paquete'} x${packOpt.factor} · ${availablePackages} disponibles`}
                                 aria-label={`${availablePackages} ${packOpt.label || 'Paquete'} de ${packOpt.factor} disponibles`}
-                                className="inline-flex items-center rounded-full border border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] px-2.5 py-1 text-xs font-semibold tabular-nums text-[var(--mg-accent-text)] backdrop-blur-md shadow-sm"
+                                className={`inline-flex items-center rounded-full border border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] font-semibold tabular-nums text-[var(--mg-accent-text)] backdrop-blur-md shadow-sm ${
+                                  isCompactCatalog ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'
+                                }`}
                               >
                                 📦 {availablePackages}
                               </span>
@@ -3415,20 +3500,10 @@ export default function Sales() {
                           selected={usedBase > 0}
                           disabled={maxed}
                           onSelect={() => handleProductTap(product)}
-                          size="large"
+                          size={isCompactCatalog ? 'compact' : 'large'}
                           inlineAction
                           animateLayout
-                          actionArea={
-                            isPortionDish || inCart > 0 ? actionArea : (
-                              <button
-                                type="button"
-                                onClick={() => handleProductTap(product)}
-                                className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--mg-brand)] text-xl font-black leading-none text-[var(--mg-brand-contrast)] shadow-sm active:scale-90"
-                              >
-                                +
-                              </button>
-                            )
-                          }
+                          actionArea={desktopActionArea}
                         />
                       </div>
                     </Fragment>

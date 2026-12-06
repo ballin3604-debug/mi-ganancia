@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext';
-import { saveBusinessSettings, renameBusiness, getBusinessSectorConfig } from '../services/businessSettings';
+import { saveBusinessSettings, renameBusiness, getBusinessSectorConfig, updateBusinessSectorConfig } from '../services/businessSettings';
 import { useImageUpload } from '../hooks/useImageUpload';
 import { exportFullBackup } from '../services/backup';
 import { resetBusinessOperations } from '../services/localReset';
@@ -11,9 +11,11 @@ import { verifyOwnerAccessPassword } from '../services/terminalSession';
 import { noRememberPasswordProps } from '../utils/noRememberPassword';
 import { DEFAULT_CATEGORY_ID, BUSINESS_CATEGORIES, getCategoryById } from '../config/businessCategories';
 import { getReceiptFormat, setReceiptFormat, RECEIPT_FORMATS } from '../utils/receiptFormat';
+import { SALES_CATALOG_VIEWS, getSalesCatalogViewFromSettings, normalizeSalesCatalogView } from '../utils/salesCatalogView';
 import { AppIcon } from '../components/icons';
 import { TicketPreview } from '../components/settings/TicketPreview';
 import { ThemePicker } from '../components/settings/ThemePicker';
+import { SalesCatalogViewPicker } from '../components/settings/SalesCatalogViewPicker';
 import { PrintAgentCard } from '../components/settings/PrintAgentCard';
 import { UpgradeModal } from '../components/UpgradeScreen';
 import { usePlan } from '../hooks/usePlan';
@@ -105,6 +107,7 @@ export default function Settings() {
   const savedShowQr = settings?.showQrOnTicket ?? true;
   const savedShowStock = settings?.sector_config?.features?.stock !== false;
   const savedScanner = settings?.sector_config?.features?.scanner !== false;
+  const savedSalesCatalogView = getSalesCatalogViewFromSettings(settings);
 
   // ── Estados editables ──
   const [slogan, setSlogan] = useState(savedSlogan);
@@ -120,6 +123,9 @@ export default function Settings() {
   const [showQrOnTicket, setShowQrOnTicket] = useState(savedShowQr);
   const [showStock, setShowStock] = useState(savedShowStock);
   const [scannerEnabled, setScannerEnabled] = useState(savedScanner);
+  const [salesCatalogView, setSalesCatalogView] = useState(savedSalesCatalogView);
+  const [salesViewSaving, setSalesViewSaving] = useState(false);
+  const [salesViewSaved, setSalesViewSaved] = useState(false);
 
   // ── UI de lista ──
   const [openId, setOpenId] = useState(null);
@@ -152,6 +158,11 @@ export default function Settings() {
 
   const logoRef = useRef(null);
   const qrRef = useRef(null);
+  const salesViewTimerRef = useRef(null);
+
+  useEffect(() => () => {
+    if (salesViewTimerRef.current) clearTimeout(salesViewTimerRef.current);
+  }, []);
 
   useEffect(() => {
     setSlogan(savedSlogan);
@@ -167,7 +178,8 @@ export default function Settings() {
     setShowQrOnTicket(savedShowQr);
     setShowStock(savedShowStock);
     setScannerEnabled(savedScanner);
-  }, [savedSlogan, savedPhone, savedLogo, savedQr, savedCategory, savedLegalName, savedNit, savedCity, savedAddress, savedFooter, savedShowQr, savedShowStock, savedScanner]);
+    setSalesCatalogView(savedSalesCatalogView);
+  }, [savedSlogan, savedPhone, savedLogo, savedQr, savedCategory, savedLegalName, savedNit, savedCity, savedAddress, savedFooter, savedShowQr, savedShowStock, savedScanner, savedSalesCatalogView]);
 
   const changedFields = useMemo(() => {
     const d = [];
@@ -225,6 +237,7 @@ export default function Settings() {
     verqr: 'mostrar qr ticket imprimir visible',
     stock: 'stock inventario existencias mostrar ocultar restaurante platos',
     scanner: 'escaner escáner scanner codigo barras camara lector activar desactivar',
+    vistaVentas: 'vista ventas catalogo catálogo productos tarjetas imagenes imágenes tamaño inventario compacto grande cuadrícula grilla',
     vista: 'vista previa ejemplo probar imprimir test',
     respaldo: 'respaldo copia seguridad exportar descargar json backup',
     reiniciar: 'reiniciar resetear limpiar compras ventas usuarios arqueos cajas egresos deudas clientes inventario',
@@ -255,6 +268,7 @@ export default function Settings() {
       case 'verqr': return showQrOnTicket ? 'sí' : 'no';
       case 'stock': return showStock ? 'visible' : 'oculto';
       case 'scanner': return scannerEnabled ? 'activo' : 'desactivado';
+      case 'vistaVentas': return salesCatalogView === SALES_CATALOG_VIEWS.COMPACT ? 'compacta inventario' : 'grande ventas';
       default: return '';
     }
   }
@@ -347,6 +361,7 @@ export default function Settings() {
       const currentSectorConfig = settings?.sector_config || settings?.sectorConfig || {};
       const nextSectorConfig = {
         ...currentSectorConfig,
+        salesCatalogView,
         features: {
           ...(currentSectorConfig.features || {}),
           stock: showStock,
@@ -395,6 +410,31 @@ export default function Settings() {
   function chooseFormat(id) {
     setReceiptFormat(id, businessCategory);
     setReceiptFormatState(id);
+  }
+  async function handleSelectSalesCatalogView(nextView) {
+    const normalized = normalizeSalesCatalogView(nextView);
+    if (normalized === salesCatalogView || salesViewSaving) return;
+    const prev = salesCatalogView;
+    setSalesCatalogView(normalized);
+    if (!businessId) return;
+    setSalesViewSaving(true);
+    setSalesViewSaved(false);
+    try {
+      const nextSector = await updateBusinessSectorConfig(businessId, (sector) => ({
+        ...sector,
+        salesCatalogView: normalized,
+      }));
+      refreshSettings({ sector_config: nextSector });
+      setSalesViewSaved(true);
+      if (salesViewTimerRef.current) clearTimeout(salesViewTimerRef.current);
+      salesViewTimerRef.current = setTimeout(() => setSalesViewSaved(false), 2500);
+    } catch (err) {
+      console.error(err);
+      setSalesCatalogView(prev);
+      alert('No se pudo guardar el tamaño de productos en Ventas. Intentá de nuevo.');
+    } finally {
+      setSalesViewSaving(false);
+    }
   }
 
   const inputCls = 'mg-input text-sm font-medium !py-2 !rounded-lg';
@@ -584,7 +624,7 @@ export default function Settings() {
     ? ['respaldo', 'reiniciar', 'admin'].some(visible)
     : true;
   const showApariencia = visible('tema');
-  const showOperacion = visible('scanner') || (isRestaurantMode && visible('stock'));
+  const showOperacion = visible('vistaVentas') || visible('scanner') || (isRestaurantMode && visible('stock'));
   const showPrint = visible('impresora');
 
   return (
@@ -695,19 +735,29 @@ export default function Settings() {
           <SectionCard
             icon="scan"
             title="Operación"
-            description="Elegí qué herramientas querés tener activas al trabajar."
+            description="Elegí qué herramientas y vista querés usar al trabajar."
           >
-            <div className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[72px] py-3">
-              <IconBox icon="scan" tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]" />
-              <span className="flex-1 min-w-0">
-                <span className="block text-sm font-bold leading-tight text-[var(--mg-text-primary)]">Escáner de códigos</span>
-                <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">
-                  Si lo desactivás, ocultás los botones de escaneo en Ventas, Inventario y Compras.
+            {visible('vistaVentas') && (
+              <SalesCatalogViewPicker
+                value={salesCatalogView}
+                onChange={handleSelectSalesCatalogView}
+                disabled={salesViewSaving}
+                saved={salesViewSaved}
+              />
+            )}
+            {visible('scanner') && (
+              <div className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[72px] py-3">
+                <IconBox icon="scan" tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]" />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-bold leading-tight text-[var(--mg-text-primary)]">Escáner de códigos</span>
+                  <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">
+                    Si lo desactivás, ocultás los botones de escaneo en Ventas, Inventario y Compras.
+                  </span>
                 </span>
-              </span>
-              <Toggle on={scannerEnabled} onChange={setScannerEnabled} />
-            </div>
-            {isRestaurantMode && (
+                <Toggle on={scannerEnabled} onChange={setScannerEnabled} />
+              </div>
+            )}
+            {isRestaurantMode && visible('stock') && (
               <div className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[72px] py-3">
                 <IconBox icon="paquete" tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]" />
                 <span className="flex-1 min-w-0">

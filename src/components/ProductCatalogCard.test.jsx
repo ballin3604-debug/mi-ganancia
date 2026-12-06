@@ -58,4 +58,36 @@ describe('ProductCatalogCard & StockLabel', () => {
     expect(screen.getByText('Coca-Cola')).toBeInTheDocument();
     expect(screen.getByText('Stock 12')).toBeInTheDocument();
   });
+
+  it('renderiza la tarjeta compacta de Ventas (tipo inventario) sin botones anidados', () => {
+    const onSelect = vi.fn();
+    const onChoose = vi.fn();
+    const { container } = render(
+      <ProductCatalogCard
+        product={{ id: 'p3', name: 'ALITAS CRSPY', stock: 11, minStock: 5, isDish: true }}
+        priceLabel="Bs 12.00 – Bs 70.00"
+        metaLabel={<StockLabel stock={11} minStock={5} isDish size="compact" />}
+        inlineAction
+        size="compact"
+        onSelect={onSelect}
+        actionArea={(
+          <button type="button" onClick={onChoose}>
+            Elegir
+          </button>
+        )}
+      />
+    );
+
+    expect(screen.getByText('ALITAS CRSPY')).toBeInTheDocument();
+    expect(screen.getByText('Bs 12.00 – Bs 70.00')).toBeInTheDocument();
+    expect(screen.getByText('Stock 11')).toBeInTheDocument();
+    expect(container.querySelector('button button')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Elegir' }));
+    expect(onChoose).toHaveBeenCalledTimes(1);
+    expect(onSelect).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByText('ALITAS CRSPY'));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
 });
