@@ -1,4 +1,5 @@
 import { buildSalePrintJobs, buildTestPrintJobs } from '../utils/printTickets';
+import { resolveImageDataUrlForPrint } from './mediaStorage';
 
 const AGENT_URL = 'http://127.0.0.1:17800';
 const CONFIG_KEY = 'mg_print_agent_v1';
@@ -100,15 +101,34 @@ export async function listPrintAgentPrinters() {
   return Array.isArray(data?.printers) ? data.printers : [];
 }
 
+async function preparePrintJobs(jobs) {
+  const imageCache = new Map();
+  return Promise.all(jobs.map(async (job) => {
+    if (!Array.isArray(job?.lines)) return job;
+    const lines = await Promise.all(job.lines.map(async (line) => {
+      if (line?.type !== 'image' || typeof line.data !== 'string' || !/^https?:\/\//i.test(line.data)) {
+        return line;
+      }
+      if (!imageCache.has(line.data)) {
+        imageCache.set(line.data, resolveImageDataUrlForPrint(line.data));
+      }
+      const resolved = await imageCache.get(line.data);
+      return { ...line, data: resolved };
+    }));
+    return { ...job, lines };
+  }));
+}
+
 export async function sendPrintJobs(jobs, { dryRun = false } = {}) {
   if (!Array.isArray(jobs) || jobs.length === 0) {
     return { ok: false, skipped: true, error: 'No hay impresoras configuradas.' };
   }
   try {
+    const preparedJobs = await preparePrintJobs(jobs);
     const data = await agentFetch('/print', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ dryRun, jobs }),
+      body: JSON.stringify({ dryRun, jobs: preparedJobs }),
     }, 15000);
     const results = Array.isArray(data?.results) ? data.results : [];
     const failed = results.find((item) => !item.ok);

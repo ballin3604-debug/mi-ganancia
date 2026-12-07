@@ -2,6 +2,7 @@ import { assertSupabase, isSupabaseConfigured } from './supabaseClient';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config/environment';
 import { db, generateUUID } from './localDb';
 import { applyLocalDataReset, applyLocalOperationsReset } from './localReset';
+import { isDataImageUrl, uploadDataUrlToStorage } from './mediaStorage';
 
 export function getDeviceId() {
   try {
@@ -26,10 +27,13 @@ let liveSalesPromise = null;
 let liveSalesRequested = false;
 let liveSalesTimer = null;
 let syncBroadcast = null;
+let realtimeSubscribed = false;
+let lastLiveSyncAt = 0;
 const listeners = new Set();
 
-const POLL_INTERVAL_MS = 30000;
-const LIVE_SALES_POLL_MS = 10000;
+const POLL_INTERVAL_MS = 60000;
+const LIVE_SALES_POLL_MS = 15000;
+const LIVE_SALES_REALTIME_FALLBACK_MS = 90000;
 const FULL_SYNC_INTERVAL_MS = 5 * 60 * 1000;
 const PAGE_SIZE = 1000;
 
@@ -150,7 +154,7 @@ export async function initializeSyncEngine(businessId) {
     online = await checkOnlineStatus();
     notifyListeners();
     if (online) {
-      triggerSync(businessId);
+      triggerSync(businessId, { skipOnlineCheck: true });
     }
   };
 
@@ -165,7 +169,7 @@ export async function initializeSyncEngine(businessId) {
       notifyListeners();
     }
     if (online) {
-      triggerSync(businessId);
+      triggerSync(businessId, { skipOnlineCheck: true });
     }
   }, POLL_INTERVAL_MS);
 
@@ -176,7 +180,7 @@ export async function initializeSyncEngine(businessId) {
       notifyListeners();
       if (isOn) {
         syncLiveSalesFromServer(businessId);
-        triggerSync(businessId);
+        triggerSync(businessId, { skipOnlineCheck: true });
       }
     });
   };
@@ -186,6 +190,7 @@ export async function initializeSyncEngine(businessId) {
   };
   const liveIntervalId = setInterval(() => {
     if (!online || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+    if (realtimeSubscribed && (Date.now() - lastLiveSyncAt) < LIVE_SALES_REALTIME_FALLBACK_MS) return;
     syncLiveSalesFromServer(businessId);
   }, LIVE_SALES_POLL_MS);
 
@@ -362,9 +367,9 @@ export async function getSyncHealthSnapshot(businessId) {
   };
 }
 
-async function runSyncOnce(businessId) {
+async function runSyncOnce(businessId, { skipOnlineCheck = false } = {}) {
   try {
-    const isOnline = await checkOnlineStatus();
+    const isOnline = skipOnlineCheck ? true : await checkOnlineStatus();
     if (!isOnline) return;
 
     const allOps = await db.pending_operations.orderBy('created_at').toArray();
@@ -430,7 +435,7 @@ async function runSyncOnce(businessId) {
     // dispositivo sin cambios pendientes (el caso normal) nunca volvía a
     // bajar cambios hechos en OTRO dispositivo hasta recargar la página.
     // Ahora se sincroniza siempre que haya conexión, haya o no ops propias.
-    await syncCacheFromServer(businessId);
+    await syncCacheFromServer(businessId, { skipOnlineCheck: true });
   } catch (err) {
     console.error('Error during synchronization run:', err);
   } finally {
@@ -445,11 +450,13 @@ async function runSyncOnce(businessId) {
   }
 }
 
-async function runSyncLoop(businessId) {
+async function runSyncLoop(businessId, options = {}) {
   try {
+    let firstPass = true;
     do {
       syncRequested = false;
-      await runSyncOnce(businessId);
+      await runSyncOnce(businessId, firstPass ? options : {});
+      firstPass = false;
       // Si otro evento (online, reintento manual, venta nueva) pidió sync
       // mientras este pase corría, se hace otro pase en vez de perderlo.
     } while (syncRequested);
@@ -458,12 +465,12 @@ async function runSyncLoop(businessId) {
   }
 }
 
-export function triggerSync(businessId) {
+export function triggerSync(businessId, options = {}) {
   if (syncPromise) {
     syncRequested = true;
     return syncPromise;
   }
-  syncPromise = runSyncLoop(businessId);
+  syncPromise = runSyncLoop(businessId, options);
   return syncPromise;
 }
 
@@ -832,6 +839,47 @@ async function stampSaleCustomerDocument(payload) {
   }
 }
 
+async function resolveProductMedia(businessId, productId, data) {
+  if (!data || !isDataImageUrl(data.image_url) || !businessId || !productId) return data;
+  const uploadedUrl = await uploadDataUrlToStorage(data.image_url, `products/${businessId}/${productId}`);
+  if (!uploadedUrl) return data;
+  try {
+    await db.products.update(productId, { image_url: uploadedUrl });
+  } catch {
+  }
+  return { ...data, image_url: uploadedUrl };
+}
+
+async function resolveSettingsMedia(businessId, data) {
+  if (!data || !businessId) return data;
+  let next = data;
+  let changed = false;
+  const localPatch = {};
+  if (isDataImageUrl(data.logo_data)) {
+    const logoUrl = await uploadDataUrlToStorage(data.logo_data, `business/${businessId}/logo`);
+    if (logoUrl) {
+      next = { ...next, logo_data: logoUrl };
+      localPatch.logo_data = logoUrl;
+      changed = true;
+    }
+  }
+  if (isDataImageUrl(data.qr_data)) {
+    const qrUrl = await uploadDataUrlToStorage(data.qr_data, `business/${businessId}/qr`);
+    if (qrUrl) {
+      next = { ...next, qr_data: qrUrl };
+      localPatch.qr_data = qrUrl;
+      changed = true;
+    }
+  }
+  if (changed) {
+    try {
+      await db.business_settings.update(businessId, localPatch);
+    } catch {
+    }
+  }
+  return next;
+}
+
 async function processOperation(op, businessId) {
   const { operation_type, payload } = op;
 
@@ -841,7 +889,8 @@ async function processOperation(op, businessId) {
       if (payload.presentations !== undefined && !caps.productPresentations) {
         throw new Error('El servidor aún no tiene la migración de presentaciones configurables.');
       }
-      const body = await stripUnknownProductKeys(payload);
+      const mediaPayload = await resolveProductMedia(businessId, payload.id, payload);
+      const body = await stripUnknownProductKeys(mediaPayload);
       const { error } = await assertSupabase().from('products').insert(body);
       if (error) throw error;
       break;
@@ -852,7 +901,8 @@ async function processOperation(op, businessId) {
       if (updateData.presentations !== undefined && !caps.productPresentations) {
         throw new Error('El servidor aún no tiene la migración de presentaciones configurables.');
       }
-      const body = await stripUnknownProductKeys(updateData);
+      const mediaPayload = await resolveProductMedia(businessId, id, updateData);
+      const body = await stripUnknownProductKeys(mediaPayload);
       const { error } = await assertSupabase().from('products').update(body).eq('id', id);
       if (error) throw error;
       break;
@@ -1663,7 +1713,8 @@ async function processOperation(op, businessId) {
       // servidor realmente tiene (getServerCaps), en vez de reintentar N veces
       // parseando mensajes de error. Si el schema cambió a mitad de sesión se
       // refresca caps una vez y se reintenta.
-      const { business_id, ...data } = payload;
+      const { business_id, ...rawData } = payload;
+      const data = await resolveSettingsMedia(business_id || businessId, rawData);
       let body = await stripUnknownBusinessSettingsKeys(data);
       {
         const { error } = await assertSupabase()
@@ -1819,8 +1870,15 @@ async function saveSyncState(businessId, patch) {
   await db.sync_state.put({ ...cur, ...patch });
 }
 
-async function syncTodaySalesAndCash(businessId, pendingIds, { fullChangesHistory = false } = {}) {
+async function syncTodaySalesAndCash(
+  businessId,
+  pendingIds,
+  { fullChangesHistory = false, fullCashHistory = false, syncState = null } = {}
+) {
+  lastLiveSyncAt = Date.now();
   const belongsToBiz = (item) => item.business_id === businessId;
+  const state = syncState || (await db.sync_state.get(businessId)) || { business_id: businessId };
+  const cashPatch = {};
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
@@ -1855,13 +1913,19 @@ async function syncTodaySalesAndCash(businessId, pendingIds, { fullChangesHistor
   }
 
   try {
-    const deletedSales = await fetchAll((from, to) => assertSupabase()
-      .from('deleted_sales')
-      .select('id')
-      .eq('business_id', businessId)
-      .order('deleted_at', { ascending: false })
-      .order('id', { ascending: true })
-      .range(from, to));
+    const deletedWm = state.deleted_sales || null;
+    const deletedSales = await fetchAll((from, to) => {
+      let q = assertSupabase()
+        .from('deleted_sales')
+        .select('id,deleted_at')
+        .eq('business_id', businessId);
+      if (deletedWm && typeof q.gt === 'function') q = q.gt('deleted_at', deletedWm);
+      return q.order('deleted_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, to);
+    });
+    const maxDel = maxStamp(deletedSales, 'deleted_at');
+    if (maxDel) cashPatch.deleted_sales = maxDel;
     if (deletedSales.length > 0) {
       const deletedIds = new Set(
         deletedSales.map((row) => row.id).filter((id) => id && !pendingIds.has(id))
@@ -1885,14 +1949,28 @@ async function syncTodaySalesAndCash(businessId, pendingIds, { fullChangesHistor
 
   if (db.cash_arqueos) {
     try {
-      const rows = await fetchAll((from, to) => assertSupabase()
-        .from('cash_arqueos')
-        .select('*')
-        .eq('business_id', businessId)
-        .order('closed_at', { ascending: true })
-        .order('id', { ascending: true })
-        .range(from, to));
-      await safeSyncTable(db.cash_arqueos, rows, (item) => pendingIds.has(item.id), belongsToBiz);
+      const wm = !fullCashHistory ? (state.cash_arqueos || null) : null;
+      let usedIncremental = false;
+      const rows = await fetchAll((from, to) => {
+        let q = assertSupabase()
+          .from('cash_arqueos')
+          .select('*')
+          .eq('business_id', businessId);
+        if (wm && typeof q.gt === 'function') {
+          q = q.gt('closed_at', wm);
+          usedIncremental = true;
+        }
+        return q.order('closed_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to);
+      });
+      if (usedIncremental) {
+        await upsertRows(db.cash_arqueos, rows, (item) => pendingIds.has(item.id));
+      } else {
+        await safeSyncTable(db.cash_arqueos, rows, (item) => pendingIds.has(item.id), belongsToBiz);
+      }
+      const m = maxStamp(rows, 'closed_at');
+      if (m) cashPatch.cash_arqueos = m;
     } catch (err) {
       console.warn('syncEngine: no se pudieron sincronizar los arqueos de caja:', err);
     }
@@ -1900,45 +1978,74 @@ async function syncTodaySalesAndCash(businessId, pendingIds, { fullChangesHistor
 
   if (db.cash_sessions) {
     try {
-      const rows = await fetchAll((from, to) => assertSupabase()
-        .from('cash_sessions')
-        .select('*')
-        .eq('business_id', businessId)
-        .order('opened_at', { ascending: true })
-        .order('id', { ascending: true })
-        .range(from, to));
-      await safeSyncTable(db.cash_sessions, rows, (item) => pendingIds.has(item.id), belongsToBiz);
+      const wm = !fullCashHistory ? (state.cash_sessions || null) : null;
+      let usedIncremental = false;
+      const rows = await fetchAll((from, to) => {
+        let q = assertSupabase()
+          .from('cash_sessions')
+          .select('*')
+          .eq('business_id', businessId);
+        if (wm && typeof q.gt === 'function') {
+          q = q.gt('updated_at', wm);
+          usedIncremental = true;
+        }
+        return q.order('opened_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to);
+      });
+      if (usedIncremental) {
+        await upsertRows(db.cash_sessions, rows, (item) => pendingIds.has(item.id));
+      } else {
+        await safeSyncTable(db.cash_sessions, rows, (item) => pendingIds.has(item.id), belongsToBiz);
+      }
+      const m = maxStamp(rows, 'updated_at');
+      if (m) cashPatch.cash_sessions = m;
     } catch (err) {
       console.warn('syncEngine: no se pudieron sincronizar las sesiones de caja:', err);
     }
   }
 
   try {
+    const wm = !fullChangesHistory ? (state.sale_changes || null) : null;
     const since = new Date();
     if (fullChangesHistory) {
       since.setDate(since.getDate() - 365);
     } else {
       since.setHours(0, 0, 0, 0);
     }
-    const changes = await fetchAll((from, to) => assertSupabase()
-      .from('sale_changes').select('*').eq('business_id', businessId)
-      .gte('created_at', since.toISOString())
-      .order('created_at', { ascending: true })
-      .order('id', { ascending: true })
-      .range(from, to));
+    const changes = await fetchAll((from, to) => {
+      let q = assertSupabase()
+        .from('sale_changes').select('*').eq('business_id', businessId);
+      if (wm && typeof q.gt === 'function') {
+        q = q.gt('created_at', wm);
+      } else {
+        q = q.gte('created_at', since.toISOString());
+      }
+      return q.order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to);
+    });
     const normalized = changes.map((change) => ({ ...change, sync_status: 'confirmed' }));
     await upsertRows(db.sale_changes, normalized);
+    const m = maxStamp(changes, 'created_at');
+    if (m) cashPatch.sale_changes = m;
   } catch (err) {
     console.warn('syncEngine: no se pudo sincronizar la bitácora de pedidos:', err);
   }
+
+  if (!syncState && Object.keys(cashPatch).length > 0) {
+    await saveSyncState(businessId, cashPatch);
+  }
+  return cashPatch;
 }
 
 async function runLiveSalesSync(businessId) {
   if (!businessId || !isSupabaseConfigured) return;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
   try {
+    lastLiveSyncAt = Date.now();
     const pendingIds = await getLivePendingRecordIds();
-    await syncTodaySalesAndCash(businessId, pendingIds, { fullChangesHistory: false });
+    await syncTodaySalesAndCash(businessId, pendingIds, { fullChangesHistory: false, fullCashHistory: false });
     emitCacheSynced(businessId, false);
   } catch (err) {
     console.warn('syncEngine: fallo en sincronización en vivo de ventas:', err?.message || err);
@@ -1985,6 +2092,7 @@ export function subscribeBusinessRealtime(businessId) {
 
   const filter = `business_id=eq.${businessId}`;
   const onChange = () => scheduleLiveSalesSync(businessId, 180);
+  realtimeSubscribed = false;
   const channel = client
     .channel(`business-live-${businessId}`)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'sales', filter }, onChange)
@@ -1992,9 +2100,12 @@ export function subscribeBusinessRealtime(businessId) {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'cash_sessions', filter }, onChange)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'cash_arqueos', filter }, onChange)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'deleted_sales', filter }, onChange)
-    .subscribe();
+    .subscribe((status) => {
+      realtimeSubscribed = status === 'SUBSCRIBED';
+    });
 
   return () => {
+    realtimeSubscribed = false;
     if (liveSalesTimer) {
       clearTimeout(liveSalesTimer);
       liveSalesTimer = null;
@@ -2006,9 +2117,57 @@ export function subscribeBusinessRealtime(businessId) {
   };
 }
 
-export async function syncCacheFromServer(businessId) {
+async function migrateLegacyMediaBatch(businessId, pendingIds, pendingOps) {
+  try {
+    if (db.products) {
+      const localProducts = await db.products.where('business_id').equals(businessId).toArray();
+      const candidates = localProducts
+        .filter((p) => p?.id && !pendingIds.has(p.id) && isDataImageUrl(p.image_url))
+        .slice(0, 3);
+      for (const product of candidates) {
+        const url = await uploadDataUrlToStorage(product.image_url, `products/${businessId}/${product.id}`);
+        if (!url) continue;
+        const { error } = await assertSupabase()
+          .from('products')
+          .update({ image_url: url })
+          .eq('id', product.id);
+        if (!error) {
+          await db.products.update(product.id, { image_url: url });
+        }
+      }
+    }
+
+    const isSettingsPending = pendingOps.some((op) => op.operation_type === 'SAVE_BUSINESS_SETTINGS');
+    if (db.business_settings && !isSettingsPending) {
+      const currentSettings = await db.business_settings.get(businessId);
+      if (currentSettings && (isDataImageUrl(currentSettings.logo_data) || isDataImageUrl(currentSettings.qr_data))) {
+        const patch = {};
+        if (isDataImageUrl(currentSettings.logo_data)) {
+          const logoUrl = await uploadDataUrlToStorage(currentSettings.logo_data, `business/${businessId}/logo`);
+          if (logoUrl) patch.logo_data = logoUrl;
+        }
+        if (isDataImageUrl(currentSettings.qr_data)) {
+          const qrUrl = await uploadDataUrlToStorage(currentSettings.qr_data, `business/${businessId}/qr`);
+          if (qrUrl) patch.qr_data = qrUrl;
+        }
+        if (Object.keys(patch).length > 0) {
+          const { error } = await assertSupabase()
+            .from('business_settings')
+            .update(patch)
+            .eq('business_id', businessId);
+          if (!error) {
+            await db.business_settings.update(businessId, patch);
+          }
+        }
+      }
+    }
+  } catch {
+  }
+}
+
+export async function syncCacheFromServer(businessId, { skipOnlineCheck = false } = {}) {
   if (!businessId) return;
-  const isOnline = await checkOnlineStatus();
+  const isOnline = skipOnlineCheck ? true : await checkOnlineStatus();
   if (!isOnline) return;
 
   try {
@@ -2292,48 +2451,122 @@ export async function syncCacheFromServer(businessId) {
       }
     }
 
-    // ── TRANSFERS: últimos 200 (barato, se baja en cada ciclo). ──
     if (caps.branchTables !== false) {
       try {
-        const { data: trs, error: trsErr } = await assertSupabase()
-          .from('transfers').select('*').eq('business_id', businessId)
-          .order('created_at', { ascending: false }).limit(200);
-        if (trsErr) {
-          console.warn('syncEngine: no se pudo sincronizar transfers:', trsErr);
-        } else if (trs) {
-          await safeSyncTable(db.transfers, trs, (item) => pendingIds.has(item.id), belongsToBiz);
+        const wm = !fullDue ? (state.transfers || null) : null;
+        if (wm) {
+          let q = assertSupabase()
+            .from('transfers').select('*').eq('business_id', businessId);
+          if (typeof q.gt === 'function') {
+            q = q.gt('created_at', wm);
+            const { data: trs, error: trsErr } = await q.order('created_at', { ascending: true }).limit(200);
+            if (trsErr) {
+              console.warn('syncEngine: no se pudo sincronizar transfers:', trsErr);
+            } else if (trs) {
+              await upsertRows(db.transfers, trs, (item) => pendingIds.has(item.id));
+              const m = maxStamp(trs, 'created_at');
+              if (m) stampPatch.transfers = m;
+            }
+          }
+        } else {
+          const { data: trs, error: trsErr } = await assertSupabase()
+            .from('transfers').select('*').eq('business_id', businessId)
+            .order('created_at', { ascending: false }).limit(200);
+          if (trsErr) {
+            console.warn('syncEngine: no se pudo sincronizar transfers:', trsErr);
+          } else if (trs) {
+            await safeSyncTable(db.transfers, trs, (item) => pendingIds.has(item.id), belongsToBiz);
+            const m = maxStamp(trs, 'created_at');
+            if (m) stampPatch.transfers = m;
+          }
         }
       } catch (e) {
         console.warn('syncEngine: sin tablas de Fase 2 (transfers):', e?.message || e);
       }
     }
 
-    await syncTodaySalesAndCash(businessId, pendingIds, { fullChangesHistory: true });
+    const cashStampPatch = await syncTodaySalesAndCash(businessId, pendingIds, {
+      fullChangesHistory: fullDue,
+      fullCashHistory: fullDue,
+      syncState: state,
+    });
+    Object.assign(stampPatch, cashStampPatch);
 
     if (db.local_cashiers) {
       try {
-        const rows = await fetchAll((from, to) => assertSupabase()
-          .from('local_cashiers')
-          .select('*')
-          .eq('business_id', businessId)
-          .order('updated_at', { ascending: true })
-          .order('id', { ascending: true })
-          .range(from, to));
-        await safeSyncTable(db.local_cashiers, rows, (item) => pendingIds.has(item.id), belongsToBiz);
+        const wm = !fullDue ? (state.local_cashiers || null) : null;
+        let usedIncremental = false;
+        const rows = await fetchAll((from, to) => {
+          let q = assertSupabase()
+            .from('local_cashiers')
+            .select('*')
+            .eq('business_id', businessId);
+          if (wm && typeof q.gt === 'function') {
+            q = q.gt('updated_at', wm);
+            usedIncremental = true;
+          }
+          return q.order('updated_at', { ascending: true })
+            .order('id', { ascending: true })
+            .range(from, to);
+        });
+        if (usedIncremental) {
+          await upsertRows(db.local_cashiers, rows, (item) => pendingIds.has(item.id));
+        } else {
+          await safeSyncTable(db.local_cashiers, rows, (item) => pendingIds.has(item.id), belongsToBiz);
+        }
+        const m = maxStamp(rows, 'updated_at');
+        if (m) stampPatch.local_cashiers = m;
       } catch (err) {
         console.warn('syncEngine: no se pudieron sincronizar los cajeros locales:', err);
       }
     }
 
-    const { data: settingsData, error: settingsErr } = await assertSupabase()
-      .from('business_settings')
-      .select('*')
-      .eq('business_id', businessId)
-      .maybeSingle();
+    const localSettings = db.business_settings ? await db.business_settings.get(businessId) : null;
+    const settingsWm = state.business_settings || localSettings?.updated_at || null;
+    const canIncrementalSettings = !!(localSettings?._fullySynced && settingsWm);
+    let settingsData = null;
+    let settingsErr = null;
+
+    if (canIncrementalSettings) {
+      let sq = assertSupabase()
+        .from('business_settings')
+        .select('*')
+        .eq('business_id', businessId);
+      if (typeof sq.gt === 'function') sq = sq.gt('updated_at', settingsWm);
+      ({ data: settingsData, error: settingsErr } = await sq.maybeSingle());
+
+      if (!settingsErr && !settingsData && fullDue) {
+        const { data: metaRow, error: metaErr } = await assertSupabase()
+          .from('business_settings')
+          .select('updated_at,sector_config')
+          .eq('business_id', businessId)
+          .maybeSingle();
+        if (!metaErr && metaRow) {
+          const localSector = JSON.stringify(localSettings.sector_config || {});
+          const remoteSector = JSON.stringify(metaRow.sector_config || {});
+          if (metaRow.updated_at !== localSettings.updated_at || localSector !== remoteSector) {
+            ({ data: settingsData, error: settingsErr } = await assertSupabase()
+              .from('business_settings')
+              .select('*')
+              .eq('business_id', businessId)
+              .maybeSingle());
+          }
+        }
+      }
+    } else {
+      ({ data: settingsData, error: settingsErr } = await assertSupabase()
+        .from('business_settings')
+        .select('*')
+        .eq('business_id', businessId)
+        .maybeSingle());
+    }
 
     if (settingsErr) {
       console.warn('syncEngine: no se pudo sincronizar business_settings:', settingsErr);
     } else if (settingsData) {
+      if (settingsData.updated_at) {
+        stampPatch.business_settings = settingsData.updated_at;
+      }
       const resetToken = settingsData.sector_config?.dataResetAt || settingsData.sector_config?.data_reset_at;
       if (resetToken && await applyLocalDataReset(businessId, resetToken)) {
         if (typeof window !== 'undefined') window.location.reload();
@@ -2402,6 +2635,7 @@ export async function syncCacheFromServer(businessId) {
           console.warn('syncEngine: reconciliación de insumos falló:', err);
         }
       }
+      await migrateLegacyMediaBatch(businessId, pendingIds, pendingOps);
       stampPatch.full_at = new Date().toISOString();
     }
 
