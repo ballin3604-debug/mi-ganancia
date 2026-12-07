@@ -27,7 +27,7 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
     expect(isOrderServiceLabel('Cliente Ocasional')).toBe(false);
   });
 
-  it('oculta Consumo en Caja, omite QR en reimpresión y quita Cocina y Usuario en cocina', () => {
+  it('muestra Consumo en Caja, omite QR en reimpresión y quita Cocina y Usuario en cocina', () => {
     const restaurantSettings = {
       sector_config: { features: { dishes: true } },
       qrData: 'data:image/png;base64,QR_COBRO',
@@ -52,7 +52,7 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
       items,
       saleNumber: 12,
     });
-    expect(customerLines.some((l) => l.left === 'Consumo:')).toBe(false);
+    expect(customerLines.some((l) => l.left === 'Consumo:' && l.right === 'Mesa · Patio Bar')).toBe(true);
     expect(customerLines.some((l) => l.left === 'Cliente:' && l.right === 'Carlos Eduardo Rodriguez Quispe')).toBe(true);
     expect(customerLines.some((l) => l.left === 'CI/NIT:' && l.right === '7894561')).toBe(true);
     expect(customerLines.some((l) => l.left === '1 x ALITAS CRSPY' && l.right === '37.00')).toBe(true);
@@ -101,7 +101,7 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
 
     expect(jobs).toHaveLength(1);
     const texts = jobs[0].lines.map((l) => l.text || `${l.left || ''}${l.right || ''}`);
-    expect(texts.some((t) => t.includes('Consumo:'))).toBe(false);
+    expect(texts.some((t) => t.includes('Consumo:Mesa · Sala Comedor'))).toBe(true);
     expect(texts.some((t) => /COCINA|Usuario:/i.test(t))).toBe(false);
     expect(jobs[0].lines.some((l) => l.left === 'Lucía' && l.right === 'SALA COMEDOR')).toBe(true);
     expect(texts.some((t) => t.includes('CI/NIT:'))).toBe(false);

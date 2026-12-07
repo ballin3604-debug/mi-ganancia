@@ -1324,6 +1324,14 @@ async function processOperation(op, businessId) {
         p_actor: payload.actor || null,
       });
       if (error) throw error;
+      if (payload.client_name) {
+        const { error: serviceError } = await assertSupabase().rpc('actualizar_consumo_venta', {
+          p_sale_id: payload.sale_id,
+          p_business_id: businessId,
+          p_client_name: payload.client_name,
+        });
+        if (serviceError) throw serviceError;
+      }
       try {
         await db.sales.update(payload.sale_id, { sync_status: 'confirmed' });
         const eventIds = (payload.events || []).map((event) => event.id).filter(Boolean);

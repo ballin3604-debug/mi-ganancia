@@ -11,6 +11,7 @@ import { getPrintAgentConfig, printSaleTickets } from '../services/printAgent';
 import { AppIcon } from '../components/icons';
 import { canModifySaleByRole } from '../utils/saleWindow';
 import { restaurantTotalLine } from '../utils/receiptTotals';
+import { parseOrderService } from '../utils/orderService';
 import { resolveReceiptHeaderBrand } from '../utils/receiptBranding';
 
 function getPaymentMethodShort(method) {
@@ -115,6 +116,7 @@ export default function ReceiptView() {
   const isRestaurantReceipt = !!sectorConfig?.features?.dishes;
   const isWholesaleSector = !!sectorConfig?.features?.wholesale;
   const isProformaSale = isSaleProforma(sale, { isWholesaleSector });
+  const parsedService = isRestaurantReceipt ? parseOrderService(sale.clientName || sale.client_name) : null;
 
   async function handlePrint() {
     if (isProformaSale) {
@@ -329,6 +331,21 @@ export default function ReceiptView() {
         </div>
 
         <div className="border-t border-dashed border-[var(--mg-border-hover)] my-2.5" />
+
+        {parsedService ? (
+          <div className="mb-2 space-y-1">
+            <div className="flex items-start justify-between gap-2 font-bold">
+              <span>Consumo:</span>
+              <span className="text-right">{parsedService.serviceLabel}</span>
+            </div>
+            {parsedService.customerName ? (
+              <div className="flex items-start justify-between gap-2">
+                <span>Cliente:</span>
+                <span className="text-right">{parsedService.customerName}</span>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
         {items.length === 0 ? (
           <p className="text-center text-[var(--mg-text-faint)] py-3">Sin detalle registrado</p>

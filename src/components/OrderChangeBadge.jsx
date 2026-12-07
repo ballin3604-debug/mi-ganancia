@@ -36,6 +36,13 @@ export const ORDER_CHANGE_META = {
     tone: 'warning',
     className: 'border-[var(--mg-warning-border)] bg-[var(--mg-warning-bg)] text-[var(--mg-warning-text)]',
   },
+  service_changed: {
+    label: 'Consumo actualizado',
+    short: 'Consumo',
+    icon: 'restaurante',
+    tone: 'neutral',
+    className: 'border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]',
+  },
   sale_edited: {
     label: 'Pedido editado',
     short: 'Editado',

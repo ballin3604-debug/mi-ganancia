@@ -197,6 +197,42 @@ describe('sales offline flow', () => {
     expect(op.payload.items[0].quantity).toBe(3);
   });
 
+  it('updateSale cambia el consumo del pedido sin modificar los productos', async () => {
+    const businessId = generateUUID();
+    const userId = generateUUID();
+    const product = makeProduct({ business_id: businessId });
+    await db.products.add(product);
+
+    const saleId = await registerSale(
+      businessId, userId, [makeCartItem(product, 1)],
+      'Mesa · Patio Bar — Juan Pérez', '', 'cash', 'Cajera', {}
+    );
+    const [item] = await getSaleItems(businessId, saleId);
+
+    const result = await updateSale(businessId, userId, saleId, [item], {
+      service: { mode: 'para_llevar' },
+      reason: 'El cliente decidió llevar',
+    });
+
+    expect(result.totalAfter).toBe(10);
+
+    const sale = await getSaleById(businessId, saleId);
+    expect(sale.client_name).toBe('Para llevar — Juan Pérez');
+    expect(sale.total).toBe(10);
+    expect((await db.products.get(product.id)).stock).toBe(99);
+
+    const changes = await getSaleChangesAll(businessId);
+    expect(changes).toHaveLength(1);
+    expect(changes[0].eventType).toBe('service_changed');
+    expect(changes[0].productName).toBe('Para llevar — Juan Pérez');
+    expect(changes[0].reason).toBe('El cliente decidió llevar');
+
+    const pending = await getPendingOperations(businessId, 'pending');
+    const op = pending.find((entry) => entry.operation_type === 'UPDATE_SALE');
+    expect(op).toBeDefined();
+    expect(op.payload.client_name).toBe('Para llevar — Juan Pérez');
+  });
+
   it('updateSale agrega y retira productos con eventos separados', async () => {
     const businessId = generateUUID();
     const userId = generateUUID();

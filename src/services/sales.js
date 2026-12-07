@@ -13,6 +13,7 @@ import { notifyIncomeChanges } from './expenses';
 import { notifyBranchStock } from './branchStock';
 import { calculateBaseQuantity, validateSellSelection } from '../utils/presentations';
 import { canModifySaleByRole } from '../utils/saleWindow';
+import { formatOrderServiceLabel, parseOrderService } from '../utils/orderService';
 
 function mapSale(s) {
   if (!s) return s;
@@ -20,6 +21,8 @@ function mapSale(s) {
     ...s,
     paymentMethod: s.payment_method,
     sellerName: s.seller_name || s.sellerName || '',
+    clientName: s.client_name || s.clientName || '',
+    clientNit: s.client_nit || s.clientNit || '',
     createdBy: s.created_by || s.createdBy || null,
     itemCount: s.item_count,
     montoEfectivo: s.monto_efectivo,
@@ -569,6 +572,31 @@ export async function updateSale(businessId, userId, saleId, lines, options = {}
     const totalBefore = Number(sale.total || 0);
     const totalAfter = normalized.reduce((sum, line) => sum + line.quantity * line.price, 0);
     const itemCount = normalized.reduce((sum, line) => sum + lineBaseQty(line), 0);
+    const currentClientName = String(sale.client_name || sale.clientName || '').trim();
+    let nextClientName = '';
+
+    if (options.service && typeof options.service === 'object') {
+      const mode = options.service.mode === 'mesa'
+        ? 'mesa'
+        : options.service.mode === 'para_llevar' ? 'para_llevar' : '';
+      const area = mode === 'mesa' ? String(options.service.area || '') : '';
+      if (!mode) {
+        throw new Error('Elige si el pedido es para llevar o para mesa.');
+      }
+      if (mode === 'mesa' && !['sala_comedor', 'patio_bar'].includes(area)) {
+        throw new Error('Elige la zona de mesa: Sala Comedor o Patio Bar.');
+      }
+      const parsedCurrent = parseOrderService(currentClientName);
+      const customerName = parsedCurrent?.customerName
+        || (currentClientName && currentClientName.toUpperCase() !== 'S/N' && currentClientName.toLowerCase() !== 'consumidor final'
+          ? currentClientName
+          : '');
+      const label = formatOrderServiceLabel(mode, area, customerName);
+      if (label && label !== currentClientName) {
+        nextClientName = label;
+      }
+    }
+
     const changes = [];
 
     for (const oldItem of existing) {
@@ -630,6 +658,15 @@ export async function updateSale(businessId, userId, saleId, lines, options = {}
       }
     }
 
+    if (nextClientName) {
+      changes.push(buildOrderChange({
+        businessId, saleId, eventType: 'service_changed',
+        line: { productName: nextClientName },
+        amountDelta: 0,
+        totalBefore, totalAfter, reason, userId, branchId: saleBranchId, now,
+      }));
+    }
+
     if (changes.length === 0) {
       throw new Error('No hiciste ningún cambio en el pedido.');
     }
@@ -639,6 +676,7 @@ export async function updateSale(businessId, userId, saleId, lines, options = {}
       item_count: Math.round(itemCount),
       status: 'completed',
       updated_at: now,
+      ...(nextClientName ? { client_name: nextClientName } : {}),
     });
 
     for (const change of changes) {
@@ -656,10 +694,11 @@ export async function updateSale(businessId, userId, saleId, lines, options = {}
       actor: userId || null,
       branch_id: saleBranchId,
       affected_product_ids: [...allProductIds],
+      ...(nextClientName ? { client_name: nextClientName } : {}),
     }, businessId, { userId, branchId: saleBranchId, origin: 'offline' });
     await db.pending_operations.add(outboxOp);
 
-    result = { totalBefore, totalAfter, changes };
+    result = { totalBefore, totalAfter, changes, clientName: nextClientName || currentClientName };
   });
 
   notifySaleChanges(businessId);

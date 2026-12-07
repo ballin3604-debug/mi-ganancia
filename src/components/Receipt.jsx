@@ -205,9 +205,12 @@ function buildThermalHtml(ctx) {
   ` : isRestaurant && isOrderServiceLabel(clientName) ? (() => {
     const parsedService = parseOrderService(clientName);
     const hasNit = clientNit && String(clientNit).trim() !== '' && String(clientNit).trim() !== '0';
-    if (!parsedService?.customerName && !hasNit) return '';
     return `
   <div class="separator"></div>
+  <div class="info-row">
+    <span>Consumo:</span>
+    <span class="info-val">${escapeHtml(parsedService?.serviceLabel || '')}</span>
+  </div>
   ${parsedService?.customerName ? `
   <div class="info-row">
     <span>Cliente:</span>
@@ -615,6 +618,14 @@ function buildSheetHtml(ctx) {
               ? (parseOrderService(clientName)?.customerName || 'Consumidor Final')
               : (clientName || 'S/N')))}</span>
         </div>
+        ${!isPurchase && isRestaurant && isOrderServiceLabel(clientName) ? (() => {
+          const parsedService = parseOrderService(clientName);
+          return `
+        <div class="linea-dato">
+          <span class="rotulo">Consumo:</span>
+          <span class="relleno">${escapeHtml(parsedService?.serviceLabel || '')}</span>
+        </div>`;
+        })() : ''}
         <div class="linea-dato">
           <span class="rotulo">${isPurchase ? 'Registró:' : 'CI / NIT:'}</span>
           <span class="relleno">${escapeHtml(isPurchase ? (sellerName || '—') : (clientNit || '—'))}</span>

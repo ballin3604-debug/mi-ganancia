@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AppIcon } from './icons';
 import { formatBs } from '../utils/currency';
 import { getSellOptions, presShortLabel } from '../utils/presentations';
+import { MESA_AREA_OPTIONS, ORDER_SERVICE_OPTIONS, parseOrderService } from '../utils/orderService';
 import { generateUUID } from '../services/localDb';
 
 function toDate(value) {
@@ -55,6 +56,7 @@ export default function OrderEditModal({
   error = '',
   initialCancel = false,
   modificationLocked = false,
+  restaurantMode = false,
   onClose,
   onSave,
   onCancelOrder,
@@ -66,10 +68,18 @@ export default function OrderEditModal({
   const [cancelReason, setCancelReason] = useState('');
   const [restock, setRestock] = useState(true);
   const [localError, setLocalError] = useState('');
+  const [serviceMode, setServiceMode] = useState('');
+  const [serviceArea, setServiceArea] = useState('');
 
   useEffect(() => {
     setLines(items);
   }, [items]);
+
+  useEffect(() => {
+    const parsed = parseOrderService(sale?.clientName || sale?.client_name);
+    setServiceMode(parsed?.mode || '');
+    setServiceArea(parsed?.area || '');
+  }, [sale?.id, sale?.clientName, sale?.client_name]);
 
   useEffect(() => {
     setCancelMode(initialCancel);
@@ -200,7 +210,23 @@ export default function OrderEditModal({
       setLocalError('El pedido necesita al menos un producto. Si quieres anularlo, usa “Cancelar pedido”.');
       return;
     }
-    onSave(lines, reason.trim());
+    if (restaurantMode) {
+      if (!serviceMode) {
+        setLocalError('Elige si el pedido es para llevar o para mesa.');
+        return;
+      }
+      if (serviceMode === 'mesa' && !serviceArea) {
+        setLocalError('Elige la zona de mesa: Sala Comedor o Patio Bar.');
+        return;
+      }
+    }
+    onSave(
+      lines,
+      reason.trim(),
+      restaurantMode
+        ? { mode: serviceMode, area: serviceMode === 'mesa' ? serviceArea : '' }
+        : null
+    );
   }
 
   function handleCancel() {
@@ -420,6 +446,67 @@ export default function OrderEditModal({
                 </div>
               ) : (
                 <>
+                  {restaurantMode ? (
+                    <div className="mb-4 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-3">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Consumo del pedido</p>
+                      <p className="mt-0.5 text-[11px] font-semibold text-[var(--mg-text-secondary)]">
+                        Elige dónde se sirve o si es para llevar. Sale impreso en el ticket.
+                      </p>
+                      <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-1" role="radiogroup" aria-label="Tipo de pedido">
+                        {ORDER_SERVICE_OPTIONS.map((option) => {
+                          const selected = serviceMode === option.id;
+                          return (
+                            <button
+                              key={option.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={selected}
+                              onClick={() => {
+                                setLocalError('');
+                                setServiceMode(option.id);
+                                if (option.id !== 'mesa') setServiceArea('');
+                              }}
+                              className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold transition-all ${
+                                selected
+                                  ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-sm'
+                                  : 'text-[var(--mg-text-secondary)] hover:bg-[var(--mg-bg-surface)]'
+                              }`}
+                            >
+                              <AppIcon name={option.icon} size={14} color={selected ? 'var(--mg-brand-contrast)' : undefined} />
+                              {option.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {serviceMode === 'mesa' ? (
+                        <div className="mt-1.5 grid grid-cols-2 gap-1 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-1" role="radiogroup" aria-label="Zona de mesa">
+                          {MESA_AREA_OPTIONS.map((area) => {
+                            const selected = serviceArea === area.id;
+                            return (
+                              <button
+                                key={area.id}
+                                type="button"
+                                role="radio"
+                                aria-checked={selected}
+                                onClick={() => {
+                                  setLocalError('');
+                                  setServiceArea(area.id);
+                                }}
+                                className={`flex min-h-[34px] items-center justify-center rounded-lg px-2 text-xs font-bold transition-all ${
+                                  selected
+                                    ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-sm'
+                                    : 'text-[var(--mg-text-secondary)] hover:bg-[var(--mg-bg-surface)]'
+                                }`}
+                              >
+                                {area.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+
                   <div className="space-y-2">
                     {lines.length === 0 ? (
                       <div className="rounded-2xl border border-dashed border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-6 text-center">

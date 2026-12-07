@@ -37,8 +37,8 @@ describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
     expect(cajaHtml).toBeTruthy();
     expect(cocinaHtml).toBeTruthy();
 
-    expect(cajaHtml).not.toContain('Consumo:');
-    expect(cajaHtml).not.toContain('Mesa · Patio Bar');
+    expect(cajaHtml).toContain('Consumo:');
+    expect(cajaHtml).toContain('Mesa · Patio Bar');
     expect(cajaHtml).toContain('Cajero:');
     expect(cajaHtml).toContain('Alan Rodriguez');
     expect(cajaHtml).toContain('Fabricio Alexander Mendoza');
@@ -90,8 +90,8 @@ describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
     const [cajaSala, cocinaSala] = firstPrintWithQr.split('<div class="cut-separator">');
     expect(cajaSala).toContain('QR_ACTIVO');
     expect(cajaSala).toContain('ESCANEA PARA PAGAR');
-    expect(cajaSala).not.toContain('Consumo:');
-    expect(cajaSala).not.toContain('Sala Comedor');
+    expect(cajaSala).toContain('Consumo:');
+    expect(cajaSala).toContain('Sala Comedor');
     expect(cajaSala).toContain('CI / NIT:');
     expect(cajaSala).toContain('7894561');
     expect(cocinaSala).toContain('<p class="kitchen-client-big">Sofía</p>');

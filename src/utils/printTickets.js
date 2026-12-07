@@ -101,6 +101,9 @@ export function buildCustomerTicket({
     right: `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()} ${date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}`,
   });
   const parsedService = parseOrderService(clientName);
+  if (isRestaurant && parsedService) {
+    lines.push({ type: 'row', left: 'Consumo:', right: parsedService.serviceLabel, bold: true });
+  }
   if (sellerName) lines.push({ type: 'row', left: 'Cajero:', right: sellerName });
   if (isRestaurant && parsedService) {
     if (parsedService.customerName) {

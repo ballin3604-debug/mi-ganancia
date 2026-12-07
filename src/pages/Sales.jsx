@@ -605,7 +605,7 @@ export default function Sales() {
     .filter((change) => change.eventType === 'sale_cancelled')
     .map((change) => change.saleId || change.sale_id)), [orderChanges]);
   const editedOrderIds = useMemo(() => new Set(orderChanges
-    .filter((change) => ['item_added', 'item_removed', 'qty_increased', 'qty_decreased'].includes(change.eventType))
+    .filter((change) => ['item_added', 'item_removed', 'qty_increased', 'qty_decreased', 'service_changed'].includes(change.eventType))
     .map((change) => change.saleId || change.sale_id)), [orderChanges]);
   const orderFilteredSalesReport = useMemo(() => scopedSalesReport.filter((sale) => {
     const cancelled = sale.status === 'cancelled' || sale.status === 'voided' || cancelledOrderIds.has(sale.id);
@@ -728,7 +728,7 @@ export default function Sales() {
       .filter((change) => change.eventType === 'sale_cancelled')
       .map((change) => change.saleId));
     const editedIds = new Set(orderChanges
-      .filter((change) => ['item_added', 'item_removed', 'qty_increased', 'qty_decreased'].includes(change.eventType))
+      .filter((change) => ['item_added', 'item_removed', 'qty_increased', 'qty_decreased', 'service_changed'].includes(change.eventType))
       .map((change) => change.saleId));
     const cancelled = ordersInReportRange.filter((sale) => (
       sale.status === 'cancelled' || sale.status === 'voided' || cancelledIds.has(sale.id)
@@ -772,6 +772,9 @@ export default function Sales() {
     else if (change.eventType === 'item_removed') detail = `Se retiró ${before ?? 1}`;
     else if (change.eventType === 'qty_increased' || change.eventType === 'qty_decreased') {
       detail = `${before ?? 0} → ${after ?? 0}`;
+    }
+    else if (change.eventType === 'service_changed') {
+      detail = `Ahora: ${change.productName || 'sin definir'}`;
     }
     return {
       rowKey: change.id,
@@ -1644,7 +1647,7 @@ export default function Sales() {
     setEditCancelMode(false);
   }
 
-  async function handleSaveOrder(lines, reason) {
+  async function handleSaveOrder(lines, reason, service) {
     if (!editingOrder) return;
     if (!canModifySaleByRole(editingOrder, role)) {
       setEditError('Pasaron más de 30 minutos desde el pedido. Solo el dueño puede modificarlo.');
@@ -1653,7 +1656,7 @@ export default function Sales() {
     setEditSaving(true);
     setEditError('');
     try {
-      const result = await updateSale(businessId, user?.uid, editingOrder.id, lines, { reason, userRole: role });
+      const result = await updateSale(businessId, user?.uid, editingOrder.id, lines, { reason, userRole: role, service });
       const number = saleNumberById[editingOrder.id];
       setOrderFlash({
         tone: 'success',
@@ -3954,6 +3957,7 @@ export default function Sales() {
           error={editError}
           initialCancel={editCancelMode}
           modificationLocked={!canModifySaleByRole(editingOrder, role, nowTick)}
+          restaurantMode={isRestaurantMode}
           onClose={closeOrderEditor}
           onSave={handleSaveOrder}
           onCancelOrder={handleCancelOrder}
