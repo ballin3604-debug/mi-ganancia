@@ -70,8 +70,9 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
     expect(kitchenLines[1]).toMatchObject({ type: 'text', text: 'MESA', align: 'center', bold: true, big: true });
     expect(kitchenLines[2]).toMatchObject({ type: 'text', text: 'PATIO BAR', align: 'center', bold: true, big: true });
     expect(kitchenLines[3]).toMatchObject({ type: 'text', text: 'Carlos Eduardo Rodriguez Quispe', align: 'center', bold: true, big: true });
-    expect(kitchenLines[4]).toMatchObject({ type: 'text', align: 'center' });
-    expect(String(kitchenLines[4].text)).toContain('Pedido #0012');
+    expect(kitchenLines[4]).toMatchObject({ type: 'feed', lines: 1 });
+    expect(kitchenLines[5]).toMatchObject({ type: 'text', align: 'center' });
+    expect(String(kitchenLines[5].text)).toContain('Pedido #0012');
     expect(texts.some((t) => t.includes('1 x ALITAS CRSPY'))).toBe(true);
     expect(texts.some((t) => t.includes('· Plato') || t.includes('Plato'))).toBe(false);
   });

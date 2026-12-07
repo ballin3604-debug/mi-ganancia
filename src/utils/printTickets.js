@@ -230,6 +230,7 @@ export function buildKitchenTicket({
     lines.push({ type: 'text', text: ' ', align: 'center' });
   }
 
+  lines.push({ type: 'feed', lines: 1 });
   lines.push({
     type: 'text',
     text: `Pedido ${order} · ${date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}`,
@@ -239,7 +240,7 @@ export function buildKitchenTicket({
   lines.push({ type: 'divider' });
 
   cleanItems.forEach((item) => {
-    lines.push({ type: 'text', text: `${item.quantity} x ${item.name}`, align: 'center', bold: true, big: true });
+    lines.push({ type: 'text', text: `${item.quantity} x ${item.name}`, align: 'left', bold: true, big: true });
     lines.push({ type: 'feed', lines: 1 });
   });
 

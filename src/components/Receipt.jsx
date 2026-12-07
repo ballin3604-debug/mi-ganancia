@@ -184,9 +184,9 @@ function buildThermalHtml(ctx) {
       margin: 0 0 1.2mm 0;
     }
     .kitchen-head-line--empty { min-height: 4mm; margin: 0; }
-    .kitchen-meta { font-size: 10.5px; font-weight: 700; margin-top: 1.5mm; text-align: left; line-height: 1.3; }
+    .kitchen-meta { font-size: 10.5px; font-weight: 700; margin-top: 3mm; text-align: left; line-height: 1.3; }
     .kitchen-meta--center { text-align: center; }
-    .kitchen-items { text-align: center; margin-top: 1mm; }
+    .kitchen-items { text-align: left; margin-top: 1mm; }
     .kitchen-item { margin-bottom: 4mm; }
     .kitchen-item-main {
       font-size: 17px;
