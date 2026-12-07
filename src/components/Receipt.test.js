@@ -56,16 +56,22 @@ describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
     expect(cocinaHtml).not.toMatch(/cocina|usuario|Alan Rodriguez/i);
     expect(cocinaHtml).toContain('class="kitchen-top-row"');
     expect(cocinaHtml).toContain('<p class="kitchen-client-big">Fabricio Alexander Mendoza</p>');
+    expect(cocinaHtml).toContain('<p class="kitchen-zone-mesa">MESA</p>');
     expect(cocinaHtml).toContain('<p class="kitchen-zone-right">PATIO BAR</p>');
     expect(cocinaHtml).toContain('PEDIDO #0020');
-    expect(cocinaHtml).toContain('1 x AMERICANA · Plato');
-    expect(cocinaHtml).toContain('2 x ALITAS CRSPY · 12 PIEZAS');
+    expect(cocinaHtml).toContain('1 x AMERICANA');
+    expect(cocinaHtml).toContain('2 x ALITAS CRSPY');
+    expect(cocinaHtml).not.toContain('· Plato');
+    expect(cocinaHtml).not.toContain('12 PIEZAS');
+    expect(cocinaHtml).not.toContain('kitchen-item-sub');
 
     const clientPos = cocinaHtml.indexOf('Fabricio Alexander Mendoza');
+    const mesaPos = cocinaHtml.indexOf('>MESA<');
     const zonePos = cocinaHtml.indexOf('PATIO BAR');
     const orderPos = cocinaHtml.indexOf('PEDIDO #0020');
     expect(clientPos).toBeGreaterThan(-1);
-    expect(zonePos).toBeGreaterThan(clientPos);
+    expect(mesaPos).toBeGreaterThan(clientPos);
+    expect(zonePos).toBeGreaterThan(mesaPos);
     expect(orderPos).toBeGreaterThan(zonePos);
 
     expect(cocinaHtml).not.toMatch(/Total:|Subtotal|Descuento|Efectivo|GRACIAS|Mi Ganancia|40\.00|24\.00|QR_COBRO_TEST/i);
@@ -95,6 +101,7 @@ describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
     expect(cajaSala).toContain('CI / NIT:');
     expect(cajaSala).toContain('7894561');
     expect(cocinaSala).toContain('<p class="kitchen-client-big">Sofía</p>');
+    expect(cocinaSala).toContain('<p class="kitchen-zone-mesa">MESA</p>');
     expect(cocinaSala).toContain('<p class="kitchen-zone-right">SALA COMEDOR</p>');
     expect(cocinaSala).not.toMatch(/cocina|usuario|Ana/i);
 

@@ -630,7 +630,8 @@ export function PromotionForm({ promotion, kind, products, categories, onClose, 
                   type="number"
                   min="1"
                   max="100"
-                  step="0.5"
+                  step="any"
+                  inputMode="decimal"
                   value={form.value}
                   onChange={(e) => setField('value', e.target.value)}
                   placeholder="Ej: 15"
@@ -650,8 +651,9 @@ export function PromotionForm({ promotion, kind, products, categories, onClose, 
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-black text-[var(--mg-text-muted)]">Bs</span>
                 <input
                   type="number"
-                  min="0.01"
-                  step="0.5"
+                  min="0"
+                  step="any"
+                  inputMode="decimal"
                   value={form.value}
                   onChange={(e) => setField('value', e.target.value)}
                   placeholder="Ej: 5"
@@ -773,8 +775,9 @@ export function PromotionForm({ promotion, kind, products, categories, onClose, 
                     <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-black text-[var(--mg-text-muted)]">Bs</span>
                     <input
                       type="number"
-                      min="0.01"
-                      step="0.5"
+                      min="0"
+                      step="any"
+                      inputMode="decimal"
                       value={form.comboPrice}
                       onChange={(e) => setField('comboPrice', e.target.value)}
                       placeholder="Ej: 35"

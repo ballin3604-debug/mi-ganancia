@@ -210,11 +210,18 @@ export function buildKitchenTicket({
   const zoneText = parsedService
     ? String(parsedService.areaLabel || parsedService.serviceLabel || '').toUpperCase()
     : '';
+  const isMesa = parsedService?.mode === 'mesa';
   const topLeft = customerName || `Pedido ${order}`;
 
   const lines = [];
+  lines.push({ type: 'feed', lines: 2 });
   if (zoneText) {
-    lines.push({ type: 'row', left: topLeft, right: zoneText, bold: true });
+    if (isMesa && parsedService?.areaLabel) {
+      lines.push({ type: 'text', text: 'MESA', align: 'right', bold: true, big: true });
+      lines.push({ type: 'row', left: topLeft, right: zoneText, bold: true });
+    } else {
+      lines.push({ type: 'row', left: topLeft, right: zoneText, bold: true });
+    }
   } else {
     lines.push({ type: 'text', text: topLeft, align: 'left', bold: true, big: true });
   }
@@ -227,9 +234,7 @@ export function buildKitchenTicket({
   lines.push({ type: 'divider' });
 
   cleanItems.forEach((item) => {
-    const name = `${item.name}${item.presentation ? ` · ${item.presentation}` : ''}`;
-    lines.push({ type: 'text', text: `${item.quantity} x ${name}`, bold: true });
-    if (item.brand) lines.push({ type: 'text', text: item.brand });
+    lines.push({ type: 'text', text: `${item.quantity} x ${item.name}`, bold: true, big: true });
   });
 
   lines.push({ type: 'feed', lines: 2 });

@@ -49,15 +49,17 @@ function buildKitchenHtmlSection({
     ? parsedService.customerName
     : (cleanClient && cleanClient !== 'S/N' && cleanClient !== 'Consumidor Final' ? cleanClient : '');
   const zoneLabel = formatKitchenZoneLabel(parsedService);
+  const showMesaLabel = parsedService?.mode === 'mesa' && !!parsedService?.areaLabel;
   const orderLabelText = orderNumber ? `PEDIDO ${orderNumber}` : `TICKET #${receiptNum}`;
   const topLeftLabel = kitchenCustomer || orderLabelText;
 
   return `
   <div class="cut-separator"><span>✂ - - - - - - - - - - - - - -</span></div>
   <div class="kitchen-sheet">
+    <div class="kitchen-top-spacer"></div>
     <div class="kitchen-top-row">
       <p class="kitchen-client-big">${escapeHtml(topLeftLabel)}</p>
-      ${zoneLabel ? `<p class="kitchen-zone-right">${escapeHtml(zoneLabel)}</p>` : ''}
+      ${zoneLabel ? `<div class="kitchen-zone-wrap">${showMesaLabel ? '<p class="kitchen-zone-mesa">MESA</p>' : ''}<p class="kitchen-zone-right">${escapeHtml(zoneLabel)}</p></div>` : ''}
     </div>
 
     <div class="kitchen-meta">
@@ -66,11 +68,21 @@ function buildKitchenHtmlSection({
 
     <div class="separator"></div>
     <div class="kitchen-items">
-      ${items.map((item) => `
+      ${items.map((item) => {
+        const pres = String(item.presentation || '').trim();
+        let name = String(item.productName || 'Producto').trim();
+        if (pres) {
+          const suffix = ` · ${pres}`;
+          if (name.endsWith(suffix)) name = name.slice(0, -suffix.length).trim();
+        } else {
+          const sep = name.lastIndexOf(' · ');
+          if (sep > 0) name = name.slice(0, sep).trim();
+        }
+        return `
       <div class="kitchen-item">
-        <p class="kitchen-item-main">${escapeHtml(item.quantity)} x ${escapeHtml(item.productName)}</p>
-        ${item.productBrand ? `<p class="kitchen-item-sub">${escapeHtml(item.productBrand)}</p>` : ''}
-      </div>`).join('')}
+        <p class="kitchen-item-main">${escapeHtml(item.quantity)} x ${escapeHtml(name)}</p>
+      </div>`;
+      }).join('')}
     </div>
   </div>`;
 }
@@ -143,7 +155,8 @@ function buildThermalHtml(ctx) {
       margin: 5mm 0 4mm; text-align: center; font-size: 10.5px;
       letter-spacing: 1px; border-top: 1px dashed #000; padding-top: 2mm;
     }
-    .kitchen-sheet { page-break-inside: avoid; break-inside: avoid; padding-bottom: 3mm; }
+    .kitchen-sheet { page-break-inside: avoid; break-inside: avoid; padding-top: 4mm; padding-bottom: 3mm; }
+    .kitchen-top-spacer { height: 2mm; }
     .kitchen-top-row {
       display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
     }
@@ -152,8 +165,12 @@ function buildThermalHtml(ctx) {
       font-size: 17px; font-weight: 900; line-height: 1.18;
       word-break: break-word; overflow-wrap: anywhere;
     }
+    .kitchen-zone-wrap { flex-shrink: 0; max-width: 46%; text-align: right; }
+    .kitchen-zone-mesa {
+      font-size: 11px; font-weight: 900; text-transform: uppercase; line-height: 1.1; margin-bottom: 0.5mm;
+      letter-spacing: 0.5px;
+    }
     .kitchen-zone-right {
-      flex-shrink: 0; max-width: 46%; text-align: right;
       font-size: 15px; font-weight: 900; text-transform: uppercase; line-height: 1.18;
     }
     .kitchen-meta { font-size: 11.5px; font-weight: 700; margin-top: 1.5mm; text-align: left; line-height: 1.3; }
