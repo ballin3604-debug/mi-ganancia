@@ -278,23 +278,6 @@ export function buildSalePrintJobs({ business, settings, sale, items, saleNumber
     ? buildKitchenTicket({ business, sale, items, saleNumber, paperWidth: config?.paperWidth })
     : [];
 
-  if (customerEnabled && kitchenEnabled && config.customerPrinter === config.kitchenPrinter) {
-    return [
-      jobFor({
-        printer: config.customerPrinter,
-        lines: [
-          ...customerLines,
-          { type: 'feed', lines: 1 },
-          { type: 'divider' },
-          { type: 'text', text: '-- CORTE --', align: 'center', bold: true },
-          { type: 'divider' },
-          ...kitchenLines,
-        ],
-        config,
-      }),
-    ];
-  }
-
   const jobs = [];
   if (customerEnabled) {
     jobs.push(jobFor({ printer: config.customerPrinter, lines: customerLines, config }));

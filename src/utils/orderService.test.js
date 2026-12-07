@@ -74,7 +74,7 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
     });
   });
 
-  it('une Caja y Cocina en un solo trabajo cuando comparten impresora y acepta restaurantMode en venta', () => {
+  it('separa Caja y Cocina en dos trabajos cuando comparten impresora para cortar entre ambos', () => {
     const jobs = buildSalePrintJobs({
       business: { name: 'FOO BAR' },
       settings: {},
@@ -99,11 +99,15 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
       },
     });
 
-    expect(jobs).toHaveLength(1);
-    const texts = jobs[0].lines.map((l) => l.text || `${l.left || ''}${l.right || ''}`);
-    expect(texts.some((t) => t.includes('Consumo:Mesa · Sala Comedor'))).toBe(true);
-    expect(texts.some((t) => /COCINA|Usuario:/i.test(t))).toBe(false);
-    expect(jobs[0].lines.some((l) => l.left === 'Lucía' && l.right === 'SALA COMEDOR')).toBe(true);
-    expect(texts.some((t) => t.includes('CI/NIT:'))).toBe(false);
+    expect(jobs).toHaveLength(2);
+    expect(jobs[0].printer).toBe('POS-80');
+    expect(jobs[1].printer).toBe('POS-80');
+    const customerTexts = jobs[0].lines.map((l) => l.text || `${l.left || ''}${l.right || ''}`);
+    const kitchenTexts = jobs[1].lines.map((l) => l.text || `${l.left || ''}${l.right || ''}`);
+    expect(customerTexts.some((t) => t.includes('Consumo:Mesa · Sala Comedor'))).toBe(true);
+    expect(customerTexts.some((t) => t.includes('Cliente:Lucía'))).toBe(true);
+    expect(kitchenTexts.some((t) => t.includes('1 x AMERICANA'))).toBe(true);
+    expect(jobs[1].lines.some((l) => l.left === 'Lucía' && l.right === 'SALA COMEDOR')).toBe(true);
+    expect(customerTexts.some((t) => t.includes('CI/NIT:'))).toBe(false);
   });
 });
