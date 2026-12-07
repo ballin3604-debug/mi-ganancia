@@ -87,7 +87,7 @@ export default function OrderChangesCard({
             onClick={onOpen}
             className="inline-flex shrink-0 items-center gap-1 self-start text-xs font-bold text-[var(--mg-brand-text)] transition-colors hover:text-[var(--mg-accent-text)] lg:self-center"
           >
-            <span>Ver bitácora</span>
+            <span>Ver registro de cambios</span>
             <span aria-hidden="true">→</span>
           </button>
         )}

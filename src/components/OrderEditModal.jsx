@@ -266,7 +266,7 @@ export default function OrderEditModal({
                   <div>
                     <p className="text-sm font-black text-[var(--mg-danger)]">Esta acción anula el pedido completo</p>
                     <p className="mt-1 text-xs font-semibold leading-relaxed text-[var(--mg-text-secondary)]">
-                      Elige qué pasa con los productos. El pedido deja de contar como venta y la cancelación queda registrada en la bitácora.
+                      Elige qué pasa con los productos. El pedido deja de contar como venta y la cancelación queda guardada en el Registro de Cambios.
                     </p>
                   </div>
                 </div>

@@ -713,7 +713,6 @@ export function CashierHome({
             <OrderChangesCard
               changes={orderChanges}
               orders={orderSales}
-              onOpen={() => onNavigate('/ventas?tab=bitacora')}
               onFilter={(filter) => onNavigate(filter === 'cancelled' ? '/ventas?tab=pedidos&estado=cancelados' : '/ventas?tab=pedidos&estado=todos')}
             />
           ) : null}

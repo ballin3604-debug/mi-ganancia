@@ -78,9 +78,12 @@ export default function SalesReportSection({
   unitsSold,
   averageTicket,
   profit,
+  changesCount = 0,
+  changesMetrics = null,
   table,
 }) {
   const [datePopoverOpen, setDatePopoverOpen] = useState(false);
+  const isChangesView = isRestaurantMode && reportView === 'cambios';
 
   useEffect(() => {
     if (!datePopoverOpen) return;
@@ -105,37 +108,44 @@ export default function SalesReportSection({
         <div className="flex min-w-0 items-center gap-3.5">
           <span
             className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
-              isCancelledOrderReport
+              !isChangesView && isCancelledOrderReport
                 ? 'border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] text-[var(--mg-danger)]'
                 : 'border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] text-[var(--mg-accent-text)]'
             }`}
           >
-            <AppIcon name="carrito" size={20} />
+            <AppIcon name={isChangesView ? 'historial' : 'carrito'} size={20} />
           </span>
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--mg-text-muted)]">
               Reportes
             </p>
             <h1 className="truncate text-xl font-black tracking-tight text-[var(--mg-accent-text)] sm:text-2xl">
-              {isCancelledOrderReport ? 'Pedidos Cancelados' : 'Reporte de Ventas'}
+              {isChangesView
+                ? 'Registro de Cambios'
+                : isCancelledOrderReport
+                  ? 'Pedidos Cancelados'
+                  : 'Reporte de Ventas'}
             </h1>
             <p className="mt-0.5 truncate text-xs font-medium text-[var(--mg-text-secondary)]">
-              {isCancelledOrderReport
-                ? 'Importes de pedidos anulados; no se contabilizan como ventas netas.'
-                : 'Historial detallado de ventas por producto o ticket.'}
+              {isChangesView
+                ? 'Pedidos editados, cancelaciones y ajustes de cantidades.'
+                : isCancelledOrderReport
+                  ? 'Importes de pedidos anulados; no se contabilizan como ventas netas.'
+                  : 'Historial detallado de ventas por producto o ticket.'}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <div
-            className="inline-flex items-center rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-1 shadow-[var(--mg-shadow-sm)]"
+            className="inline-flex flex-wrap items-center rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-1 shadow-[var(--mg-shadow-sm)]"
             role="tablist"
             aria-label="Vista del reporte de ventas"
           >
             {[
               { id: 'producto', label: 'Por producto' },
               { id: 'ticket', label: 'Por ticket' },
+              ...(isRestaurantMode ? [{ id: 'cambios', label: 'Registro de Cambios', badge: changesCount }] : []),
             ].map((option) => {
               const active = reportView === option.id;
               return (
@@ -145,13 +155,24 @@ export default function SalesReportSection({
                   role="tab"
                   aria-selected={active}
                   onClick={() => onReportViewChange(option.id)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${
                     active
                       ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-sm'
                       : 'text-[var(--mg-text-secondary)] hover:text-[var(--mg-text-primary)]'
                   }`}
                 >
-                  {option.label}
+                  <span>{option.label}</span>
+                  {option.badge > 0 && (
+                    <span
+                      className={`inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-black tabular-nums leading-none ${
+                        active
+                          ? 'bg-white/20 text-[var(--mg-brand-contrast)]'
+                          : 'bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)] border border-[var(--mg-gold-border)]'
+                      }`}
+                    >
+                      {option.badge}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -204,65 +225,69 @@ export default function SalesReportSection({
               </FilterSelectPill>
             )}
 
-            <FilterSelectPill
-              icon="qr"
-              label="Pago"
-              value={payment}
-              onChange={onPaymentChange}
-              ariaLabel="Filtrar reporte por método de pago"
-            >
-              <option value="Todos" className={optionClass}>Todos</option>
-              <option value="cash" className={optionClass}>Efectivo</option>
-              <option value="qr" className={optionClass}>QR</option>
-              <option value="mixto" className={optionClass}>Mixto</option>
-              <option value="fiado" className={optionClass}>Fiado</option>
-            </FilterSelectPill>
+            {!isChangesView && (
+              <>
+                <FilterSelectPill
+                  icon="qr"
+                  label="Pago"
+                  value={payment}
+                  onChange={onPaymentChange}
+                  ariaLabel="Filtrar reporte por método de pago"
+                >
+                  <option value="Todos" className={optionClass}>Todos</option>
+                  <option value="cash" className={optionClass}>Efectivo</option>
+                  <option value="qr" className={optionClass}>QR</option>
+                  <option value="mixto" className={optionClass}>Mixto</option>
+                  <option value="fiado" className={optionClass}>Fiado</option>
+                </FilterSelectPill>
 
-            <FilterSelectPill
-              icon="etiqueta"
-              label="Categoría"
-              value={category}
-              onChange={onCategoryChange}
-              ariaLabel="Filtrar reporte por categoría"
-            >
-              <option value="Todas" className={optionClass}>Todas</option>
-              {category !== 'Todas' && !categories.includes(category) ? (
-                <option value={category} className={optionClass}>{category}</option>
-              ) : null}
-              {categories.map((name) => (
-                <option key={name} value={name} className={optionClass}>{name}</option>
-              ))}
-            </FilterSelectPill>
+                <FilterSelectPill
+                  icon="etiqueta"
+                  label="Categoría"
+                  value={category}
+                  onChange={onCategoryChange}
+                  ariaLabel="Filtrar reporte por categoría"
+                >
+                  <option value="Todas" className={optionClass}>Todas</option>
+                  {category !== 'Todas' && !categories.includes(category) ? (
+                    <option value={category} className={optionClass}>{category}</option>
+                  ) : null}
+                  {categories.map((name) => (
+                    <option key={name} value={name} className={optionClass}>{name}</option>
+                  ))}
+                </FilterSelectPill>
 
-            {isRestaurantMode && typeof onServiceFilterChange === 'function' && (
-              <FilterSelectPill
-                icon="paquete"
-                label="Consumo"
-                value={serviceFilter}
-                onChange={onServiceFilterChange}
-                ariaLabel="Filtrar reporte por consumo"
-              >
-                <option value="Todos" className={optionClass}>Todos</option>
-                <option value="mesa" className={optionClass}>Mesa (Todas)</option>
-                <option value="sala_comedor" className={optionClass}>Mesa · Sala Comedor</option>
-                <option value="patio_bar" className={optionClass}>Mesa · Patio Bar</option>
-                <option value="para_llevar" className={optionClass}>Para llevar</option>
-              </FilterSelectPill>
-            )}
+                {isRestaurantMode && typeof onServiceFilterChange === 'function' && (
+                  <FilterSelectPill
+                    icon="paquete"
+                    label="Consumo"
+                    value={serviceFilter}
+                    onChange={onServiceFilterChange}
+                    ariaLabel="Filtrar reporte por consumo"
+                  >
+                    <option value="Todos" className={optionClass}>Todos</option>
+                    <option value="mesa" className={optionClass}>Mesa (Todas)</option>
+                    <option value="sala_comedor" className={optionClass}>Mesa · Sala Comedor</option>
+                    <option value="patio_bar" className={optionClass}>Mesa · Patio Bar</option>
+                    <option value="para_llevar" className={optionClass}>Para llevar</option>
+                  </FilterSelectPill>
+                )}
 
-            {isRestaurantMode && (
-              <FilterSelectPill
-                icon="restaurante"
-                label="Pedido"
-                value={orderFilter}
-                onChange={onOrderFilterChange}
-                ariaLabel="Filtrar reporte por tipo de pedido"
-              >
-                <option value="all" className={optionClass}>Vigentes</option>
-                <option value="regular" className={optionClass}>Regulares</option>
-                <option value="edited" className={optionClass}>Editados</option>
-                <option value="cancelled" className={optionClass}>Cancelados</option>
-              </FilterSelectPill>
+                {isRestaurantMode && (
+                  <FilterSelectPill
+                    icon="restaurante"
+                    label="Pedido"
+                    value={orderFilter}
+                    onChange={onOrderFilterChange}
+                    ariaLabel="Filtrar reporte por tipo de pedido"
+                  >
+                    <option value="all" className={optionClass}>Vigentes</option>
+                    <option value="regular" className={optionClass}>Regulares</option>
+                    <option value="edited" className={optionClass}>Editados</option>
+                    <option value="cancelled" className={optionClass}>Cancelados</option>
+                  </FilterSelectPill>
+                )}
+              </>
             )}
 
             {isOwner && (
@@ -367,38 +392,71 @@ export default function SalesReportSection({
         </div>
       </div>
 
-      <div className={`grid grid-cols-2 gap-3 ${isCancelledOrderReport || !canSeeCosts ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
-        <MetricCard
-          label={isCancelledOrderReport ? 'Monto cancelado' : 'Ventas netas'}
-          value={netSales}
-          hint={netSalesHint}
-          icon="caja"
-          tone={isCancelledOrderReport ? 'danger' : 'brand'}
-        />
-        <MetricCard
-          label={isCancelledOrderReport ? 'Unidades canceladas' : 'Unidades vendidas'}
-          value={unitsSold}
-          hint={isCancelledOrderReport ? 'En pedidos anulados' : 'En el período'}
-          icon="paquete"
-          tone="action"
-        />
-        <MetricCard
-          label={isCancelledOrderReport ? 'Promedio cancelado' : 'Ticket promedio'}
-          value={averageTicket}
-          hint={isCancelledOrderReport ? 'Por pedido anulado' : 'Por venta'}
-          icon="recibo"
-          tone="neutral"
-        />
-        {canSeeCosts && !isCancelledOrderReport ? (
+      {isChangesView && changesMetrics ? (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <MetricCard
-            label="Ganancia"
-            value={profit}
-            hint="Ventas menos costo"
-            icon="ranking"
-            tone="success"
+            label="Pedidos editados"
+            value={changesMetrics.edited}
+            hint="Con productos o cantidades modificados"
+            icon="editar"
+            tone="warning"
           />
-        ) : null}
-      </div>
+          <MetricCard
+            label="Pedidos cancelados"
+            value={changesMetrics.cancelled}
+            hint="Anulados en el período"
+            icon="cancelar"
+            tone="danger"
+          />
+          <MetricCard
+            label="Movimientos"
+            value={changesMetrics.totalChanges}
+            hint="Cambios registrados"
+            icon="historial"
+            tone="brand"
+          />
+          <MetricCard
+            label="Impacto neto"
+            value={changesMetrics.netImpact}
+            hint="Diferencia en monto"
+            icon="caja"
+            tone="neutral"
+          />
+        </div>
+      ) : (
+        <div className={`grid grid-cols-2 gap-3 ${isCancelledOrderReport || !canSeeCosts ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
+          <MetricCard
+            label={isCancelledOrderReport ? 'Monto cancelado' : 'Ventas netas'}
+            value={netSales}
+            hint={netSalesHint}
+            icon="caja"
+            tone={isCancelledOrderReport ? 'danger' : 'brand'}
+          />
+          <MetricCard
+            label={isCancelledOrderReport ? 'Unidades canceladas' : 'Unidades vendidas'}
+            value={unitsSold}
+            hint={isCancelledOrderReport ? 'En pedidos anulados' : 'En el período'}
+            icon="paquete"
+            tone="action"
+          />
+          <MetricCard
+            label={isCancelledOrderReport ? 'Promedio cancelado' : 'Ticket promedio'}
+            value={averageTicket}
+            hint={isCancelledOrderReport ? 'Por pedido anulado' : 'Por venta'}
+            icon="recibo"
+            tone="neutral"
+          />
+          {canSeeCosts && !isCancelledOrderReport ? (
+            <MetricCard
+              label="Ganancia"
+              value={profit}
+              hint="Ventas menos costo"
+              icon="ranking"
+              tone="success"
+            />
+          ) : null}
+        </div>
+      )}
 
       {table}
     </div>

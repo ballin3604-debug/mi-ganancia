@@ -99,7 +99,6 @@ const NAV_ITEMS = [
       { to: '/ventas?tab=venta', label: 'Nueva Venta', key: 'sales-new' },
       { to: '/ventas?tab=pedidos', label: 'Pedidos', key: 'sales-orders', restaurantOnly: true },
       { to: '/ventas?tab=reporte', label: 'Reporte de Ventas', key: 'sales-report', restaurantOwnerOnly: true },
-      { to: '/ventas?tab=bitacora', label: 'Bitácora de pedidos', key: 'sales-order-log', restaurantOnly: true },
     ],
   },
   {
@@ -159,7 +158,6 @@ const NAV_ITEMS = [
     label: 'Reportes', Icon: ChartIcon, ownerOnly: true, key: 'reports', basePath: '/reportes',
     children: [
       { to: '/ventas?tab=reporte', label: 'Reporte de Ventas', key: 'reports-sales' },
-      { to: '/ventas?tab=bitacora', label: 'Bitácora de pedidos', key: 'reports-order-log', restaurantOnly: true },
       { to: '/compras?tab=historial', label: 'Reporte de Compras', key: 'reports-purchases' },
       { to: '/reportes?type=ranking', label: 'Análisis de Productos', key: 'reports-ranking' },
       { to: '/reportes?type=expenses', label: 'Reporte de Egresos', key: 'reports-expenses' },

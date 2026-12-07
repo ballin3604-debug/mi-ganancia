@@ -164,7 +164,7 @@ describe('Rediseño del Inicio', () => {
     fireEvent.click(screen.getByRole('button', { name: /totales/i }));
     expect(onFilter).toHaveBeenCalledWith('all');
 
-    fireEvent.click(screen.getByRole('button', { name: /Ver bitácora/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Ver registro de cambios/i }));
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 

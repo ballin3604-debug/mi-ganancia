@@ -689,7 +689,7 @@ export default function Dashboard() {
           changes={homeOrderChanges}
           orders={homeOrderSales}
           title={isSelectedToday ? 'Pedidos de hoy' : `Pedidos del ${shortSelectedLabel}`}
-          onOpen={() => navigate(isSelectedToday ? '/ventas?tab=bitacora' : `/ventas?tab=bitacora&start=${effectiveSelectedDate}&end=${effectiveSelectedDate}`)}
+          onOpen={() => navigate(isSelectedToday ? '/ventas?tab=reporte&vista=cambios' : `/ventas?tab=reporte&vista=cambios&start=${effectiveSelectedDate}&end=${effectiveSelectedDate}`)}
           onFilter={(filter) => navigate(
             filter === 'all'
               ? (isSelectedToday ? '/ventas?tab=pedidos&estado=todos' : `/ventas?tab=reporte&start=${effectiveSelectedDate}&end=${effectiveSelectedDate}`)

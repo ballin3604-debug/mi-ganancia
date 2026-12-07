@@ -116,4 +116,42 @@ describe('SalesReportSection', () => {
     fireEvent.change(select, { target: { value: 'para_llevar' } });
     expect(onServiceFilterChange).toHaveBeenCalledWith('para_llevar');
   });
+
+  it('muestra la pestaña Registro de Cambios en modo restaurante con filtros limpios y métricas de cambios', () => {
+    const onReportViewChange = vi.fn();
+    render(
+      <SalesReportSection
+        {...buildProps({
+          isRestaurantMode: true,
+          reportView: 'cambios',
+          onReportViewChange,
+          changesCount: 3,
+          changesMetrics: {
+            edited: 2,
+            cancelled: 1,
+            totalChanges: 3,
+            netImpact: 'Bs -45.00',
+          },
+        })}
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: 'Registro de Cambios' })).toBeInTheDocument();
+    const tab = screen.getByRole('tab', { name: /Registro de Cambios/i });
+    expect(tab).toHaveAttribute('aria-selected', 'true');
+    expect(tab).toHaveTextContent('3');
+
+    expect(screen.queryByLabelText('Filtrar reporte por método de pago')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Filtrar reporte por categoría')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Filtrar reporte por tipo de pedido')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Filtrar reporte por cajero')).toBeInTheDocument();
+
+    expect(screen.getByText('Pedidos editados')).toBeInTheDocument();
+    expect(screen.getByText('Pedidos cancelados')).toBeInTheDocument();
+    expect(screen.getByText('Movimientos')).toBeInTheDocument();
+    expect(screen.getByText('Impacto neto')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Por ticket' }));
+    expect(onReportViewChange).toHaveBeenCalledWith('ticket');
+  });
 });

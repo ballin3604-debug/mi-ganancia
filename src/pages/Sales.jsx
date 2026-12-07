@@ -41,10 +41,7 @@ import { getSellOptions, defaultSellOption, presShortLabel, getAvailablePackages
 import { readCategoryFilter, saveCategoryFilter } from '../utils/categoryPreference';
 import { MESA_AREA_OPTIONS, ORDER_SERVICE_OPTIONS, formatOrderServiceLabel, isOrderServiceLabel, parseOrderService } from '../utils/orderService';
 import { AppIcon, getCategoryIconName } from '../components/icons';
-import { BranchSelect } from '../components/BranchSelect';
-import MetricCard from '../components/ui/MetricCard';
 import EmptyState from '../components/ui/EmptyState';
-import SectionCard from '../components/ui/SectionCard';
 import OrderEditModal from '../components/OrderEditModal';
 import { isSaleOwnedByActor } from '../utils/saleWindow';
 import { OrderChangeBadge, getOrderChangeMeta } from '../components/OrderChangeBadge';
@@ -137,14 +134,11 @@ export default function Sales() {
   );
   const requestedTab = searchParams.get('tab') === 'reporte' ? 'reporte'
     : searchParams.get('tab') === 'cajeros' ? 'reporte'
+    : searchParams.get('tab') === 'bitacora' ? 'reporte'
     : searchParams.get('tab') === 'auditoria' ? 'auditoria'
-    : searchParams.get('tab') === 'pedidos' ? 'pedidos'
-    : searchParams.get('tab') === 'bitacora' ? 'bitacora' : 'venta';
-  // En restaurantes el reporte de ventas es solo para el dueño; el cajero no
-  // puede entrar ni por enlace directo (?tab=reporte).
+    : searchParams.get('tab') === 'pedidos' ? 'pedidos' : 'venta';
   const reportAllowed = canAccessSalesReport({ isRestaurantMode, isOwner });
-  // Pedidos y bitácora son exclusivos del modo restaurante.
-  const activeTab = ((requestedTab === 'pedidos' || requestedTab === 'bitacora') && !isRestaurantMode) ? 'venta'
+  const activeTab = (requestedTab === 'pedidos' && !isRestaurantMode) ? 'venta'
     : (requestedTab === 'reporte' && !reportAllowed) ? 'venta'
     : requestedTab;
   const [salesList, setSalesList] = useState([]);
@@ -760,13 +754,13 @@ export default function Sales() {
     };
   }), [bitacoraChanges, salesById, saleNumberById, memberNameById, branchNameById, mainBranchId]);
 
-  const bitacoraStats = useMemo(() => ({
-    cancelled: bitacoraChanges.filter((c) => c.eventType === 'sale_cancelled').length,
-    added: bitacoraChanges.filter((c) => c.eventType === 'item_added').length,
-    removed: bitacoraChanges.filter((c) => c.eventType === 'item_removed').length,
-    adjusted: bitacoraChanges.filter((c) => c.eventType === 'qty_increased' || c.eventType === 'qty_decreased').length,
-    net: bitacoraChanges.reduce((sum, c) => sum + Number(c.amountDelta || 0), 0),
-  }), [bitacoraChanges]);
+  const changeActorsInRange = useMemo(() => {
+    const set = new Set();
+    bitacoraRows.forEach((row) => {
+      if (row.actorName && row.actorName !== '—') set.add(row.actorName);
+    });
+    return [...set].sort((a, b) => a.localeCompare(b, 'es'));
+  }, [bitacoraRows]);
 
   const salesReportRows = useMemo(() => orderFilteredSalesReport.flatMap((s) =>
     (itemsBySaleId[s.id] || []).map((item) => {
@@ -823,9 +817,15 @@ export default function Sales() {
     }
     return { key: 'fecha', dir: 'desc' };
   });
-  const [reportView, setReportView] = useState(() => (
-    savedReportFilters.view === 'ticket' ? 'ticket' : 'producto'
-  ));
+  const [reportView, setReportView] = useState(() => {
+    const urlTab = searchParams.get('tab');
+    const urlVista = searchParams.get('vista');
+    if (isRestaurantMode && (urlTab === 'bitacora' || urlVista === 'cambios')) return 'cambios';
+    if (urlVista === 'ticket') return 'ticket';
+    if (urlVista === 'producto') return 'producto';
+    if (isRestaurantMode && savedReportFilters.view === 'cambios') return 'cambios';
+    return savedReportFilters.view === 'ticket' ? 'ticket' : 'producto';
+  });
   const [reportTicketSort, setReportTicketSort] = useState(() => {
     const saved = savedReportFilters.ticketSort;
     if (saved && REPORT_TICKET_SORT_KEYS.has(saved.key) && (saved.dir === 'asc' || saved.dir === 'desc')) {
@@ -833,6 +833,54 @@ export default function Sales() {
     }
     return { key: 'fecha', dir: 'desc' };
   });
+
+  useEffect(() => {
+    const urlTab = searchParams.get('tab');
+    const urlVista = searchParams.get('vista');
+    const urlStart = searchParams.get('start');
+    const urlEnd = searchParams.get('end');
+    const urlPedido = searchParams.get('pedido');
+    if (isValidISODate(urlStart)) setReportStartDate(urlStart);
+    if (isValidISODate(urlEnd)) setReportEndDate(urlEnd);
+    if (isRestaurantMode && (urlTab === 'bitacora' || urlVista === 'cambios')) {
+      setReportView('cambios');
+      return;
+    }
+    if (['all', 'regular', 'edited', 'cancelled'].includes(urlPedido)) {
+      setReportOrderFilter(urlPedido);
+      setReportView((prev) => (prev === 'cambios' ? 'ticket' : prev));
+    }
+  }, [searchParams, isRestaurantMode]);
+
+  useEffect(() => {
+    if (!isRestaurantMode && reportView === 'cambios') {
+      setReportView('producto');
+    }
+  }, [isRestaurantMode, reportView]);
+
+  const filteredBitacoraRows = useMemo(() => {
+    const query = reportProductSearch.trim().toLowerCase();
+    return bitacoraRows.filter((row) => {
+      if (isOwner && reportCashier !== 'Todos' && row.actorName !== reportCashier) return false;
+      if (!query) return true;
+      return [
+        row.productName,
+        row.saleNumber,
+        row.eventLabel,
+        row.detail,
+        row.reason,
+        row.actorName,
+      ].some((value) => String(value || '').toLowerCase().includes(query));
+    });
+  }, [bitacoraRows, isOwner, reportCashier, reportProductSearch]);
+
+  const filteredBitacoraStats = useMemo(() => ({
+    cancelled: filteredBitacoraRows.filter((row) => row.eventType === 'sale_cancelled').length,
+    added: filteredBitacoraRows.filter((row) => row.eventType === 'item_added').length,
+    removed: filteredBitacoraRows.filter((row) => row.eventType === 'item_removed').length,
+    adjusted: filteredBitacoraRows.filter((row) => row.eventType === 'qty_increased' || row.eventType === 'qty_decreased').length,
+    net: filteredBitacoraRows.reduce((sum, row) => sum + Number(row.amountDelta || 0), 0),
+  }), [filteredBitacoraRows]);
 
   useEffect(() => {
     const key = reportFiltersStorageKey(businessId, user?.uid);
@@ -866,20 +914,6 @@ export default function Sales() {
     if (reportBranch === 'all' || branches.length === 0) return;
     if (!branches.some((branch) => branch.id === reportBranch)) setReportBranch('all');
   }, [branches, reportBranch]);
-
-  function renderBranchPills() {
-    if (branches.length <= 1) return null;
-    const pick = (id) => { setReportBranch(id); setReportCashier('Todos'); };
-    return (
-      <BranchSelect
-        branches={branches}
-        value={reportBranch}
-        onChange={pick}
-        label="Sede"
-        allLabel="Todas"
-      />
-    );
-  }
 
   const sellersInRange = useMemo(() => {
     const set = new Set();
@@ -1303,6 +1337,106 @@ export default function Sales() {
     );
   }
 
+  function renderChangesTable() {
+    const emptyMessage = reportProductSearch.trim()
+      ? 'No se encontraron cambios con esa búsqueda.'
+      : 'No hay cambios de pedidos en el rango de fechas seleccionado.';
+    const footer = filteredBitacoraRows.length > 0
+      ? [
+          {
+            key: 'detalle',
+            label: `${filteredBitacoraRows.length} ${filteredBitacoraRows.length === 1 ? 'movimiento' : 'movimientos'}`,
+            value: 'Impacto neto',
+          },
+          { key: 'monto', value: formatBs(filteredBitacoraStats.net) },
+        ]
+      : undefined;
+    const columns = [
+      {
+        key: 'fecha',
+        label: 'Fecha y hora',
+        width: 'w-32',
+        render: (row) => {
+          const d = row.createdAt?.toDate ? row.createdAt.toDate() : new Date(row.createdAt);
+          return (
+            <span className="whitespace-nowrap font-mono text-[11px]">
+              {d.toLocaleDateString('es-BO')} · {d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}
+            </span>
+          );
+        },
+      },
+      {
+        key: 'pedido',
+        label: 'Pedido',
+        align: 'center',
+        width: 'w-24',
+        render: (row) => <span className="whitespace-nowrap font-mono text-xs font-bold">{row.saleNumber}</span>,
+      },
+      {
+        key: 'cambio',
+        label: 'Cambio',
+        width: 'w-40',
+        render: (row) => <OrderChangeBadge type={row.eventType} />,
+      },
+      {
+        key: 'detalle',
+        label: 'Producto y detalle',
+        render: (row) => (
+          <div className="min-w-[160px] max-w-[360px]">
+            <p className="truncate font-semibold text-[var(--mg-text-primary)]">{row.productName}</p>
+            <p className="mt-0.5 text-[11px] font-semibold tabular-nums text-[var(--mg-text-muted)]">{row.detail}</p>
+            {row.reason ? (
+              <p className="mt-0.5 text-[10px] text-[var(--mg-text-secondary)]">
+                <b>Motivo:</b> {row.reason}
+              </p>
+            ) : null}
+          </div>
+        ),
+      },
+      {
+        key: 'responsable',
+        label: 'Responsable',
+        width: 'w-36',
+        render: (row) => (
+          <div className="min-w-[100px]">
+            <p className="truncate text-xs font-semibold text-[var(--mg-text-primary)]">{row.actorName}</p>
+            {branches.length > 1 ? (
+              <p className="truncate text-[10px] text-[var(--mg-text-muted)]">{row.branchName}</p>
+            ) : null}
+          </div>
+        ),
+      },
+      {
+        key: 'monto',
+        label: 'Monto',
+        align: 'right',
+        width: 'w-28',
+        render: (row) => (
+          <span className={`whitespace-nowrap font-black tabular-nums ${
+            row.amountDelta > 0
+              ? 'text-[var(--mg-success-text)]'
+              : row.amountDelta < 0
+                ? 'text-[var(--mg-danger)]'
+                : 'text-[var(--mg-text-muted)]'
+          }`}>
+            {row.amountDelta === 0 ? '—' : `${row.amountDelta > 0 ? '+' : '−'}${formatBs(Math.abs(row.amountDelta))}`}
+          </span>
+        ),
+      },
+    ];
+    return (
+      <DataTable
+        variant="clean"
+        storageKey="mg-registro-cambios-columns-v1"
+        getRowKey={(row) => row.rowKey}
+        emptyMessage={emptyMessage}
+        rows={filteredBitacoraRows}
+        footer={footer}
+        columns={columns}
+      />
+    );
+  }
+
   function handleExportSales() {
     const labels = { cash: 'Efectivo', qr: 'QR', mixto: 'Mixto' };
     const cancelledReport = isCancelledOrderReport;
@@ -1380,7 +1514,7 @@ export default function Sales() {
       { label: 'Responsable' },
       { label: 'Sede' },
     ];
-    const rows = bitacoraRows.map((row) => {
+    const rows = filteredBitacoraRows.map((row) => {
       const d = row.createdAt?.toDate ? row.createdAt.toDate() : new Date(row.createdAt);
       const amount = Number(row.amountDelta || 0);
       return [
@@ -1402,17 +1536,17 @@ export default function Sales() {
       : (branchNameById[reportBranch] || 'Sede seleccionada');
     exportReportToPDF({
       businessName: settings?.businessName,
-      title: 'Bitácora de pedidos',
-      subtitle: 'Cancelaciones, productos añadidos, retirados y cantidades ajustadas.',
+      title: 'Registro de Cambios',
+      subtitle: 'Pedidos editados, cancelaciones y ajustes de cantidades.',
       periodLabel: `Periodo: ${formattedStart} hasta ${formattedEnd} · ${branchLabel}`,
       columns,
       rows,
       summary: [
-        { label: 'Pedidos cancelados', value: String(bitacoraStats.cancelled) },
-        { label: 'Productos añadidos', value: String(bitacoraStats.added) },
-        { label: 'Productos retirados', value: String(bitacoraStats.removed) },
-        { label: 'Cantidades ajustadas', value: String(bitacoraStats.adjusted) },
-        { label: 'Cambios registrados', value: String(bitacoraRows.length), emphasis: true },
+        { label: 'Pedidos cancelados', value: String(filteredBitacoraStats.cancelled) },
+        { label: 'Productos añadidos', value: String(filteredBitacoraStats.added) },
+        { label: 'Productos retirados', value: String(filteredBitacoraStats.removed) },
+        { label: 'Cantidades ajustadas', value: String(filteredBitacoraStats.adjusted) },
+        { label: 'Cambios registrados', value: String(filteredBitacoraRows.length), emphasis: true },
       ],
     });
   }
@@ -2943,13 +3077,15 @@ export default function Sales() {
                       <AppIcon name="caja" size={13} />
                       Vendido hoy <b className="text-[var(--mg-gold-text)] tabular-nums">{formatBs(todayOrderRevenue)}</b>
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/ventas?tab=bitacora')}
-                      className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-3 text-[11px] font-black text-[var(--mg-text-secondary)] transition-colors hover:border-[var(--mg-accent-border)] hover:bg-[var(--mg-accent-bg)] hover:text-[var(--mg-accent-text)] active:scale-95"
-                    >
-                      <AppIcon name="reportes" size={13} /> Bitácora
-                    </button>
+                    {reportAllowed && (
+                      <button
+                        type="button"
+                        onClick={() => navigate('/ventas?tab=reporte&vista=cambios')}
+                        className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-3 text-[11px] font-black text-[var(--mg-text-secondary)] transition-colors hover:border-[var(--mg-accent-border)] hover:bg-[var(--mg-accent-bg)] hover:text-[var(--mg-accent-text)] active:scale-95"
+                      >
+                        <AppIcon name="reportes" size={13} /> Registro de Cambios
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => navigate('/ventas?tab=venta')}
@@ -3056,107 +3192,20 @@ export default function Sales() {
                 </div>
               </div>
             </div>
-          ) : activeTab === 'bitacora' ? (
-            <div className="flex-1 min-h-0 overflow-y-auto pb-24 lg:pb-6 space-y-4">
-              <ReportHeader
-                icon={<AppIcon name="historial" size={21} />}
-                title="Bitácora de pedidos"
-                subtitle="Cancelaciones, productos añadidos, retirados y cantidades ajustadas."
-                startDate={reportStartDate}
-                endDate={reportEndDate}
-                onStartDateChange={setReportStartDate}
-                onEndDateChange={setReportEndDate}
-                onExport={canExport ? handleExportBitacora : undefined}
-                exportDisabled={bitacoraRows.length === 0}
-                branchSelector={renderBranchPills()}
-              />
-
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <MetricCard label="Pedidos regulares" value={bitacoraOrderStats.regular} hint="Sin cambios ni cancelaciones" icon="check" tone="success" />
-                <MetricCard label="Pedidos editados" value={bitacoraOrderStats.edited} hint="Con productos o cantidades modificados" icon="editar" tone="warning" />
-                <MetricCard label="Pedidos cancelados" value={bitacoraOrderStats.cancelled} hint="Anulados en el período" icon="cancelar" tone="danger" />
-                <MetricCard label="Pedidos totales" value={bitacoraOrderStats.total} hint="Incluye regulares, editados y cancelados" icon="recibo" tone="brand" />
-              </div>
-
-              <SectionCard
-                title="Movimientos de pedidos"
-                subtitle={`${bitacoraRows.length} ${bitacoraRows.length === 1 ? 'movimiento' : 'movimientos'} en el período`}
-                action={(
-                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] px-2.5 py-1.5 text-[10px] font-black text-[var(--mg-accent-text)]">
-                    Impacto neto <b className="tabular-nums">{formatBs(bitacoraStats.net)}</b>
-                  </span>
-                )}
-                bodyClassName="p-2 sm:p-4"
-              >
-                <DataTable
-                  variant="clean"
-                  storageKey="mg-bitacora-pedidos-columns-v2"
-                  getRowKey={(row) => row.rowKey}
-                  emptyMessage="No hay cambios de pedidos en el rango de fechas seleccionado."
-                  rows={bitacoraRows}
-                  columns={[
-                    {
-                      key: 'fecha', label: 'Fecha y hora', width: 'w-32',
-                      render: (row) => {
-                        const d = row.createdAt?.toDate ? row.createdAt.toDate() : new Date(row.createdAt);
-                        return (
-                          <span className="whitespace-nowrap font-mono text-[11px]">
-                            {d.toLocaleDateString('es-BO')} · {d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}
-                          </span>
-                        );
-                      },
-                    },
-                    {
-                      key: 'pedido', label: 'Pedido', align: 'center', width: 'w-24',
-                      render: (row) => <span className="whitespace-nowrap font-mono text-xs font-bold">{row.saleNumber}</span>,
-                    },
-                    {
-                      key: 'cambio', label: 'Cambio', width: 'w-40',
-                      render: (row) => <OrderChangeBadge type={row.eventType} />,
-                    },
-                    {
-                      key: 'detalle', label: 'Producto y detalle',
-                      render: (row) => (
-                        <div className="min-w-[150px] max-w-[360px]">
-                          <p className="truncate font-semibold text-[var(--mg-text-primary)]">{row.productName}</p>
-                          <p className="mt-0.5 text-[10px] font-semibold tabular-nums text-[var(--mg-text-muted)]">{row.detail}</p>
-                          <details className="mt-1 text-[10px]">
-                            <summary className="w-fit cursor-pointer font-bold text-[var(--mg-accent-text)]">Ver datos adicionales</summary>
-                            <div className="mt-1 space-y-0.5 text-[var(--mg-text-secondary)]">
-                              {row.reason ? <p><b>Motivo:</b> {row.reason}</p> : null}
-                              <p><b>Responsable:</b> {row.actorName}</p>
-                              <p><b>Sede:</b> {row.branchName}</p>
-                            </div>
-                          </details>
-                        </div>
-                      ),
-                    },
-                    {
-                      key: 'monto', label: 'Monto', align: 'right', width: 'w-28',
-                      render: (row) => (
-                        <span className={`whitespace-nowrap font-black tabular-nums ${
-                          row.amountDelta > 0
-                            ? 'text-[var(--mg-success-text)]'
-                            : row.amountDelta < 0
-                              ? 'text-[var(--mg-danger)]'
-                              : 'text-[var(--mg-text-muted)]'
-                        }`}>
-                          {row.amountDelta === 0 ? '—' : `${row.amountDelta > 0 ? '+' : '−'}${formatBs(Math.abs(row.amountDelta))}`}
-                        </span>
-                      ),
-                    },
-                  ]}
-                />
-              </SectionCard>
-            </div>
           ) : activeTab === 'reporte' ? (
             <SalesReportSection
               isCancelledOrderReport={isCancelledOrderReport}
               reportView={reportView}
               onReportViewChange={setReportView}
               canExport={canExport}
-              onExport={handleExportSales}
-              exportDisabled={reportView === 'ticket' ? reportTickets.length === 0 : cashierRows.length === 0}
+              onExport={reportView === 'cambios' ? handleExportBitacora : handleExportSales}
+              exportDisabled={
+                reportView === 'cambios'
+                  ? filteredBitacoraRows.length === 0
+                  : reportView === 'ticket'
+                    ? reportTickets.length === 0
+                    : cashierRows.length === 0
+              }
               search={reportProductSearch}
               onSearchChange={setReportProductSearch}
               branches={branches}
@@ -3175,7 +3224,7 @@ export default function Sales() {
               isOwner={isOwner}
               cashier={reportCashier}
               onCashierChange={setReportCashier}
-              sellers={sellersInRange}
+              sellers={reportView === 'cambios' ? changeActorsInRange : sellersInRange}
               startDate={reportStartDate}
               endDate={reportEndDate}
               onStartDateChange={setReportStartDate}
@@ -3186,17 +3235,30 @@ export default function Sales() {
               unitsSold={filteredCashierUnits}
               averageTicket={formatBs(filteredCashierSales.length ? filteredCashierAmount / filteredCashierSales.length : 0)}
               profit={formatBs(filteredCashierProfit)}
-              table={reportView === 'ticket' ? renderTicketTable() : renderDetailTable(
-                cashierRows,
-                isCancelledOrderReport
-                  ? 'No se encontraron pedidos cancelados en el rango seleccionado.'
-                  : reportCashier === 'Todos'
-                    ? 'No se encontraron ventas vigentes en el rango seleccionado.'
-                    : `Sin ventas vigentes de ${reportCashier} en este período.`,
-                isCancelledOrderReport
-                  ? 'Monto cancelado'
-                  : reportCashier === 'Todos' ? 'Total del período' : `Total de ${reportCashier}`,
-              )}
+              changesCount={bitacoraRows.length}
+              changesMetrics={{
+                edited: bitacoraOrderStats.edited,
+                cancelled: bitacoraOrderStats.cancelled,
+                totalChanges: filteredBitacoraRows.length,
+                netImpact: formatBs(filteredBitacoraStats.net),
+              }}
+              table={
+                reportView === 'cambios'
+                  ? renderChangesTable()
+                  : reportView === 'ticket'
+                    ? renderTicketTable()
+                    : renderDetailTable(
+                      cashierRows,
+                      isCancelledOrderReport
+                        ? 'No se encontraron pedidos cancelados en el rango seleccionado.'
+                        : reportCashier === 'Todos'
+                          ? 'No se encontraron ventas vigentes en el rango seleccionado.'
+                          : `Sin ventas vigentes de ${reportCashier} en este período.`,
+                      isCancelledOrderReport
+                        ? 'Monto cancelado'
+                        : reportCashier === 'Todos' ? 'Total del período' : `Total de ${reportCashier}`,
+                    )
+              }
             />
           ) : activeTab === 'auditoria' ? (
             <div className="flex-1 min-h-0 overflow-y-auto pb-24 lg:pb-6 space-y-4">
