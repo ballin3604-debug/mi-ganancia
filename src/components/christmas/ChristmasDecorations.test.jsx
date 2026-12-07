@@ -55,6 +55,7 @@ describe('Modo Navideño', () => {
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     expect(document.documentElement.classList.contains('modo-navidad')).toBe(true);
     expect(screen.getByTestId('xmas-lights-bar')).toBeInTheDocument();
+    expect(screen.getByTestId('xmas-lights-bar').children).toHaveLength(28);
     expect(screen.getByTestId('xmas-snowfall')).toBeInTheDocument();
 
     fireEvent.click(toggle);

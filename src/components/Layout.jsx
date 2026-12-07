@@ -381,7 +381,7 @@ export default function Layout() {
           title={sidebarOpen ? 'Contraer menú' : 'Expandir menú'}
           aria-label={sidebarOpen ? 'Contraer menú' : 'Expandir menú'}
           aria-expanded={sidebarOpen}
-          className="absolute -right-3.5 top-7 w-7 h-7 rounded-full bg-[var(--mg-bg-surface)] border border-[var(--mg-border)] text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] hover:border-[var(--mg-border-hover)] shadow-md flex items-center justify-center z-30 active:scale-90 transition-all"
+          className="absolute -right-3.5 top-7 mg-shell-toggle w-7 h-7 rounded-full bg-[var(--mg-bg-surface)] border border-[var(--mg-border)] text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] hover:border-[var(--mg-border-hover)] shadow-md flex items-center justify-center z-30 active:scale-90 transition-all"
         >
           <svg
             className={`w-4 h-4 transition-transform duration-300 ${sidebarOpen ? '' : 'rotate-180'}`}
@@ -391,7 +391,7 @@ export default function Layout() {
           </svg>
         </button>
 
-        <div className="px-3 py-4 border-b border-[var(--mg-separator)]">
+        <div className="mg-shell-brand px-3 py-4 border-b border-[var(--mg-separator)]">
           <div className={`flex items-center gap-2.5 ${sidebarOpen ? '' : 'justify-center'}`}>
             <div className="logo-container relative shrink-0">
               <img
@@ -662,9 +662,9 @@ export default function Layout() {
           </div>
         </header>
 
-        <ChristmasLightsBar className="h-7 lg:h-8 shrink-0 -mb-2 relative z-20" />
+        <ChristmasLightsBar />
 
-        <main className={`flex-1 overflow-y-auto pb-24 lg:pb-0 lg:w-full lg:mx-auto lg:px-6 ${location.pathname === '/ventas' || location.pathname === '/compras' || location.pathname === '/' ? 'lg:max-w-[1800px]' : 'lg:max-w-[1600px]'}`}>
+        <main className={`mg-main flex-1 overflow-y-auto pb-24 lg:pb-0 lg:w-full lg:mx-auto lg:px-6 ${location.pathname === '/ventas' || location.pathname === '/compras' || location.pathname === '/' ? 'lg:max-w-[1800px]' : 'lg:max-w-[1600px]'}`}>
           {/* key por ruta: reproduce el fade de entrada en cada navegación */}
           <div key={location.pathname} className="mg-fade-in h-full">
             <Outlet />
