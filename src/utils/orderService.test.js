@@ -66,7 +66,7 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
     });
     const texts = kitchenLines.map((l) => l.text || `${l.left || ''}${l.right || ''}`);
     expect(texts.some((t) => /TOTAL:|Pago:|COCINA|Usuario:|Ana María|Ticket de cocina|Respaldo de caja/i.test(t))).toBe(false);
-    expect(kitchenLines[0]).toMatchObject({ type: 'feed', lines: 2 });
+    expect(kitchenLines[0]).toMatchObject({ type: 'feed', lines: 1 });
     expect(kitchenLines[1]).toMatchObject({ type: 'text', text: 'MESA', align: 'right', bold: true });
     expect(kitchenLines[2]).toMatchObject({
       type: 'row',

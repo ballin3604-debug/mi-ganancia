@@ -214,10 +214,10 @@ export function buildKitchenTicket({
   const topLeft = customerName || `Pedido ${order}`;
 
   const lines = [];
-  lines.push({ type: 'feed', lines: 2 });
+  lines.push({ type: 'feed', lines: 1 });
   if (zoneText) {
     if (isMesa && parsedService?.areaLabel) {
-      lines.push({ type: 'text', text: 'MESA', align: 'right', bold: true, big: true });
+      lines.push({ type: 'text', text: 'MESA', align: 'right', bold: true });
       lines.push({ type: 'row', left: topLeft, right: zoneText, bold: true });
     } else {
       lines.push({ type: 'row', left: topLeft, right: zoneText, bold: true });
@@ -234,7 +234,7 @@ export function buildKitchenTicket({
   lines.push({ type: 'divider' });
 
   cleanItems.forEach((item) => {
-    lines.push({ type: 'text', text: `${item.quantity} x ${item.name}`, bold: true, big: true });
+    lines.push({ type: 'text', text: `${item.quantity} x ${item.name}`, bold: true });
   });
 
   lines.push({ type: 'feed', lines: 2 });
