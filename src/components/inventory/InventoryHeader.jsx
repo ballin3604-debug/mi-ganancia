@@ -2,6 +2,7 @@ import { motion } from 'motion/react';
 import { AppIcon } from '../icons';
 import { BranchSelect } from '../BranchSelect';
 import PillScroller from '../PillScroller';
+import { ChristmasSantaHat } from '../christmas/ChristmasDecorations';
 
 function FunnelIcon() {
   return (
@@ -51,8 +52,9 @@ export function InventoryHeader({
       {/* Top Header Bar: Title & Primary Actions */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-[var(--mg-shadow-md)]">
+          <span className="logo-container relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-[var(--mg-shadow-md)]">
             <AppIcon name={isRestaurantMode ? 'restaurante' : 'almacen'} size={21} />
+            <ChristmasSantaHat size="sm" />
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">

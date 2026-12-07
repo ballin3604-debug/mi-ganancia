@@ -1,0 +1,77 @@
+{
+  "proyecto": "Mi Ganancia - Modo Navideño",
+  "version": "1.0.0",
+  "recomendacion_general": "Agregar un interruptor 'Modo Navideño' en Ajustes (guardado en localStorage) que active/desactive la clase .modo-navidad. Todos los elementos decorativos deben usar pointer-events: none para no bloquear clics del cajero.",
+  "assets": [
+    {
+      "id": "luces-navidenas",
+      "nombre": "Guirnalda de luces navideñas",
+      "archivo_svg": "assets/svg/01-luces-navidenas.svg",
+      "archivo_png_opcional": "assets/png/01-luces-navidenas.png",
+      "descripcion": "Tira horizontal de focos navideños (rojo, dorado, verde y azul) con cable verde oscuro y brillo suave.",
+      "donde_colocar": "Justo debajo de la barra superior verde oscuro ('Mi Ganancia'), de lado a lado en todas las vistas.",
+      "animacion_sugerida": "Parpadeo alternado suave (clase .xmas-lights-bar y .xmas-bulb en christmas-animations.css).",
+      "prioridad": "alta"
+    },
+    {
+      "id": "chulo-navidad",
+      "nombre": "Chulo / Gorro de Navidad",
+      "archivo_svg": "assets/svg/02-chulo-navidad.svg",
+      "archivo_png_opcional": "assets/png/02-chulo-navidad.png",
+      "descripcion": "Gorro rojo y blanco de Papá Noel inclinado hacia la derecha con pompón.",
+      "donde_colocar": "Sobre la esquina superior derecha del logo circular de FOO BAR (en el sidebar y el header del Resumen) y sobre el ícono del carrito en el encabezado de 'Nueva venta'.",
+      "animacion_sugerida": "Ligero balanceo al hacer hover (.xmas-santa-hat).",
+      "prioridad": "alta"
+    },
+    {
+      "id": "santa-asomandose",
+      "nombre": "Papá Noel asomándose",
+      "archivo_svg": "assets/svg/03-santa-asomandose.svg",
+      "archivo_png_opcional": "assets/png/03-santa-asomandose.png",
+      "descripcion": "Ilustración amigable de Papá Noel asomándose por el borde y saludando con la mano.",
+      "donde_colocar": "Esquina superior derecha de la tarjeta verde oscura 'VENTAS DEL DÍA' en la pantalla de Inicio/Resumen.",
+      "animacion_sugerida": "Movimiento flotante muy suave (.xmas-santa-card).",
+      "prioridad": "alta"
+    },
+    {
+      "id": "santa-carrito-vacio",
+      "nombre": "Papá Noel con regalo (Estado vacío)",
+      "archivo_svg": "assets/svg/04-santa-carrito-vacio.svg",
+      "archivo_png_opcional": "assets/png/04-santa-carrito-vacio.png",
+      "descripcion": "Papá Noel alegre sosteniendo una caja de regalo rodeado de destellos.",
+      "donde_colocar": "En el panel derecho de 'Nueva venta', justo encima del texto 'Tu carrito está vacío'. Debe ocultarse automáticamente cuando se agregue el primer producto.",
+      "animacion_sugerida": "Aparición suave (fade-in) cuando el carrito está vacío.",
+      "prioridad": "media"
+    },
+    {
+      "id": "borde-nieve",
+      "nombre": "Borde de nieve para tarjetas y botones",
+      "archivo_svg": "assets/svg/05-borde-nieve.svg",
+      "archivo_png_opcional": "assets/png/05-borde-nieve.png",
+      "descripcion": "Capa horizontal de nieve blanca con sombras celestes suaves.",
+      "donde_colocar": "Sobre el borde superior de las tarjetas KPI principales ('VENTAS DEL DÍA', 'GANANCIA DEL DÍA') y del botón principal '+ Nueva venta'.",
+      "animacion_sugerida": "Estático para mantener la interfaz limpia y legible.",
+      "prioridad": "media"
+    },
+    {
+      "id": "copo-nieve",
+      "nombre": "Copo de nieve decorativo",
+      "archivo_svg": "assets/svg/06-copo-nieve.svg",
+      "archivo_png_opcional": "assets/png/06-copo-nieve.png",
+      "descripcion": "Copo de nieve geométrico blanco/celeste.",
+      "donde_colocar": "Capa de fondo global con 12 a 18 copos de distintos tamaños (10px a 22px) y opacidad baja (0.35 a 0.6) cayendo lentamente.",
+      "animacion_sugerida": "Caída diagonal lenta (.xmas-snowflake).",
+      "prioridad": "media"
+    },
+    {
+      "id": "acebo-campana",
+      "nombre": "Acebo navideño con campana dorada",
+      "archivo_svg": "assets/svg/07-acebo-campana.svg",
+      "archivo_png_opcional": "assets/png/07-acebo-campana.png",
+      "descripcion": "Hojas verdes de acebo con tres bayas rojas y una campanita dorada.",
+      "donde_colocar": "Detalle decorativo pequeño (24px–32px) en la esquina de la sección 'Alertas de bajo stock', en el modal de cobro QR o en el pie del menú lateral.",
+      "animacion_sugerida": "Estático o ligero giro en hover.",
+      "prioridad": "baja"
+    }
+  ]
+}

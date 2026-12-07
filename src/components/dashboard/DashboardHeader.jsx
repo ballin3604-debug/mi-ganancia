@@ -4,6 +4,7 @@ import { BranchSelect } from '../BranchSelect';
 import { AppIcon } from '../icons';
 import { ExcelExportButton } from './ExcelReportsCard';
 import { DayCalendarPicker } from './DayCalendarPicker';
+import { ChristmasSantaHat, ChristmasSnowCap } from '../christmas/ChristmasDecorations';
 
 function SyncBadge() {
   const { online, pendingCount, errorCount } = useSyncStatus();
@@ -76,23 +77,26 @@ export function DashboardHeader({
   return (
     <header className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
       <div className="flex min-w-0 items-center gap-3.5">
-        <div
-          className={`flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border shadow-[var(--mg-shadow-sm)] sm:h-12 sm:w-12 ${
-            showLogo
-              ? 'border-[var(--mg-border)] bg-[var(--mg-bg-surface)]'
-              : 'border-[var(--mg-brand-border)] bg-[var(--mg-brand)] text-[var(--mg-brand-contrast,#FFFFFF)]'
-          }`}
-        >
-          {showLogo ? (
-            <img
-              src={logoSrc}
-              alt={`Logo de ${displayName}`}
-              onError={() => setLogoError(true)}
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <AppIcon name={categoryId} size={22} strokeWidth={2.1} />
-          )}
+        <div className="logo-container relative shrink-0">
+          <div
+            className={`flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border shadow-[var(--mg-shadow-sm)] sm:h-12 sm:w-12 ${
+              showLogo
+                ? 'border-[var(--mg-border)] bg-[var(--mg-bg-surface)]'
+                : 'border-[var(--mg-brand-border)] bg-[var(--mg-brand)] text-[var(--mg-brand-contrast,#FFFFFF)]'
+            }`}
+          >
+            {showLogo ? (
+              <img
+                src={logoSrc}
+                alt={`Logo de ${displayName}`}
+                onError={() => setLogoError(true)}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <AppIcon name={categoryId} size={22} strokeWidth={2.1} />
+            )}
+          </div>
+          <ChristmasSantaHat size="md" />
         </div>
 
         <div className="min-w-0">
@@ -151,8 +155,9 @@ export function DashboardHeader({
         <button
           type="button"
           onClick={() => onNavigate && onNavigate('/ventas?tab=venta')}
-          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--mg-brand)] px-4 text-xs font-black text-[var(--mg-brand-contrast,#FFFFFF)] shadow-[var(--mg-shadow-sm)] transition-colors hover:bg-[var(--mg-brand-hover)] active:scale-[0.98]"
+          className="relative inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--mg-brand)] px-4 text-xs font-black text-[var(--mg-brand-contrast,#FFFFFF)] shadow-[var(--mg-shadow-sm)] transition-colors hover:bg-[var(--mg-brand-hover)] active:scale-[0.98]"
         >
+          <ChristmasSnowCap variant="button" />
           <AppIcon name="agregar" size={15} />
           <span>Nueva venta</span>
         </button>

@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { formatBs, formatBsShort } from '../../utils/currency';
 import { AppIcon } from '../icons';
+import { ChristmasSantaPeek, ChristmasSnowCap } from '../christmas/ChristmasDecorations';
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -73,16 +74,14 @@ export function MagicMetricCards({
           backgroundImage:
             'radial-gradient(circle at 86% 68%, rgba(255, 255, 255, 0.12) 0%, transparent 42%), linear-gradient(135deg, var(--mg-accent-mid) -15%, var(--mg-brand) 48%, var(--mg-brand-deep) 120%)',
         }}
-        className="group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-5 text-[var(--mg-brand-contrast,#FFFFFF)] shadow-[var(--mg-shadow-md)] transition-transform hover:-translate-y-0.5 active:scale-[0.99]"
+        className="group relative flex cursor-pointer flex-col justify-between overflow-visible rounded-2xl p-5 text-[var(--mg-brand-contrast,#FFFFFF)] shadow-[var(--mg-shadow-md)] transition-transform hover:-translate-y-0.5 active:scale-[0.99]"
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/10"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-3 right-10 h-20 w-20 rounded-full bg-white/10"
-        />
+        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl" aria-hidden="true">
+          <div className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/10" />
+          <div className="absolute bottom-3 right-10 h-20 w-20 rounded-full bg-white/10" />
+        </div>
+        <ChristmasSnowCap />
+        <ChristmasSantaPeek />
 
         <div className="relative z-10">
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] opacity-80">
@@ -113,8 +112,9 @@ export function MagicMetricCards({
 
       <motion.div
         variants={itemVariants}
-        className="flex flex-col justify-between rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)]"
+        className="relative flex flex-col justify-between rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)]"
       >
+        <ChristmasSnowCap />
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
             {isToday ? 'Ganancia de hoy' : 'Ganancia del día'}
@@ -151,8 +151,9 @@ export function MagicMetricCards({
           tabIndex={0}
           onClick={() => onNavigate && onNavigate('/compras?tab=historial')}
           onKeyDown={(e) => handleCardKeyDown(e, () => onNavigate && onNavigate('/compras?tab=historial'))}
-          className="flex cursor-pointer flex-col justify-between rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)] transition-all hover:-translate-y-0.5 hover:border-[var(--mg-border-hover)]"
+          className="relative flex cursor-pointer flex-col justify-between rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)] transition-all hover:-translate-y-0.5 hover:border-[var(--mg-border-hover)]"
         >
+          <ChristmasSnowCap />
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
               {isToday ? 'Compras de hoy' : 'Compras del día'}
@@ -178,8 +179,9 @@ export function MagicMetricCards({
           tabIndex={0}
           onClick={() => onNavigate && onNavigate('/egresos')}
           onKeyDown={(e) => handleCardKeyDown(e, () => onNavigate && onNavigate('/egresos'))}
-          className="flex cursor-pointer flex-col justify-between rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)] transition-all hover:-translate-y-0.5 hover:border-[var(--mg-border-hover)]"
+          className="relative flex cursor-pointer flex-col justify-between rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)] transition-all hover:-translate-y-0.5 hover:border-[var(--mg-border-hover)]"
         >
+          <ChristmasSnowCap />
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
               {isToday ? 'Egresos de hoy' : 'Egresos del día'}

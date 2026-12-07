@@ -1,0 +1,9 @@
+Si prefieres usar las ilustraciones PNG con fondo transparente descargadas desde el chat,
+guárdalas en esta carpeta usando los mismos nombres base que aparecen en manifest.json:
+- 01-luces-navidenas.png
+- 02-chulo-navidad.png
+- 03-santa-asomandose.png
+- 04-santa-carrito-vacio.png
+- 05-borde-nieve.png
+- 06-copo-nieve.png
+- 07-acebo-campana.png

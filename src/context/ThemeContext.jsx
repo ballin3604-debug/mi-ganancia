@@ -7,18 +7,36 @@ import {
   persistThemeId,
   readStoredThemeId,
 } from '../config/appThemes';
+import {
+  applyChristmasModeToDocument,
+  persistChristmasMode,
+  readStoredChristmasMode,
+} from '../config/christmasMode';
 
 const ThemeContext = createContext(null);
 
 export function ThemeProvider({ children }) {
   const [themeId, setThemeIdState] = useState(() => readStoredThemeId());
+  const [christmasMode, setChristmasModeState] = useState(() => readStoredChristmasMode());
 
   useEffect(() => {
     applyThemeToDocument(themeId);
   }, [themeId]);
 
+  useEffect(() => {
+    applyChristmasModeToDocument(christmasMode);
+  }, [christmasMode]);
+
   const setThemeId = useCallback((id) => {
     setThemeIdState(persistThemeId(id));
+  }, []);
+
+  const setChristmasMode = useCallback((enabled) => {
+    setChristmasModeState(persistChristmasMode(enabled));
+  }, []);
+
+  const toggleChristmasMode = useCallback(() => {
+    setChristmasModeState((prev) => persistChristmasMode(!prev));
   }, []);
 
   const value = useMemo(() => ({
@@ -26,7 +44,10 @@ export function ThemeProvider({ children }) {
     setThemeId,
     theme: getThemeMeta(themeId),
     themes: APP_THEMES,
-  }), [themeId, setThemeId]);
+    christmasMode,
+    setChristmasMode,
+    toggleChristmasMode,
+  }), [themeId, setThemeId, christmasMode, setChristmasMode, toggleChristmasMode]);
 
   return (
     <ThemeContext.Provider value={value}>
@@ -43,9 +64,17 @@ export function useAppTheme() {
     setThemeId: () => {},
     theme: getThemeMeta(DEFAULT_THEME_ID),
     themes: APP_THEMES,
+    christmasMode: false,
+    setChristmasMode: () => {},
+    toggleChristmasMode: () => {},
   };
 }
 
 export function useTheme() {
   return useAppTheme().theme;
+}
+
+export function useChristmasMode() {
+  const { christmasMode, setChristmasMode, toggleChristmasMode } = useAppTheme();
+  return { christmasMode, setChristmasMode, toggleChristmasMode };
 }

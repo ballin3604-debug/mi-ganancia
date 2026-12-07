@@ -1,11 +1,14 @@
 import { AppIcon } from '../icons';
+import { ChristmasHollyBell, ChristmasSantaHat } from '../christmas/ChristmasDecorations';
 
 export default function PageHeader({ icon = 'tienda', eyebrow, title, subtitle, actions, children }) {
   return (
-    <header className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 sm:p-5 shadow-[var(--mg-shadow-sm)]">
+    <header className="relative rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 sm:p-5 shadow-[var(--mg-shadow-sm)]">
+      <ChristmasHollyBell size={24} className="absolute -top-2.5 -right-2 z-10" />
       <div className="flex items-start gap-3 sm:gap-4">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-[var(--mg-shadow-sm)]">
+        <span className="logo-container relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-[var(--mg-shadow-sm)]">
           <AppIcon name={icon} size={21} />
+          <ChristmasSantaHat size="sm" />
         </span>
         <div className="min-w-0 flex-1">
           {eyebrow ? (

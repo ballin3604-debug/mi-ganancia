@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { AppIcon } from './icons';
 import MetricCard from './ui/MetricCard';
 import { getDayRange, getWeekRange, getMonthRange } from '../utils/dateRanges';
+import { ChristmasSantaHat } from './christmas/ChristmasDecorations';
 
 function formatDisplayDate(iso) {
   const parts = String(iso || '').split('-');
@@ -107,13 +108,14 @@ export default function SalesReportSection({
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-3.5">
           <span
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
+            className={`logo-container relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
               !isChangesView && isCancelledOrderReport
                 ? 'border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] text-[var(--mg-danger)]'
                 : 'border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] text-[var(--mg-accent-text)]'
             }`}
           >
             <AppIcon name={isChangesView ? 'historial' : 'carrito'} size={20} />
+            <ChristmasSantaHat size="sm" />
           </span>
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--mg-text-muted)]">

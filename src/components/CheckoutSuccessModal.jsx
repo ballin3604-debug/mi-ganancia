@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { motion, MotionConfig } from 'motion/react';
 import { AppIcon } from './icons';
 import { isOrderServiceLabel, parseOrderService } from '../utils/orderService';
+import { ChristmasHollyBell } from './christmas/ChristmasDecorations';
 
 function formatBs(amount) {
   return `Bs ${Number(amount || 0).toFixed(2)}`;
@@ -57,6 +58,7 @@ export default function CheckoutSuccessModal({
           className="relative w-full max-w-[360px] cursor-default rounded-3xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-6 text-center shadow-2xl sm:p-7"
           onClick={(e) => e.stopPropagation()}
         >
+          <ChristmasHollyBell size={30} className="absolute -top-3 -right-2 z-20" />
           <div className="relative mb-5 flex items-center justify-center">
             <motion.span
               aria-hidden="true"

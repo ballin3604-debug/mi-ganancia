@@ -12,6 +12,12 @@ import { SyncErrorPanel } from './SyncErrorPanel';
 import { LogoutModal } from './LogoutModal';
 import { AppIcon } from './icons';
 import Ayuda from './Ayuda';
+import {
+  ChristmasHollyBell,
+  ChristmasLightsBar,
+  ChristmasSantaHat,
+  ChristmasSnowfall,
+} from './christmas/ChristmasDecorations';
 
 // ── Icons (estilo iOS — outline, stroke 1.8) ─────────────────────────────
 function HomeIcon() {
@@ -365,6 +371,7 @@ export default function Layout() {
 
   return (
     <div className="min-h-screen bg-[var(--mg-bg-base)] flex flex-col lg:flex-row">
+      <ChristmasSnowfall />
 
       {/* ── DESKTOP SIDEBAR ── */}
       <aside className={`hidden lg:flex flex-col relative bg-[var(--mg-bg-surface)] border-r border-[var(--mg-border)] shrink-0 sticky top-0 h-screen transition-[width] duration-300 ${sidebarOpen ? 'w-60' : 'w-[76px]'}`}>
@@ -384,13 +391,16 @@ export default function Layout() {
           </svg>
         </button>
 
-        <div className="px-3 py-4 border-b border-[var(--mg-separator)] overflow-hidden">
+        <div className="px-3 py-4 border-b border-[var(--mg-separator)]">
           <div className={`flex items-center gap-2.5 ${sidebarOpen ? '' : 'justify-center'}`}>
-            <img
-              src={businessLogo}
-              alt={businessLogoAlt}
-              className="w-10 h-10 rounded-full object-cover shrink-0 border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]"
-            />
+            <div className="logo-container relative shrink-0">
+              <img
+                src={businessLogo}
+                alt={businessLogoAlt}
+                className="w-10 h-10 rounded-full object-cover shrink-0 border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]"
+              />
+              <ChristmasSantaHat size="sm" />
+            </div>
             {sidebarOpen && (
               <div className="min-w-0">
                 <p className="text-[var(--mg-text-primary)] font-black text-[15px] leading-tight tracking-tight truncate">
@@ -538,7 +548,8 @@ export default function Layout() {
               {sidebarOpen ? <span className="truncate">Volver a Cajeros</span> : null}
             </button>
           ) : null}
-          <div className={`flex items-center gap-2.5 ${sidebarOpen ? '' : 'flex-col justify-center px-0'}`}>
+          <div className={`relative flex items-center gap-2.5 ${sidebarOpen ? '' : 'flex-col justify-center px-0'}`}>
+            <ChristmasHollyBell size={22} className="absolute -top-4 -right-1 z-10" />
             {!isLocalCashier && user?.photoURL ? (
               <img
                 src={user.photoURL}
@@ -583,7 +594,7 @@ export default function Layout() {
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col min-h-screen lg:min-h-0 lg:h-screen lg:overflow-hidden">
+      <div className="relative flex-1 flex flex-col min-h-screen lg:min-h-0 lg:h-screen lg:overflow-hidden">
 
         {/* Mobile header — compacto, con marca y estado */}
         <header className="lg:hidden bg-[var(--mg-topbar)]/95 backdrop-blur-xl px-3 pt-3 pb-2.5 sticky top-0 z-30 border-b border-[var(--mg-separator)]">
@@ -600,11 +611,14 @@ export default function Layout() {
                   <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h10" />
                 </svg>
               </button>
-              <img
-                src={businessLogo}
-                alt={businessLogoAlt}
-                className="w-9 h-9 rounded-full object-cover shrink-0 border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]"
-              />
+              <div className="logo-container relative shrink-0">
+                <img
+                  src={businessLogo}
+                  alt={businessLogoAlt}
+                  className="w-9 h-9 rounded-full object-cover shrink-0 border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]"
+                />
+                <ChristmasSantaHat size="sm" />
+              </div>
               <div className="min-w-0">
                 <h1 className="text-[var(--mg-text-primary)] text-[15px] font-black leading-tight truncate flex items-center gap-1.5 tracking-tight">
                   {business?.name || 'Mi Ganancia'}
@@ -647,6 +661,8 @@ export default function Layout() {
             )}
           </div>
         </header>
+
+        <ChristmasLightsBar className="h-7 lg:h-8 shrink-0 -mb-2 relative z-20" />
 
         <main className={`flex-1 overflow-y-auto pb-24 lg:pb-0 lg:w-full lg:mx-auto lg:px-6 ${location.pathname === '/ventas' || location.pathname === '/compras' || location.pathname === '/' ? 'lg:max-w-[1800px]' : 'lg:max-w-[1600px]'}`}>
           {/* key por ruta: reproduce el fade de entrada en cada navegación */}

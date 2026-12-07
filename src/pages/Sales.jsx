@@ -54,6 +54,12 @@ import { SALES_CATALOG_VIEWS, getSalesCatalogViewFromSettings } from '../utils/s
 import { isLicorSector } from '../config/sectorConfig';
 import CustomerFormModal from '../components/customers/CustomerFormModal';
 import {
+  ChristmasEmptyCartSanta,
+  ChristmasHollyBell,
+  ChristmasSantaHat,
+  ChristmasSnowCap,
+} from '../components/christmas/ChristmasDecorations';
+import {
   computeNextProformaNumber,
   doesSaleMatchCustomer,
   getBirthdayStatus,
@@ -3167,7 +3173,8 @@ export default function Sales() {
 
           {/* Acciones principales */}
           <div className="pt-2">
-            <div className="mg-checkout-panel rounded-2xl p-4 shadow-[var(--mg-shadow-md)]">
+            <div className="mg-checkout-panel relative rounded-2xl p-4 shadow-[var(--mg-shadow-md)]">
+              <ChristmasSnowCap />
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-[0.14em] opacity-60">Total a cobrar</p>
@@ -3227,8 +3234,9 @@ export default function Sales() {
             <div className="shrink-0 flex flex-col gap-2.5 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-3.5 py-2.5 sm:px-4 shadow-[var(--mg-shadow-sm)] xl:flex-row xl:items-end xl:gap-4">
               <div className="flex min-w-0 items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]">
+                  <span className="logo-container relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]">
                     <AppIcon name="carrito" size={19} />
+                    <ChristmasSantaHat size="sm" />
                   </span>
                   <div className="min-w-0">
                     <h2 className="truncate text-base font-black tracking-tight text-[var(--mg-brand-text)] sm:text-lg">
@@ -3878,7 +3886,8 @@ export default function Sales() {
           {cartItems.length > 0 ? (
             renderCartContent(false)
           ) : (
-            <div className="flex flex-1 items-center justify-center p-6">
+            <div className="flex flex-1 flex-col items-center justify-center p-6">
+              <ChristmasEmptyCartSanta />
               <EmptyState
                 icon="carrito"
                 title="Tu carrito está vacío"
@@ -4009,6 +4018,7 @@ export default function Sales() {
             className="bg-[var(--mg-bg-surface)] rounded-3xl p-6 w-full max-w-sm text-center shadow-2xl relative cursor-default animate-fade-in"
             onClick={(e) => e.stopPropagation()}
           >
+            <ChristmasHollyBell size={30} className="absolute -top-3 -left-2 z-10" />
             <button
               type="button"
               onClick={() => setShowQrConfirmModal(false)}

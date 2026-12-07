@@ -19,6 +19,8 @@ import { SalesCatalogViewPicker } from '../components/settings/SalesCatalogViewP
 import { PrintAgentCard } from '../components/settings/PrintAgentCard';
 import { UpgradeModal } from '../components/UpgradeScreen';
 import { usePlan } from '../hooks/usePlan';
+import { useChristmasMode } from '../context/ThemeContext';
+import { CHRISTMAS_ASSETS, ChristmasSantaHat } from '../components/christmas/ChristmasDecorations';
 
 /* ─────────────────────────────────────────────
    Ajustes · formato lista (liviano, estilo iOS)
@@ -50,12 +52,13 @@ function IconBox({ icon, tint }) {
   );
 }
 
-function Toggle({ on, onChange }) {
+function Toggle({ on, onChange, ariaLabel }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
+      aria-label={ariaLabel}
       onClick={(e) => { e.stopPropagation(); onChange(!on); }}
       className={`h-7 w-[52px] shrink-0 rounded-full p-0.5 transition-colors ${on ? 'bg-[var(--mg-success)]' : 'bg-[var(--mg-border-hover)]'}`}
     >
@@ -92,6 +95,7 @@ export default function Settings() {
   const { business, settings, refreshSettings, refreshBusiness } = useBusiness();
   const { pickImage, pickLogo, pickQR } = useImageUpload();
   const { plan, planId, loading: planLoading } = usePlan();
+  const { christmasMode, setChristmasMode } = useChristmasMode();
 
   // ── Valores guardados ──
   const savedSlogan = settings?.slogan || '';
@@ -243,6 +247,7 @@ export default function Settings() {
     reiniciar: 'reiniciar resetear limpiar compras ventas usuarios arqueos cajas egresos deudas clientes inventario',
     admin: 'admin panel administracion',
     tema: 'tema apariencia colores oscuro claro gourmet clasico yuzen pastel rosa azul diseno diseño estilo',
+    navidad: 'navidad navideño modo fiestas papa noel santa luces nieve gorro decoracion decoración',
   };
   const q = query.trim().toLowerCase();
   function visible(id) {
@@ -269,6 +274,7 @@ export default function Settings() {
       case 'stock': return showStock ? 'visible' : 'oculto';
       case 'scanner': return scannerEnabled ? 'activo' : 'desactivado';
       case 'vistaVentas': return salesCatalogView === SALES_CATALOG_VIEWS.COMPACT ? 'compacta inventario' : 'grande ventas';
+      case 'navidad': return christmasMode ? 'activado navidad' : 'desactivado';
       default: return '';
     }
   }
@@ -623,7 +629,7 @@ export default function Settings() {
   const showDatos = isSearching
     ? ['respaldo', 'reiniciar', 'admin'].some(visible)
     : true;
-  const showApariencia = visible('tema');
+  const showApariencia = visible('tema') || visible('navidad');
   const showOperacion = visible('vistaVentas') || visible('scanner') || (isRestaurantMode && visible('stock'));
   const showPrint = visible('impresora');
 
@@ -635,14 +641,17 @@ export default function Settings() {
         <div className="pointer-events-none absolute -left-12 bottom-0 h-44 w-44 rounded-full bg-[var(--mg-accent-bg)] blur-2xl" />
         <div className="relative p-5 sm:p-6">
           <div className="flex items-start gap-4">
-            <div className="w-16 h-16 sm:w-[76px] sm:h-[76px] rounded-[24px] overflow-hidden border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] flex items-center justify-center shrink-0 shadow-sm">
-              {logoData ? (
-                <img src={logoData} alt={`Logo de ${business?.name || 'Mi negocio'}`} className="w-full h-full object-contain p-1.5" />
-              ) : (
-                <span className="w-12 h-12 rounded-2xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] flex items-center justify-center">
-                  <AppIcon name="tienda" size={25} />
-                </span>
-              )}
+            <div className="logo-container relative shrink-0">
+              <div className="w-16 h-16 sm:w-[76px] sm:h-[76px] rounded-[24px] overflow-hidden border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] flex items-center justify-center shrink-0 shadow-sm">
+                {logoData ? (
+                  <img src={logoData} alt={`Logo de ${business?.name || 'Mi negocio'}`} className="w-full h-full object-contain p-1.5" />
+                ) : (
+                  <span className="w-12 h-12 rounded-2xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] flex items-center justify-center">
+                    <AppIcon name="tienda" size={25} />
+                  </span>
+                )}
+              </div>
+              <ChristmasSantaHat size="lg" />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--mg-text-muted)]">
@@ -910,9 +919,34 @@ export default function Settings() {
             title="Apariencia"
             description="Elegí el look de tu app. Se aplica al instante en este dispositivo."
           >
-            <div className="p-4 sm:p-5">
-              <ThemePicker bare />
-            </div>
+            {visible('navidad') && (
+              <div className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[76px] py-3.5 bg-[var(--mg-bg-elevated)]/25">
+                <span className="w-11 h-11 rounded-2xl bg-[var(--mg-danger-bg)] border border-[var(--mg-danger-border)] flex items-center justify-center shrink-0">
+                  <img src={CHRISTMAS_ASSETS.hollyBellSvg} alt="" aria-hidden="true" className="w-7 h-7 object-contain" />
+                </span>
+                <span className="flex-1 min-w-0">
+                  <span className="flex items-center gap-2 flex-wrap">
+                    <span className="block text-sm font-bold leading-tight text-[var(--mg-text-primary)]">
+                      Modo Navideño
+                    </span>
+                    {christmasMode && (
+                      <span className="rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[var(--mg-success-text)]">
+                        Activo 🎄
+                      </span>
+                    )}
+                  </span>
+                  <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">
+                    Activa luces parpadeantes, gorros navideños, nieve sutil y a Papá Noel en toda la app. Se guarda en este dispositivo.
+                  </span>
+                </span>
+                <Toggle on={christmasMode} onChange={setChristmasMode} ariaLabel="Modo Navideño" />
+              </div>
+            )}
+            {visible('tema') && (
+              <div className="p-4 sm:p-5">
+                <ThemePicker bare />
+              </div>
+            )}
           </SectionCard>
         </div>
       )}

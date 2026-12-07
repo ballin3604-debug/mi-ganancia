@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none">
+  <!-- Sparkles -->
+  <path d="M46 54 L50 64 L60 68 L50 72 L46 82 L42 72 L32 68 L42 64 Z" fill="#FBBF24"/>
+  <path d="M192 72 L195 80 L203 83 L195 86 L192 94 L189 86 L181 83 L189 80 Z" fill="#FBBF24"/>
+  <circle cx="188" cy="130" r="4" fill="#93C5FD"/>
+  <circle cx="54" cy="150" r="4" fill="#93C5FD"/>
+  <!-- Body -->
+  <rect x="76" y="132" width="88" height="76" rx="28" fill="#DC2626"/>
+  <rect x="74" y="188" width="92" height="16" rx="8" fill="#FFFFFF"/>
+  <!-- Boots -->
+  <rect x="86" y="204" width="24" height="22" rx="8" fill="#1E293B"/>
+  <rect x="130" y="204" width="24" height="22" rx="8" fill="#1E293B"/>
+  <!-- Gift box -->
+  <rect x="118" y="146" width="40" height="36" rx="6" fill="#B91C1C" stroke="#7F1D1D" stroke-width="2"/>
+  <rect x="134" y="146" width="8" height="36" fill="#FBBF24"/>
+  <rect x="118" y="160" width="40" height="8" fill="#FBBF24"/>
+  <!-- Head & Beard -->
+  <circle cx="120" cy="96" r="36" fill="#FDBA99"/>
+  <path d="M84 98 C80 132, 100 152, 120 152 C140 152, 160 132, 156 98 C142 108, 130 112, 120 108 C110 112, 98 108, 84 98 Z" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2"/>
+  <!-- Glasses & Eyes -->
+  <circle cx="106" cy="92" r="9" stroke="#334155" stroke-width="2.5" fill="none"/>
+  <circle cx="134" cy="92" r="9" stroke="#334155" stroke-width="2.5" fill="none"/>
+  <line x1="115" y1="92" x2="125" y2="92" stroke="#334155" stroke-width="2.5"/>
+  <circle cx="106" cy="92" r="3" fill="#1E293B"/>
+  <circle cx="134" cy="92" r="3" fill="#1E293B"/>
+  <circle cx="120" cy="100" r="6" fill="#F87171"/>
+  <!-- Hat -->
+  <path d="M82 72 C92 32, 148 32, 158 72 Z" fill="#DC2626"/>
+  <circle cx="164" cy="84" r="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2"/>
+  <rect x="78" y="64" width="84" height="18" rx="9" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2"/>
+</svg>

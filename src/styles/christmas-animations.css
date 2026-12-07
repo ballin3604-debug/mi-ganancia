@@ -1,0 +1,89 @@
+@keyframes xmas-twinkle {
+  0%, 100% { opacity: 1; filter: brightness(1.18); }
+  50% { opacity: 0.45; filter: brightness(0.78); }
+}
+
+.xmas-lights-bar {
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+}
+
+.xmas-bulb {
+  animation: xmas-twinkle 2.4s infinite ease-in-out;
+}
+.bulb-1 { animation-delay: 0s; }
+.bulb-2 { animation-delay: 0.6s; }
+.bulb-3 { animation-delay: 1.2s; }
+.bulb-4 { animation-delay: 1.8s; }
+
+@keyframes xmas-hat-wobble {
+  0%, 100% { transform: rotate(6deg); }
+  50% { transform: rotate(15deg); }
+}
+
+.xmas-santa-hat {
+  pointer-events: none;
+  user-select: none;
+  transform-origin: bottom center;
+  transition: transform 0.25s ease;
+}
+
+.logo-container:hover .xmas-santa-hat,
+.group:hover > .xmas-santa-hat {
+  animation: xmas-hat-wobble 0.8s ease-in-out infinite;
+}
+
+@keyframes xmas-santa-peek {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-4px) rotate(3deg); }
+}
+
+.xmas-santa-card {
+  pointer-events: none;
+  user-select: none;
+  animation: xmas-santa-peek 4s ease-in-out infinite;
+}
+
+@keyframes xmas-empty-santa-in {
+  0% { opacity: 0; transform: translateY(8px) scale(0.95); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.xmas-empty-santa {
+  pointer-events: none;
+  user-select: none;
+  animation: xmas-empty-santa-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes xmas-snowfall {
+  0% { transform: translateY(-10vh) translateX(0) rotate(0deg); opacity: 0; }
+  10% { opacity: var(--xmas-flake-opacity, 0.5); }
+  90% { opacity: var(--xmas-flake-opacity, 0.5); }
+  100% { transform: translateY(105vh) translateX(28px) rotate(360deg); opacity: 0; }
+}
+
+.xmas-snowflake {
+  position: fixed;
+  top: -24px;
+  pointer-events: none;
+  user-select: none;
+  z-index: 35;
+  animation: xmas-snowfall linear infinite;
+}
+
+.xmas-snow-cap,
+.xmas-holly {
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-bulb,
+  .xmas-santa-hat,
+  .xmas-santa-card,
+  .xmas-empty-santa,
+  .xmas-snowflake {
+    animation: none !important;
+  }
+}

@@ -37,6 +37,7 @@ import SwipeableCard from '../components/SwipeableCard';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { ConfirmModal } from '../components/settings/ConfirmModal';
 import { AppIcon } from '../components/icons';
+import { ChristmasSantaHat, ChristmasSnowCap } from '../components/christmas/ChristmasDecorations';
 
 const PAYMENT_LABELS = {
   cash: 'Efectivo',
@@ -461,8 +462,9 @@ export default function Customers() {
       {/* Encabezado */}
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3.5 min-w-0">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] text-[var(--mg-accent-text)]">
+          <span className="logo-container relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] text-[var(--mg-accent-text)]">
             <AppIcon name="equipo" size={22} />
+            <ChristmasSantaHat size="sm" />
           </span>
           <div className="min-w-0">
             <p className="text-[10px] font-black uppercase tracking-[0.16em] text-[var(--mg-text-muted)]">
@@ -500,8 +502,9 @@ export default function Customers() {
               setEditingCustomer(null);
               setIsModalOpen(true);
             }}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-2xl bg-[var(--mg-accent)] px-4 py-2 text-xs font-extrabold text-white shadow-md transition-all hover:bg-[var(--mg-accent-hover)] active:scale-95"
+            className="relative inline-flex min-h-[40px] items-center gap-1.5 rounded-2xl bg-[var(--mg-accent)] px-4 py-2 text-xs font-extrabold text-white shadow-md transition-all hover:bg-[var(--mg-accent-hover)] active:scale-95"
           >
+            <ChristmasSnowCap variant="button" />
             <AppIcon name="agregar" size={15} color="#fff" />
             Nuevo cliente
           </button>

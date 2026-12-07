@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" fill="none">
+  <!-- Leaves -->
+  <path d="M74 68 C46 56, 32 34, 24 20 C44 26, 62 32, 74 44 C78 32, 82 26, 86 22 C88 40, 86 56, 74 68 Z" fill="#15803D" stroke="#14532D" stroke-width="3"/>
+  <path d="M78 72 C92 42, 118 30, 140 24 C132 46, 126 62, 114 74 C124 78, 130 82, 134 86 C114 88, 94 84, 78 72 Z" fill="#16A34A" stroke="#14532D" stroke-width="3"/>
+  <path d="M70 78 C58 106, 40 124, 28 142 C48 134, 64 128, 76 114 C80 124, 84 130, 88 134 C88 112, 82 94, 70 78 Z" fill="#15803D" stroke="#14532D" stroke-width="3"/>
+  <!-- Bell -->
+  <path d="M84 82 C94 74, 108 78, 114 90 L122 108 C110 116, 94 118, 82 110 L84 82 Z" fill="#FACC15" stroke="#B45309" stroke-width="3"/>
+  <circle cx="104" cy="116" r="5" fill="#D97706"/>
+  <!-- Berries -->
+  <circle cx="68" cy="68" r="10" fill="#DC2626" stroke="#991B1B" stroke-width="2.5"/>
+  <circle cx="84" cy="70" r="10" fill="#EF4444" stroke="#991B1B" stroke-width="2.5"/>
+  <circle cx="74" cy="84" r="10" fill="#DC2626" stroke="#991B1B" stroke-width="2.5"/>
+  <circle cx="65" cy="65" r="2.5" fill="#FCA5A5"/>
+  <circle cx="81" cy="67" r="2.5" fill="#FCA5A5"/>
+  <circle cx="71" cy="81" r="2.5" fill="#FCA5A5"/>
+</svg>
