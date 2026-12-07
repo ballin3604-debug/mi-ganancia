@@ -285,7 +285,7 @@ function ProductPicker({ products, selected, onToggle, query, setQuery, emptyLab
   );
 }
 
-function PromotionForm({ promotion, kind, products, categories, onClose, onSave, saving }) {
+export function PromotionForm({ promotion, kind, products, categories, onClose, onSave, saving }) {
   const isEdit = !!promotion;
   const isCombo = (promotion?.type || kind) === 'combo';
   const [form, setForm] = useState(() => ({
@@ -356,7 +356,7 @@ function PromotionForm({ promotion, kind, products, categories, onClose, onSave,
           ...prev,
           components: prev.components.map((component) => (
             component.productId === productId
-              ? { ...component, qty: component.qty + 1 }
+              ? { ...component, qty: Math.max(1, Math.floor(Number(component.qty) || 0)) + 1 }
               : component
           )),
         };
@@ -367,11 +367,22 @@ function PromotionForm({ promotion, kind, products, categories, onClose, onSave,
   }
 
   function updateComponentQty(productId, qty) {
-    const nextQty = Math.max(1, Math.floor(Number(qty) || 1));
     setForm((prev) => ({
       ...prev,
       components: prev.components.map((component) => (
-        component.productId === productId ? { ...component, qty: nextQty } : component
+        component.productId === productId ? { ...component, qty } : component
+      )),
+    }));
+    setError('');
+  }
+
+  function normalizeComponentQty(productId) {
+    setForm((prev) => ({
+      ...prev,
+      components: prev.components.map((component) => (
+        component.productId === productId
+          ? { ...component, qty: Math.max(1, Math.floor(Number(component.qty) || 1)) }
+          : component
       )),
     }));
   }
@@ -449,7 +460,10 @@ function PromotionForm({ promotion, kind, products, categories, onClose, onSave,
       buyQty: discountType === 'bxgy' ? Number(form.buyQty || 0) : 0,
       payQty: discountType === 'bxgy' ? Number(form.payQty || 0) : 0,
       components: comboType
-        ? form.components.map((component) => ({ productId: component.productId, qty: Number(component.qty || 1) }))
+        ? form.components.map((component) => ({
+          productId: component.productId,
+          qty: Math.max(1, Math.floor(Number(component.qty) || 1)),
+        }))
         : [],
       comboPrice: comboType ? comboPriceNumber : null,
       startsAt: fromLocalInput(form.startsAt),
@@ -703,13 +717,15 @@ function PromotionForm({ promotion, kind, products, categories, onClose, onSave,
                               type="number"
                               min="1"
                               step="1"
+                              inputMode="numeric"
                               value={component.qty}
                               onChange={(e) => updateComponentQty(component.productId, e.target.value)}
+                              onBlur={() => normalizeComponentQty(component.productId)}
                               className="w-14 rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-1 py-1 text-center text-[11px] font-black"
                               aria-label={`Cantidad de ${product?.name || 'producto'}`}
                             />
                             <span className="w-16 shrink-0 text-right text-[10px] font-semibold tabular-nums text-[var(--mg-text-muted)]">
-                              {formatBs((product?.price || 0) * component.qty)}
+                              {formatBs((product?.price || 0) * (Number(component.qty) || 0))}
                             </span>
                             <button
                               type="button"
