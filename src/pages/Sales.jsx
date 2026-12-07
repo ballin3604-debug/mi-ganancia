@@ -3224,7 +3224,7 @@ export default function Sales() {
 
         <div className={`p-4 flex-1 flex flex-col min-h-0 ${activeTab === 'venta' ? 'space-y-2' : 'space-y-3'}`}>
           {activeTab === 'venta' && (
-            <div className="shrink-0 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-3.5 py-2.5 sm:px-4 shadow-[var(--mg-shadow-sm)]">
+            <div className="shrink-0 flex flex-col gap-2.5 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-3.5 py-2.5 sm:px-4 shadow-[var(--mg-shadow-sm)] xl:flex-row xl:items-end xl:gap-4">
               <div className="flex min-w-0 items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]">
@@ -3245,8 +3245,8 @@ export default function Sales() {
                   </span>
                 )}
               </div>
-              <div className="flex min-w-0 items-center gap-2 sm:flex-1 sm:max-w-md lg:max-w-lg sm:justify-end">
-                <div className="relative min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-2 xl:flex-1 xl:justify-center">
+                <div className="relative min-w-0 w-full flex-1 xl:max-w-lg">
                   <input
                     type="text"
                     value={search}
@@ -3270,6 +3270,81 @@ export default function Sales() {
                     <AppIcon name="scan" size={20} />
                   </button>
                 )}
+              </div>
+              <div className="min-w-0 shrink-0">
+                <div ref={categoryDropdownRef} className="relative w-full sm:w-72 xl:w-60">
+                  <span className="mb-1 block px-0.5 text-[10px] font-black uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
+                    Categoría
+                  </span>
+                  <button
+                    type="button"
+                    aria-haspopup="listbox"
+                    aria-expanded={categoryDropdownOpen}
+                    onClick={() => setCategoryDropdownOpen((open) => !open)}
+                    className="flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-3.5 text-left shadow-[var(--mg-shadow-sm)] transition-all hover:border-[var(--mg-border-hover)] focus:border-[var(--mg-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--mg-accent-bg)]"
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]">
+                        <AppIcon
+                          name={getCategoryIconName(filterCategory, { isRestaurantMode })}
+                          size={16}
+                          strokeWidth={1.9}
+                        />
+                      </span>
+                      <span className="truncate text-[15px] font-bold text-[var(--mg-text-primary)] sm:text-base">
+                        {filterCategory === RECENT_CATEGORY
+                          ? (isRestaurantMode ? 'Más pedidos' : filterCategory)
+                          : filterCategory}
+                      </span>
+                    </span>
+                    <span className={`shrink-0 text-[var(--mg-text-muted)] transition-transform ${categoryDropdownOpen ? 'rotate-180' : ''}`}>
+                      <AppIcon name="chevronDown" size={18} />
+                    </span>
+                  </button>
+
+                  {categoryDropdownOpen && (
+                    <div
+                      role="listbox"
+                      aria-label="Categorías"
+                      className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-72 overflow-y-auto rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-1.5 shadow-[var(--mg-shadow-lg)]"
+                    >
+                      {filterCategories.map((cat) => {
+                        const selected = filterCategory === cat;
+                        const label = cat === RECENT_CATEGORY
+                          ? (isRestaurantMode ? 'Más pedidos' : cat)
+                          : cat;
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            role="option"
+                            aria-selected={selected}
+                            onClick={() => {
+                              setFilterCategory(cat);
+                              setCategoryDropdownOpen(false);
+                            }}
+                            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors ${
+                              selected
+                                ? 'bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]'
+                                : 'text-[var(--mg-text-primary)] hover:bg-[var(--mg-bg-elevated)]'
+                            }`}
+                          >
+                            <AppIcon
+                              name={getCategoryIconName(cat, { isRestaurantMode })}
+                              size={18}
+                              strokeWidth={1.9}
+                              color={selected ? 'var(--mg-brand-text)' : 'var(--mg-text-secondary)'}
+                            />
+                            <span className="min-w-0 flex-1 truncate text-[15px] font-semibold sm:text-base">{label}</span>
+                            {selected && (
+                              <AppIcon name="check" size={16} color="var(--mg-brand-text)" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           )}
@@ -3558,82 +3633,6 @@ export default function Sales() {
             </div>
           ) : (
           <>
-          <div className="shrink-0">
-            <div ref={categoryDropdownRef} className="relative w-full sm:w-72">
-              <span className="mb-1 block px-0.5 text-[10px] font-black uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
-                Categoría
-              </span>
-              <button
-                type="button"
-                aria-haspopup="listbox"
-                aria-expanded={categoryDropdownOpen}
-                onClick={() => setCategoryDropdownOpen((open) => !open)}
-                className="flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-3.5 text-left shadow-[var(--mg-shadow-sm)] transition-all hover:border-[var(--mg-border-hover)] focus:border-[var(--mg-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--mg-accent-bg)]"
-              >
-                <span className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]">
-                    <AppIcon
-                      name={getCategoryIconName(filterCategory, { isRestaurantMode })}
-                      size={16}
-                      strokeWidth={1.9}
-                    />
-                  </span>
-                  <span className="truncate text-[15px] font-bold text-[var(--mg-text-primary)] sm:text-base">
-                    {filterCategory === RECENT_CATEGORY
-                      ? (isRestaurantMode ? 'Más pedidos' : filterCategory)
-                      : filterCategory}
-                  </span>
-                </span>
-                <span className={`shrink-0 text-[var(--mg-text-muted)] transition-transform ${categoryDropdownOpen ? 'rotate-180' : ''}`}>
-                  <AppIcon name="chevronDown" size={18} />
-                </span>
-              </button>
-
-              {categoryDropdownOpen && (
-                <div
-                  role="listbox"
-                  aria-label="Categorías"
-                  className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-72 overflow-y-auto rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-1.5 shadow-[var(--mg-shadow-lg)]"
-                >
-                  {filterCategories.map((cat) => {
-                    const selected = filterCategory === cat;
-                    const label = cat === RECENT_CATEGORY
-                      ? (isRestaurantMode ? 'Más pedidos' : cat)
-                      : cat;
-                    return (
-                      <button
-                        key={cat}
-                        type="button"
-                        role="option"
-                        aria-selected={selected}
-                        onClick={() => {
-                          setFilterCategory(cat);
-                          setCategoryDropdownOpen(false);
-                        }}
-                        className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors ${
-                          selected
-                            ? 'bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]'
-                            : 'text-[var(--mg-text-primary)] hover:bg-[var(--mg-bg-elevated)]'
-                        }`}
-                      >
-                        <AppIcon
-                          name={getCategoryIconName(cat, { isRestaurantMode })}
-                          size={18}
-                          strokeWidth={1.9}
-                          color={selected ? 'var(--mg-brand-text)' : 'var(--mg-text-secondary)'}
-                        />
-                        <span className="min-w-0 flex-1 truncate text-[15px] font-semibold sm:text-base">{label}</span>
-                        {selected && (
-                          <AppIcon name="check" size={16} color="var(--mg-brand-text)" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-
           <div className="flex-1 min-h-0 overflow-y-auto pb-24">
             {filtered.length > 0 ? (
               <div
