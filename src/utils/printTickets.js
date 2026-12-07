@@ -205,34 +205,42 @@ export function buildKitchenTicket({
     ? parsedService.customerName
     : (clientName && clientName !== 'S/N' ? String(clientName).trim() : '');
 
+  const isMesa = parsedService?.mode === 'mesa';
   const zoneText = parsedService
     ? String(parsedService.areaLabel || parsedService.serviceLabel || '').toUpperCase()
     : '';
-  const isMesa = parsedService?.mode === 'mesa';
-  const topLeft = customerName || `Pedido ${order}`;
+  const topLeft = customerName || '';
 
   const lines = [];
   lines.push({ type: 'feed', lines: 1 });
-  if (zoneText) {
-    if (isMesa && parsedService?.areaLabel) {
-      lines.push({ type: 'text', text: 'MESA', align: 'right', bold: true });
-      lines.push({ type: 'row', left: topLeft, right: zoneText, bold: true });
+
+  if (parsedService) {
+    if (isMesa && parsedService.areaLabel) {
+      lines.push({ type: 'text', text: 'MESA', align: 'center', bold: true, big: true });
+      lines.push({ type: 'text', text: zoneText, align: 'center', bold: true, big: true });
+      lines.push({ type: 'text', text: topLeft || '—', align: 'center', bold: true, big: true });
     } else {
-      lines.push({ type: 'row', left: topLeft, right: zoneText, bold: true });
+      lines.push({ type: 'text', text: zoneText || 'PEDIDO', align: 'center', bold: true, big: true });
+      lines.push({ type: 'text', text: topLeft || '—', align: 'center', bold: true, big: true });
+      lines.push({ type: 'text', text: ' ', align: 'center' });
     }
   } else {
-    lines.push({ type: 'text', text: topLeft, align: 'left', bold: true, big: true });
+    lines.push({ type: 'text', text: topLeft || `Pedido ${order}`, align: 'center', bold: true, big: true });
+    lines.push({ type: 'text', text: ' ', align: 'center' });
+    lines.push({ type: 'text', text: ' ', align: 'center' });
   }
+
   lines.push({
     type: 'text',
-    text: `${customerName ? `Pedido ${order} · ` : ''}${date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })} · ${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()}`,
-    align: 'left',
+    text: `Pedido ${order} · ${date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}`,
+    align: 'center',
   });
 
   lines.push({ type: 'divider' });
 
   cleanItems.forEach((item) => {
-    lines.push({ type: 'text', text: `${item.quantity} x ${item.name}`, bold: true });
+    lines.push({ type: 'text', text: `${item.quantity} x ${item.name}`, align: 'center', bold: true, big: true });
+    lines.push({ type: 'feed', lines: 1 });
   });
 
   lines.push({ type: 'feed', lines: 2 });

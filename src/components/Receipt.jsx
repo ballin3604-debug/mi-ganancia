@@ -49,21 +49,37 @@ function buildKitchenHtmlSection({
     ? parsedService.customerName
     : (cleanClient && cleanClient !== 'S/N' && cleanClient !== 'Consumidor Final' ? cleanClient : '');
   const zoneLabel = formatKitchenZoneLabel(parsedService);
-  const showMesaLabel = parsedService?.mode === 'mesa' && !!parsedService?.areaLabel;
+  const isMesa = parsedService?.mode === 'mesa' && !!parsedService?.areaLabel;
   const orderLabelText = orderNumber ? `PEDIDO ${orderNumber}` : `TICKET #${receiptNum}`;
-  const topLeftLabel = kitchenCustomer || orderLabelText;
+  const customerLine = kitchenCustomer || '—';
+
+  const headerLines = [];
+  if (parsedService) {
+    if (isMesa) {
+      headerLines.push('<p class="kitchen-head-line">MESA</p>');
+      headerLines.push(`<p class="kitchen-head-line">${escapeHtml(zoneLabel)}</p>`);
+      headerLines.push(`<p class="kitchen-head-line">${escapeHtml(customerLine)}</p>`);
+    } else {
+      headerLines.push(`<p class="kitchen-head-line">${escapeHtml(zoneLabel || 'PEDIDO')}</p>`);
+      headerLines.push(`<p class="kitchen-head-line">${escapeHtml(customerLine)}</p>`);
+      headerLines.push('<p class="kitchen-head-line kitchen-head-line--empty">&nbsp;</p>');
+    }
+  } else {
+    headerLines.push(`<p class="kitchen-head-line">${escapeHtml(customerLine)}</p>`);
+    headerLines.push('<p class="kitchen-head-line kitchen-head-line--empty">&nbsp;</p>');
+    headerLines.push('<p class="kitchen-head-line kitchen-head-line--empty">&nbsp;</p>');
+  }
 
   return `
   <div class="cut-separator"><span>✂ - - - - - - - - - - - - - -</span></div>
   <div class="kitchen-sheet">
     <div class="kitchen-top-spacer"></div>
-    <div class="kitchen-top-row">
-      <p class="kitchen-client-big">${escapeHtml(topLeftLabel)}</p>
-      ${zoneLabel ? `<div class="kitchen-zone-wrap">${showMesaLabel ? '<p class="kitchen-zone-mesa">MESA</p>' : ''}<p class="kitchen-zone-right">${escapeHtml(zoneLabel)}</p></div>` : ''}
+    <div class="kitchen-head">
+      ${headerLines.join('\n      ')}
     </div>
 
-    <div class="kitchen-meta">
-      <p>${kitchenCustomer ? `${escapeHtml(orderLabelText)} · ` : ''}${escapeHtml(time)} · ${day}/${month}/${year}</p>
+    <div class="kitchen-meta kitchen-meta--center">
+      <p>${escapeHtml(orderLabelText)} · ${escapeHtml(time)}</p>
     </div>
 
     <div class="separator"></div>
@@ -156,28 +172,30 @@ function buildThermalHtml(ctx) {
       letter-spacing: 1px; border-top: 1px dashed #000; padding-top: 2mm;
     }
     .kitchen-sheet { page-break-inside: avoid; break-inside: avoid; padding-top: 4mm; padding-bottom: 3mm; }
-    .kitchen-top-spacer { height: 2mm; }
-    .kitchen-top-row {
-      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    .kitchen-top-spacer { height: 3mm; }
+    .kitchen-head { text-align: center; margin-bottom: 2mm; }
+    .kitchen-head-line {
+      font-size: 18px;
+      font-weight: 900;
+      line-height: 1.25;
+      text-transform: uppercase;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      margin: 0 0 1.2mm 0;
     }
-    .kitchen-client-big {
-      flex: 1; min-width: 0; text-align: left;
-      font-size: 17px; font-weight: 900; line-height: 1.18;
-      word-break: break-word; overflow-wrap: anywhere;
+    .kitchen-head-line--empty { min-height: 4mm; margin: 0; }
+    .kitchen-meta { font-size: 10.5px; font-weight: 700; margin-top: 1.5mm; text-align: left; line-height: 1.3; }
+    .kitchen-meta--center { text-align: center; }
+    .kitchen-items { text-align: center; margin-top: 1mm; }
+    .kitchen-item { margin-bottom: 4mm; }
+    .kitchen-item-main {
+      font-size: 17px;
+      font-weight: 900;
+      line-height: 1.35;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      letter-spacing: 0.2px;
     }
-    .kitchen-zone-wrap { flex-shrink: 0; max-width: 46%; text-align: right; }
-    .kitchen-zone-mesa {
-      font-size: 11px; font-weight: 900; text-transform: uppercase; line-height: 1.1; margin-bottom: 0.5mm;
-      letter-spacing: 0.5px;
-    }
-    .kitchen-zone-right {
-      font-size: 15px; font-weight: 900; text-transform: uppercase; line-height: 1.18;
-    }
-    .kitchen-meta { font-size: 11.5px; font-weight: 700; margin-top: 1.5mm; text-align: left; line-height: 1.3; }
-    .kitchen-items { text-align: left; }
-    .kitchen-item { margin-bottom: 2mm; }
-    .kitchen-item-main { font-size: 14px; font-weight: 900; line-height: 1.3; word-break: break-word; }
-    .kitchen-item-sub { font-size: 11px; font-weight: 600; padding-left: 3mm; }
     @media print {
       body {
         width: 100%; max-width: 74mm; margin: 0 auto; padding: 2mm 1mm;

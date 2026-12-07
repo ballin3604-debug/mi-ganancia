@@ -67,13 +67,11 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
     const texts = kitchenLines.map((l) => l.text || `${l.left || ''}${l.right || ''}`);
     expect(texts.some((t) => /TOTAL:|Pago:|COCINA|Usuario:|Ana María|Ticket de cocina|Respaldo de caja/i.test(t))).toBe(false);
     expect(kitchenLines[0]).toMatchObject({ type: 'feed', lines: 1 });
-    expect(kitchenLines[1]).toMatchObject({ type: 'text', text: 'MESA', align: 'right', bold: true });
-    expect(kitchenLines[2]).toMatchObject({
-      type: 'row',
-      left: 'Carlos Eduardo Rodriguez Quispe',
-      right: 'PATIO BAR',
-      bold: true,
-    });
+    expect(kitchenLines[1]).toMatchObject({ type: 'text', text: 'MESA', align: 'center', bold: true, big: true });
+    expect(kitchenLines[2]).toMatchObject({ type: 'text', text: 'PATIO BAR', align: 'center', bold: true, big: true });
+    expect(kitchenLines[3]).toMatchObject({ type: 'text', text: 'Carlos Eduardo Rodriguez Quispe', align: 'center', bold: true, big: true });
+    expect(kitchenLines[4]).toMatchObject({ type: 'text', align: 'center' });
+    expect(String(kitchenLines[4].text)).toContain('Pedido #0012');
     expect(texts.some((t) => t.includes('1 x ALITAS CRSPY'))).toBe(true);
     expect(texts.some((t) => t.includes('· Plato') || t.includes('Plato'))).toBe(false);
   });
@@ -111,8 +109,9 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
     expect(customerTexts.some((t) => t.includes('Consumo:Mesa · Sala Comedor'))).toBe(true);
     expect(customerTexts.some((t) => t.includes('Cliente:Lucía'))).toBe(true);
     expect(kitchenTexts.some((t) => t.includes('1 x AMERICANA'))).toBe(true);
-    expect(jobs[1].lines.some((l) => l.text === 'MESA' && l.align === 'right')).toBe(true);
-    expect(jobs[1].lines.some((l) => l.left === 'Lucía' && l.right === 'SALA COMEDOR')).toBe(true);
+    expect(jobs[1].lines.some((l) => l.text === 'MESA' && l.align === 'center' && l.big === true)).toBe(true);
+    expect(jobs[1].lines.some((l) => l.text === 'SALA COMEDOR' && l.align === 'center' && l.big === true)).toBe(true);
+    expect(jobs[1].lines.some((l) => l.text === 'Lucía' && l.align === 'center' && l.big === true)).toBe(true);
     expect(customerTexts.some((t) => t.includes('CI/NIT:'))).toBe(false);
   });
 });
