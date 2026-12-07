@@ -134,7 +134,8 @@ const NAV_ITEMS = [
     label: 'Clientes', Icon: UsersIcon, ownerOnly: true, key: 'customers', basePath: '/clientes', section: 'Gestión',
     matchPaths: ['/clientes', '/cxc'],
     children: [
-      { to: '/clientes', label: 'Directorio', key: 'customers-list' },
+      { to: '/clientes?tab=directorio', label: 'Directorio', key: 'customers-list' },
+      { to: '/clientes?tab=proformas', label: 'Proformas de venta', key: 'customers-proformas', agencyOnly: true },
       { to: '/cxc?tab=pending', label: 'Por cobrar', key: 'cxc-pending', agencyOnly: true },
       { to: '/cxc?tab=paid', label: 'Cobros realizados', key: 'cxc-paid', agencyOnly: true },
     ],

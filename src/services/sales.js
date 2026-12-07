@@ -25,6 +25,12 @@ function mapSale(s) {
     montoEfectivo: s.monto_efectivo,
     montoQR: s.monto_qr,
     branchId: s.branch_id || null,
+    customerId: s.customer_id || s.customerId || null,
+    documentType: s.document_type || s.documentType || 'ticket',
+    proformaNumber: s.proforma_number || s.proformaNumber || null,
+    clientPhone: s.client_phone || s.clientPhone || '',
+    clientAddress: s.client_address || s.clientAddress || '',
+    saleNotes: s.sale_notes || s.saleNotes || '',
     status: s.status || 'completed',
     cancelledAt: s.cancelled_at || null,
     cancelledBy: s.cancelled_by || null,
@@ -167,6 +173,12 @@ export async function registerSale(
     seller_name: sellerName || '',
     client_name: clientName || '',
     client_nit: clientNit || '',
+    customer_id: extraFields.customerId || null,
+    document_type: extraFields.documentType === 'proforma' ? 'proforma' : 'ticket',
+    proforma_number: extraFields.proformaNumber || null,
+    client_phone: extraFields.clientPhone || '',
+    client_address: extraFields.clientAddress || '',
+    sale_notes: extraFields.saleNotes || '',
     payment_method: paymentMethod || 'cash',
     total,
     discount_total: discountTotal,
@@ -964,6 +976,24 @@ export async function getSaleById(businessId, saleId) {
   const sale = await db.sales.get(saleId);
   if (!sale || sale.business_id !== businessId) return null;
   return mapSale(sale);
+}
+
+export async function getNextProformaNumber(businessId) {
+  if (!businessId) return 'PF-0001';
+  const rows = await db.sales.where('business_id').equals(businessId).toArray();
+  let maxNum = 0;
+  let proformaCount = 0;
+  for (const row of rows) {
+    const isProf = row.document_type === 'proforma' || !!row.proforma_number;
+    if (isProf) proformaCount += 1;
+    const match = String(row.proforma_number || '').match(/(\d+)/);
+    if (match) {
+      const n = Number(match[1]);
+      if (Number.isFinite(n) && n > maxNum) maxNum = n;
+    }
+  }
+  const next = Math.max(maxNum, proformaCount) + 1;
+  return `PF-${String(next).padStart(4, '0')}`;
 }
 
 // Número cronológico visible (#0001) de una venta dentro de todo el historial

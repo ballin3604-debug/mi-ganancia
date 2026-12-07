@@ -5,6 +5,8 @@ import { useBusiness } from '../context/BusinessContext';
 import { getSaleById, getSaleItems, getSaleNumber, isSaleCancelled, updateSalePaymentMethod } from '../services/sales';
 import { formatBs } from '../utils/currency';
 import { printReceipt } from '../components/Receipt';
+import { printSaleProforma } from '../components/SaleProformaPrint';
+import { isSaleProforma } from '../utils/customerSales';
 import { getPrintAgentConfig, printSaleTickets } from '../services/printAgent';
 import { AppIcon } from '../components/icons';
 import { canModifySaleByRole } from '../utils/saleWindow';
@@ -111,8 +113,32 @@ export default function ReceiptView() {
     : `#${String(sale.id || '').replace(/-/g, '').slice(-6).toUpperCase()}`;
   const fullDate = `${date.toLocaleDateString('es-BO', { day: 'numeric', month: 'long', year: 'numeric' })} ${date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}`;
   const isRestaurantReceipt = !!sectorConfig?.features?.dishes;
+  const isWholesaleSector = !!sectorConfig?.features?.wholesale;
+  const isProformaSale = isSaleProforma(sale, { isWholesaleSector });
 
   async function handlePrint() {
+    if (isProformaSale) {
+      printSaleProforma({
+        business: { name: bizName },
+        settings,
+        proformaNumber: sale.proformaNumber,
+        saleNumber: resolvedNumber,
+        date,
+        clientName: sale.clientName || 'Cliente Mayorista',
+        clientNit: sale.clientNit || '',
+        clientPhone: sale.clientPhone || '',
+        clientAddress: sale.clientAddress || '',
+        sellerName: sale.sellerName || '',
+        paymentMethod: sale.paymentMethod || 'cash',
+        notes: sale.saleNotes || '',
+        items,
+        total,
+        discount: Number(sale.discountTotal ?? sale.discount_total ?? 0),
+        montoEfectivo: sale.montoEfectivo,
+        montoQR: sale.montoQR,
+      });
+      return;
+    }
     const printItems = items.map((it) => ({
       productName: it.productName || 'Producto',
       productBrand: it.productBrand || '',

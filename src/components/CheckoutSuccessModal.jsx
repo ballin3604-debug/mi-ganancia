@@ -32,6 +32,7 @@ export default function CheckoutSuccessModal({
   if (!sale) return null;
 
   const isFiado = sale.paymentMethod === 'fiado';
+  const isProforma = sale.documentType === 'proforma';
   const hasCashChange = sale.paymentMethod === 'cash'
     && sale.montoRecibido !== null
     && sale.montoRecibido !== undefined;
@@ -117,8 +118,15 @@ export default function CheckoutSuccessModal({
             transition={{ duration: 0.28, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
           >
             <h3 id="checkout-success-title" className="text-xl font-black tracking-tight text-[var(--mg-text-primary)]">
-              {isFiado ? '¡Fiado registrado!' : '¡Cobro Exitoso!'}
+              {isProforma
+                ? (isFiado ? '¡Proforma a Crédito!' : '¡Proforma Emitida!')
+                : (isFiado ? '¡Fiado registrado!' : '¡Cobro Exitoso!')}
             </h3>
+            {isProforma && sale.proformaNumber && (
+              <p className="mt-1 inline-flex items-center gap-1 rounded-full border border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] px-2.5 py-0.5 text-[11px] font-black text-[var(--mg-accent-text)]">
+                N° {sale.proformaNumber}
+              </p>
+            )}
             <p className={`mt-1.5 text-3xl sm:text-[34px] font-black tracking-tight tabular-nums ${
               isFiado ? 'text-[var(--mg-warning-text)]' : 'text-[var(--mg-success-text)]'
             }`}>
@@ -208,7 +216,9 @@ export default function CheckoutSuccessModal({
             <div className="flex justify-between gap-3">
               <span className="font-medium text-[var(--mg-text-muted)]">Productos:</span>
               <span className="font-bold text-[var(--mg-text-primary)]">
-                {sale.itemCount} {sale.itemCount === 1 ? 'unidad' : 'unidades'}
+                {sale.packagesCount > 0
+                  ? `${sale.packagesCount} ${sale.packagesCount === 1 ? 'paquete' : 'paquetes'} (${sale.itemCount} und.)`
+                  : `${sale.itemCount} ${sale.itemCount === 1 ? 'unidad' : 'unidades'}`}
               </span>
             </div>
             <div className="flex justify-between gap-3">
@@ -240,7 +250,7 @@ export default function CheckoutSuccessModal({
               onClick={onPrint}
               className="flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--mg-border-hover)] bg-[var(--mg-bg-elevated)] py-3 text-xs font-bold text-[var(--mg-text-primary)] transition-all hover:bg-[var(--mg-bg-section)] active:scale-95 sm:text-sm"
             >
-              <AppIcon name="recibo" size={15} /> Imprimir recibo
+              <AppIcon name="recibo" size={15} /> {isProforma ? 'Imprimir proforma (Carta/A4)' : 'Imprimir recibo'}
             </button>
             <button
               type="button"

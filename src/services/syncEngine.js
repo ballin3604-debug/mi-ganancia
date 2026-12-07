@@ -791,6 +791,47 @@ async function stampSaleDiscount(payload) {
   }
 }
 
+async function stampSaleCustomerDocument(payload) {
+  const extra = payload?.extraFields;
+  if (!extra) return;
+  const updateData = {};
+  if (extra.customerId) updateData.customer_id = extra.customerId;
+  if (extra.documentType === 'proforma' || extra.documentType === 'ticket') {
+    updateData.document_type = extra.documentType;
+  }
+  if (extra.proformaNumber) updateData.proforma_number = String(extra.proformaNumber);
+  if (extra.clientPhone) updateData.client_phone = String(extra.clientPhone);
+  if (extra.clientAddress) updateData.client_address = String(extra.clientAddress);
+  if (extra.saleNotes) updateData.sale_notes = String(extra.saleNotes);
+  if (Object.keys(updateData).length === 0) return;
+  if ((await getServerCaps()).salesCustomerDoc === false) return;
+  try {
+    const { error } = await assertSupabase()
+      .from('sales')
+      .update(updateData)
+      .eq('id', payload.client_generated_id);
+    if (error) {
+      if (isMissingColumnError(error)) (await getServerCaps()).salesCustomerDoc = false;
+      else if (error.code === '23503' && updateData.customer_id) {
+        const { customer_id: _ignored, ...withoutFk } = updateData;
+        if (Object.keys(withoutFk).length > 0) {
+          const { error: retryErr } = await assertSupabase()
+            .from('sales')
+            .update(withoutFk)
+            .eq('id', payload.client_generated_id);
+          if (retryErr && !isMissingColumnError(retryErr)) throw retryErr;
+        }
+      } else throw error;
+    }
+  } catch (err) {
+    if (isMissingColumnError(err)) {
+      (await getServerCaps()).salesCustomerDoc = false;
+      return;
+    }
+    throw err;
+  }
+}
+
 async function processOperation(op, businessId) {
   const { operation_type, payload } = op;
 
@@ -942,6 +983,7 @@ async function processOperation(op, businessId) {
         console.warn('syncEngine: no se pudo marcar venta configurable como confirmada:', confirmErr);
       }
       await stampSaleDiscount(payload);
+      await stampSaleCustomerDocument(payload);
       break;
     }
     case 'REGISTER_SALE': {
@@ -1176,6 +1218,7 @@ async function processOperation(op, businessId) {
 
       // 3e. Ahorro por promociones en la venta (ciego, idempotente).
       await stampSaleDiscount(payload);
+      await stampSaleCustomerDocument(payload);
 
       // 4. Alertas de stock negativo (solo lectura; nunca bloquea la venta).
       if (didCreate) {
@@ -1585,13 +1628,29 @@ async function processOperation(op, businessId) {
     }
     case 'ADD_CUSTOMER': {
       const { error } = await assertSupabase().from('clientes').insert(payload);
-      if (error) throw error;
+      if (error) {
+        if (isMissingColumnError(error)) {
+          const { client_type: _ct, company_name: _cn, updated_at: _ua, ...legacy } = payload;
+          const { error: retryErr } = await assertSupabase().from('clientes').insert(legacy);
+          if (retryErr) throw retryErr;
+        } else {
+          throw error;
+        }
+      }
       break;
     }
     case 'UPDATE_CUSTOMER': {
       const { id, ...updateData } = payload;
       const { error } = await assertSupabase().from('clientes').update(updateData).eq('id', id);
-      if (error) throw error;
+      if (error) {
+        if (isMissingColumnError(error)) {
+          const { client_type: _ct, company_name: _cn, updated_at: _ua, ...legacy } = updateData;
+          const { error: retryErr } = await assertSupabase().from('clientes').update(legacy).eq('id', id);
+          if (retryErr) throw retryErr;
+        } else {
+          throw error;
+        }
+      }
       break;
     }
     case 'DELETE_CUSTOMER': {

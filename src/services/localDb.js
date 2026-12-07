@@ -390,6 +390,11 @@ db.version(22).stores({
   caja_chica: 'id, business_id, type, created_at, [business_id+created_at]'
 });
 
+db.version(23).stores({
+  sales: 'id, payment_method, total, created_at, business_id, client_generated_id, sync_status, status, customer_id, document_type',
+  clientes: 'id, name, nit, client_type, business_id',
+});
+
 export function generateUUID() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
     return crypto.randomUUID();

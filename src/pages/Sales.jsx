@@ -24,6 +24,7 @@ import { getCustomers, addCustomer } from '../services/customers';
 import { addDebt } from '../services/debts';
 import { subscribeToCategories } from '../services/categories';
 import { printReceipt } from '../components/Receipt';
+import { printSaleProforma } from '../components/SaleProformaPrint';
 import { getPrintAgentConfig, printSaleTickets } from '../services/printAgent';
 import DataTable from '../components/DataTable';
 import ReportHeader from '../components/ReportHeader';
@@ -50,6 +51,14 @@ import PaymentChangeModal from '../components/PaymentChangeModal';
 import { canModifySaleByRole } from '../utils/saleWindow';
 import { canAccessSalesReport } from '../utils/salesReportAccess';
 import { SALES_CATALOG_VIEWS, getSalesCatalogViewFromSettings } from '../utils/salesCatalogView';
+import { isLicorSector } from '../config/sectorConfig';
+import CustomerFormModal from '../components/customers/CustomerFormModal';
+import {
+  computeNextProformaNumber,
+  doesSaleMatchCustomer,
+  getBirthdayStatus,
+  summarizeSalePackages,
+} from '../utils/customerSales';
 
 function formatBs(amount) {
   return `Bs ${Number(amount || 0).toFixed(2)}`;
@@ -117,7 +126,8 @@ export default function Sales() {
   const scannerEnabled = sectorConfig?.features?.scanner !== false;
   const salesCatalogView = getSalesCatalogViewFromSettings(settings, sectorConfig);
   const isCompactCatalog = salesCatalogView === SALES_CATALOG_VIEWS.COMPACT;
-  // Agencia de licorería: venta al fiado y recibo A4 por defecto.
+  const isWholesaleSector = !!sectorConfig?.features?.wholesale;
+  const isLicorBusiness = isLicorSector(tipoNegocio);
   const hasReceivables = !!sectorConfig?.features?.receivables;
   const receiptDefaults = {
     defaultFormat: sectorConfig?.defaultReceiptFormat,
@@ -202,6 +212,9 @@ export default function Sales() {
   const [mixedQr, setMixedQr] = useState('');
   const [clientPhone, setClientPhone] = useState('');
   const [dueDate, setDueDate] = useState('');
+  const [saleDocType, setSaleDocType] = useState(() => (isWholesaleSector ? 'proforma' : 'ticket'));
+  const [proformaNotes, setProformaNotes] = useState('');
+  const [showQuickCustomerModal, setShowQuickCustomerModal] = useState(false);
   const [showCartModal, setShowCartModal] = useState(false);
   const [showQrConfirmModal, setShowQrConfirmModal] = useState(false);
   const [showClearCartConfirm, setShowClearCartConfirm] = useState(false);
@@ -320,63 +333,79 @@ export default function Sales() {
         setProducts(prods);
         setCustomers(clis);
 
+        const urlClientId = searchParams.get('cliente');
+        const urlDoc = searchParams.get('doc');
+        const linkedCustomer = urlClientId ? clis.find((c) => c.id === urlClientId) : null;
+
         const draft = await getCartDraft(businessId, user.uid);
-        if (!draft) return;
-
-        // Restauración silenciosa: el carrito vuelve intacto sin mostrar avisos.
-        // Valida stock en unidades base de la SEDE operativa (paquetes × factor)
-        // y convierte borradores viejos { productId: cantidad } a línea de unidad.
-        const bRows = await getBranchStocks(businessId).catch(() => []);
-        const bMap = toStockMap(bRows);
-        const hasB = bRows.length > 0;
-        const restoredCart = {};
-        const usedBase = {};
-        const pushLine = (key, prod, presId, variant, qty, unitPrice, factor, presLabel, presentationId = null) => {
-          const already = usedBase[prod.id] || 0;
-          const cap = Math.floor(((hasB && activeBranchId ? Number(bMap.get(`${activeBranchId}:${prod.id}`) ?? 0) : prod.stock) - already) / factor);
-          const q = Math.max(0, Math.min(qty, cap));
-          if (q <= 0) return;
-          usedBase[prod.id] = already + q * factor;
-          restoredCart[key] = { productId: prod.id, presId, variant, qty: q, unitPrice, factor, presLabel, presentationId };
-        };
-        Object.entries(draft.cart || {}).forEach(([key, line]) => {
-          if (typeof line === 'number') {
-            const prod = prods.find((p) => p.id === key);
+        if (draft) {
+          const bRows = await getBranchStocks(businessId).catch(() => []);
+          const bMap = toStockMap(bRows);
+          const hasB = bRows.length > 0;
+          const restoredCart = {};
+          const usedBase = {};
+          const pushLine = (key, prod, presId, variant, qty, unitPrice, factor, presLabel, presentationId = null) => {
+            const already = usedBase[prod.id] || 0;
+            const cap = Math.floor(((hasB && activeBranchId ? Number(bMap.get(`${activeBranchId}:${prod.id}`) ?? 0) : prod.stock) - already) / factor);
+            const q = Math.max(0, Math.min(qty, cap));
+            if (q <= 0) return;
+            usedBase[prod.id] = already + q * factor;
+            restoredCart[key] = { productId: prod.id, presId, variant, qty: q, unitPrice, factor, presLabel, presentationId };
+          };
+          Object.entries(draft.cart || {}).forEach(([key, line]) => {
+            if (typeof line === 'number') {
+              const prod = prods.find((p) => p.id === key);
+              if (!prod || prod.stock <= 0) return;
+              const opt = defaultSellOption(prod);
+              if (!opt) return;
+              pushLine(opt.key, prod, opt.presId, opt.variant, line, opt.price, opt.factor, presShortLabel(prod, opt.presId, opt.variant, opt.presentationId), opt.presentationId);
+              return;
+            }
+            if (!line || typeof line.qty !== 'number') return;
+            const prod = prods.find((p) => p.id === line.productId);
             if (!prod || prod.stock <= 0) return;
-            const opt = defaultSellOption(prod);
-            if (!opt) return;
-            pushLine(opt.key, prod, opt.presId, opt.variant, line, opt.price, opt.factor, presShortLabel(prod, opt.presId, opt.variant, opt.presentationId), opt.presentationId);
-            return;
-          }
-          if (!line || typeof line.qty !== 'number') return;
-          const prod = prods.find((p) => p.id === line.productId);
-          if (!prod || prod.stock <= 0) return;
-          // Precio vigente del inventario (no el guardado en el borrador):
-          // si el precio cambió mientras el borrador esperaba, el carrito nace actualizado.
-          const freshOpts = getSellOptions(prod);
-          const freshMatch = line.presentationId
-            ? freshOpts.find((o) => o.presentationId === line.presentationId)
-            : freshOpts.find((o) => o.presId === (line.presId || 'unit') && o.variant === (line.variant || 'unico'));
-          const selected = freshMatch || freshOpts[0];
-          if (!selected) return;
-          pushLine(selected.key, prod, selected.presId, selected.variant, line.qty, selected.price, selected.factor, presShortLabel(prod, selected.presId, selected.variant, selected.presentationId), selected.presentationId);
-        });
+            const freshOpts = getSellOptions(prod);
+            const freshMatch = line.presentationId
+              ? freshOpts.find((o) => o.presentationId === line.presentationId)
+              : freshOpts.find((o) => o.presId === (line.presId || 'unit') && o.variant === (line.variant || 'unico'));
+            const selected = freshMatch || freshOpts[0];
+            if (!selected) return;
+            pushLine(selected.key, prod, selected.presId, selected.variant, line.qty, selected.price, selected.factor, presShortLabel(prod, selected.presId, selected.variant, selected.presentationId), selected.presentationId);
+          });
 
-        setCart(restoredCart);
-        setPaymentMethod(draft.paymentMethod || '');
-        setOrderServiceMode(draft.orderServiceMode || '');
-        setTableArea(draft.tableArea || '');
-        setTypedClientName(draft.typedClientName || '');
-        setTypedClientNit(draft.typedClientNit || '');
-        setIsCustomClient(!!draft.isCustomClient);
-        if (draft.selectedCustomerId) {
-          setSelectedCustomer(clis.find((c) => c.id === draft.selectedCustomerId) || null);
+          setCart(restoredCart);
+          setPaymentMethod(draft.paymentMethod || '');
+          setOrderServiceMode(draft.orderServiceMode || '');
+          setTableArea(draft.tableArea || '');
+          setTypedClientName(draft.typedClientName || '');
+          setTypedClientNit(draft.typedClientNit || '');
+          setIsCustomClient(!!draft.isCustomClient);
+          if (draft.selectedCustomerId) {
+            setSelectedCustomer(clis.find((c) => c.id === draft.selectedCustomerId) || null);
+          }
+          setCashReceived(draft.cashReceived || '');
+          setMixedCash(draft.mixedCash || '');
+          setMixedQr(draft.mixedQr || '');
+          setClientPhone(draft.clientPhone || '');
+          setDueDate(draft.dueDate || '');
         }
-        setCashReceived(draft.cashReceived || '');
-        setMixedCash(draft.mixedCash || '');
-        setMixedQr(draft.mixedQr || '');
-        setClientPhone(draft.clientPhone || '');
-        setDueDate(draft.dueDate || '');
+
+        if (linkedCustomer) {
+          setSelectedCustomer(linkedCustomer);
+          setIsCustomClient(false);
+          setTypedClientName(linkedCustomer.name || '');
+          setTypedClientNit(linkedCustomer.nit || '');
+          setClientPhone(linkedCustomer.phone || '');
+          if (!isRestaurantMode) {
+            if (urlDoc === 'proforma' || isWholesaleSector || linkedCustomer.client_type === 'mayorista') {
+              setSaleDocType('proforma');
+            } else if (urlDoc === 'ticket') {
+              setSaleDocType('ticket');
+            }
+          }
+        } else if (!isRestaurantMode && urlDoc === 'proforma') {
+          setSaleDocType('proforma');
+        }
       })
       .catch((err) => console.error(err))
       .finally(() => {
@@ -2049,24 +2078,89 @@ export default function Sales() {
     }
   }
 
+  useEffect(() => {
+    if (isRestaurantMode) {
+      setSaleDocType('ticket');
+    } else if (isWholesaleSector) {
+      setSaleDocType('proforma');
+    }
+  }, [isRestaurantMode, isWholesaleSector]);
+
   function handleClientSelect(value) {
     if (value === CUSTOM_CLIENT_VALUE) {
       setSelectedCustomer(null);
       setIsCustomClient(true);
       setTypedClientName('');
       setTypedClientNit('');
+      setClientPhone('');
     } else if (value === '') {
       setSelectedCustomer(null);
       setIsCustomClient(false);
       setTypedClientName('');
       setTypedClientNit('');
+      setClientPhone('');
     } else {
       const c = customers.find((cust) => cust.id === value);
       setSelectedCustomer(c || null);
       setIsCustomClient(false);
       setTypedClientName(c?.name || '');
       setTypedClientNit(c?.nit || '');
+      setClientPhone(c?.phone || '');
+      if (!isRestaurantMode && c) {
+        if (isWholesaleSector || c.client_type === 'mayorista') {
+          setSaleDocType('proforma');
+        } else if (!isWholesaleSector) {
+          setSaleDocType('ticket');
+        }
+      }
     }
+  }
+
+  async function handleQuickCreateCustomer(payload) {
+    const created = await addCustomer(businessId, payload);
+    const updatedList = await getCustomers(businessId);
+    setCustomers(updatedList);
+    const matched = updatedList.find((c) => c.id === created.id) || created;
+    setSelectedCustomer(matched);
+    setIsCustomClient(false);
+    setTypedClientName(matched.name || '');
+    setTypedClientNit(matched.nit || '');
+    setClientPhone(matched.phone || '');
+    if (!isRestaurantMode) {
+      if (isWholesaleSector || matched.client_type === 'mayorista') {
+        setSaleDocType('proforma');
+      } else {
+        setSaleDocType('ticket');
+      }
+    }
+    setShowQuickCustomerModal(false);
+  }
+
+  function handlePreviewCartProforma() {
+    if (cartLines.length === 0) return;
+    const rawCustomerName = (selectedCustomer?.name || typedClientName || '').trim() || 'Cliente Mayorista';
+    const rawNit = (typedClientNit || selectedCustomer?.nit || '').trim();
+    printSaleProforma({
+      business,
+      settings,
+      proformaNumber: computeNextProformaNumber(salesList),
+      date: new Date(),
+      clientName: rawCustomerName,
+      companyName: selectedCustomer?.company_name || '',
+      clientNit: rawNit,
+      clientPhone: clientPhone || selectedCustomer?.phone || '',
+      clientAddress: selectedCustomer?.address || '',
+      sellerName: sellerName || user?.displayName || '',
+      paymentMethod: paymentMethod || 'cash',
+      dueDate,
+      notes: proformaNotes.trim(),
+      items: cartLines,
+      total,
+      discount: discountTotal,
+      montoEfectivo: paymentMethod === 'mixto' ? Number(mixedCash || 0) : null,
+      montoQR: paymentMethod === 'mixto' ? Number(mixedQr || 0) : null,
+      isQuote: true,
+    });
   }
 
   async function handleRegister(isQrConfirmed = false) {
@@ -2076,20 +2170,52 @@ export default function Sales() {
       return;
     }
 
+    const effectiveDocType = isRestaurantMode
+      ? 'ticket'
+      : (isWholesaleSector || saleDocType === 'proforma' ? 'proforma' : 'ticket');
+    const typedClean = typedClientName.trim();
+    const resolvedCustomer = selectedCustomer || (typedClean
+      ? customers.find((c) => (c.name || '').trim().toLowerCase() === typedClean.toLowerCase())
+      : null);
+
     const serviceLabel = isRestaurantMode ? formatOrderServiceLabel(orderServiceMode, tableArea, typedClientName) : '';
     const finalClientName = isRestaurantMode
-      ? (serviceLabel || typedClientName.trim() || 'S/N')
-      : ((selectedCustomer?.name || typedClientName).trim() || 'S/N');
-    const finalClientNit = typedClientNit.trim() || selectedCustomer?.nit || '0';
+      ? (serviceLabel || typedClean || 'S/N')
+      : ((resolvedCustomer?.name || typedClean) || 'S/N');
+    const finalClientNit = typedClientNit.trim() || resolvedCustomer?.nit || '0';
 
     setRegistering(true);
     try {
-      if (isCustomClient && finalClientName !== 'S/N' &&
-        !customers.some((c) => c.name.toLowerCase() === finalClientName.toLowerCase())) {
-        await addCustomer(businessId, { name: finalClientName, phone: clientPhone });
+      let customerRecord = resolvedCustomer;
+      const candidateCustomerName = isRestaurantMode ? typedClean : finalClientName;
+      if (
+        !customerRecord
+        && candidateCustomerName
+        && candidateCustomerName !== 'S/N'
+        && (isCustomClient || effectiveDocType === 'proforma')
+      ) {
+        customerRecord = await addCustomer(businessId, {
+          name: candidateCustomerName,
+          first_name: candidateCustomerName,
+          nit: finalClientNit !== '0' ? finalClientNit : '',
+          phone: clientPhone,
+          client_type: effectiveDocType === 'proforma' ? 'mayorista' : 'minorista',
+        });
       }
 
-      const extraFields = {};
+      const proformaNumber = effectiveDocType === 'proforma'
+        ? computeNextProformaNumber(salesList)
+        : null;
+      const pkgSummary = summarizeSalePackages(cartLines);
+
+      const extraFields = {
+        customerId: customerRecord?.id || null,
+        documentType: effectiveDocType,
+        proformaNumber,
+        clientPhone: (clientPhone || customerRecord?.phone || '').trim(),
+        clientAddress: (customerRecord?.address || '').trim(),
+        saleNotes: proformaNotes.trim(),
+      };
       if (paymentMethod === 'qr' && isQrConfirmed) {
         extraFields.confirmadoPor = user?.displayName || user?.email || 'Vendedor';
         extraFields.metodoConfirmacion = 'manual';
@@ -2104,7 +2230,6 @@ export default function Sales() {
           extraFields.confirmadoPor = user?.displayName || user?.email || 'Vendedor';
         }
       }
-      // Sede operativa de esta venta (para reportes por sucursal)
       if (activeBranchId) extraFields.branchId = activeBranchId;
       if (discountTotal > 0) {
         extraFields.discountTotal = discountTotal;
@@ -2130,6 +2255,7 @@ export default function Sales() {
           quantity,
           productName: it.product.name,
           presentation: it.presLabel || '',
+          presentationFactor: Number(it.factor || 1),
           productBrand: it.product.brand || '',
           price: unitPrice,
           subtotal: Number(it.netSubtotal ?? unitPrice * quantity),
@@ -2139,12 +2265,20 @@ export default function Sales() {
       const saleDetails = {
         saleId,
         saleNumber,
+        documentType: effectiveDocType,
+        proformaNumber,
+        packagesCount: pkgSummary.totalPackages,
         total,
         grossTotal,
         discountTotal,
         promotionDetails: promoResult.applied,
         clientName: finalClientName,
+        companyName: customerRecord?.company_name || '',
         clientNit: finalClientNit,
+        clientPhone: extraFields.clientPhone,
+        clientAddress: extraFields.clientAddress,
+        saleNotes: extraFields.saleNotes,
+        dueDate,
         paymentMethod,
         itemCount: totalBaseUnits,
         time: new Date().toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }),
@@ -2226,7 +2360,7 @@ export default function Sales() {
 
       const updated = await getProducts(businessId);
       setProducts(updated);
-      if (isCustomClient) {
+      if (isCustomClient || effectiveDocType === 'proforma') {
         setCustomers(await getCustomers(businessId));
       }
     } catch (err) {
@@ -2284,6 +2418,18 @@ export default function Sales() {
       const stock = fresh ? fresh.stock : exceeded.product.stock;
       setNoticeModal({ title: 'Stock insuficiente', message: `"${exceeded.product.name}" solo tiene ${stock || 0} und. disponibles. Ajusta la cantidad.`, tone: 'warning' });
       return;
+    }
+    if (!isRestaurantMode && (isWholesaleSector || saleDocType === 'proforma')) {
+      const proformaClient = (selectedCustomer?.name || typedClientName).trim();
+      if (!proformaClient) {
+        setNoticeModal({
+          title: 'Selecciona o registra al cliente',
+          message: 'Para emitir una Proforma Mayorista indica qué cliente está comprando (o créalo con "+ Nuevo").',
+          tone: 'warning',
+          icon: 'equipo',
+        });
+        return;
+      }
     }
     if (paymentMethod === 'fiado') {
       if (!hasReceivables) {
@@ -2350,12 +2496,38 @@ export default function Sales() {
     setMixedQr('');
     setClientPhone('');
     setDueDate('');
+    setProformaNotes('');
+    setSaleDocType(isWholesaleSector ? 'proforma' : 'ticket');
     setShowCartModal(false);
     clearCartDraft(businessId, user.uid);
   }
 
   async function handlePrintSuccessSale() {
     if (!showSuccessModal) return;
+    if (showSuccessModal.documentType === 'proforma') {
+      printSaleProforma({
+        business,
+        settings,
+        proformaNumber: showSuccessModal.proformaNumber,
+        saleNumber: showSuccessModal.saleNumber,
+        date: new Date(),
+        clientName: showSuccessModal.clientName,
+        companyName: showSuccessModal.companyName || '',
+        clientNit: showSuccessModal.clientNit,
+        clientPhone: showSuccessModal.clientPhone || '',
+        clientAddress: showSuccessModal.clientAddress || '',
+        sellerName: sellerName || user.displayName || '',
+        paymentMethod: showSuccessModal.paymentMethod,
+        dueDate: showSuccessModal.dueDate || '',
+        notes: showSuccessModal.saleNotes || '',
+        items: showSuccessModal.printItems || showSuccessModal.items,
+        total: showSuccessModal.total,
+        discount: showSuccessModal.discountTotal || 0,
+        montoEfectivo: showSuccessModal.montoEfectivo,
+        montoQR: showSuccessModal.montoQR,
+      });
+      return;
+    }
     const printItems = showSuccessModal.printItems || showSuccessModal.items.map((it) => ({
       quantity: it.quantity,
       productName: it.factor > 1 ? `${it.product.name} · ${it.presLabel}` : it.product.name,
@@ -2418,6 +2590,7 @@ export default function Sales() {
       montoEfectivo: showSuccessModal.montoEfectivo,
       montoQR: showSuccessModal.montoQR,
       ...receiptDefaults,
+      ...(!isWholesaleSector ? { format: 'thermal' } : {}),
     });
   }
 
@@ -2435,11 +2608,11 @@ export default function Sales() {
       ? customers.find((c) => (c.name || '').trim().toLowerCase() === normalizedTypedName)
       : null);
     const matchedClientOrders = matchedClientRecord
-      ? salesList.filter((s) => {
-          const n = (s.clientName || s.client_name || '').trim().toLowerCase();
-          return n && n === (matchedClientRecord.name || '').trim().toLowerCase();
-        }).length
+      ? salesList.filter((s) => s.status !== 'cancelled' && doesSaleMatchCustomer(s, matchedClientRecord)).length
       : 0;
+    const clientBirthday = matchedClientRecord ? getBirthdayStatus(matchedClientRecord.birthday) : null;
+    const cartPkgSummary = summarizeSalePackages(cartLines);
+    const isProformaCart = !isRestaurantMode && (isWholesaleSector || saleDocType === 'proforma');
     return (
       <div className="flex flex-col h-full overflow-hidden">
         {/* Header del Cart */}
@@ -2451,7 +2624,14 @@ export default function Sales() {
                 <AppIcon name="carrito" size={18} />
               </span>
               <div className="min-w-0">
-                <h3 className="text-base font-black tracking-tight text-[var(--mg-accent-text)]">Tu carrito</h3>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-base font-black tracking-tight text-[var(--mg-accent-text)]">Tu carrito</h3>
+                  {cartPkgSummary.hasPackages && (
+                    <span className="rounded-full border border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] px-2 py-0.5 text-[10px] font-black text-[var(--mg-accent-text)]">
+                      📦 {cartPkgSummary.totalPackages} {cartPkgSummary.totalPackages === 1 ? 'empaque' : 'empaques'}
+                    </span>
+                  )}
+                </div>
                 <p className="mt-0.5 text-xs font-medium text-[var(--mg-text-muted)]">
                   {totalBaseUnits} {totalBaseUnits === 1 ? 'unidad' : 'unidades'} · {cartItems.length} {cartItems.length === 1 ? 'línea' : 'líneas'}
                 </p>
@@ -2637,9 +2817,35 @@ export default function Sales() {
             </div>
           </div>
 
+          {!isRestaurantMode && (isWholesaleSector || isLicorBusiness) && (
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-1">
+              {[
+                { id: 'ticket', label: 'Menor · Recibo', icon: 'recibo' },
+                { id: 'proforma', label: 'Mayor · Proforma', icon: 'paquete' },
+              ].map((docOpt) => {
+                const active = (isWholesaleSector && saleDocType !== 'ticket' ? 'proforma' : saleDocType) === docOpt.id;
+                return (
+                  <button
+                    key={docOpt.id}
+                    type="button"
+                    onClick={() => setSaleDocType(docOpt.id)}
+                    className={`flex min-h-[32px] items-center justify-center gap-1.5 rounded-lg px-2 text-[11px] font-bold transition-all ${
+                      active
+                        ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-sm'
+                        : 'text-[var(--mg-text-secondary)] hover:bg-[var(--mg-bg-elevated)]'
+                    }`}
+                  >
+                    <AppIcon name={docOpt.icon} size={13} color={active ? 'var(--mg-brand-contrast)' : undefined} />
+                    {docOpt.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {isRestaurantMode ? (
             <div className="space-y-1.5">
-              <div className="grid grid-cols-[1.35fr_1fr] gap-1.5">
+              <div className="grid grid-cols-[1.35fr_1fr_auto] gap-1.5">
                 <input
                   type="text"
                   list={`customer-names-${isMobile ? 'm' : 'd'}`}
@@ -2651,6 +2857,7 @@ export default function Sales() {
                     if (match) {
                       setSelectedCustomer(match);
                       setTypedClientNit(match.nit || '');
+                      setClientPhone(match.phone || '');
                     } else {
                       setSelectedCustomer(null);
                     }
@@ -2675,26 +2882,40 @@ export default function Sales() {
                   maxLength={20}
                   className="mg-input py-2 text-xs font-medium min-w-0"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowQuickCustomerModal(true)}
+                  title="Registrar cliente nuevo"
+                  aria-label="Registrar cliente nuevo"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)] transition-all hover:brightness-95 active:scale-95"
+                >
+                  <AppIcon name="agregar" size={14} />
+                </button>
               </div>
               {matchedClientRecord && (
-                <div className="flex items-center gap-1.5 px-1">
+                <div className="flex flex-wrap items-center gap-1.5 px-1">
                   <span className="inline-flex items-center rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--mg-success-text)]">
                     {matchedClientOrders > 0 ? `Cliente fiel · ${matchedClientOrders} ${matchedClientOrders === 1 ? 'pedido' : 'pedidos'}` : 'Cliente registrado'}
                   </span>
+                  {clientBirthday?.isToday && (
+                    <span className="inline-flex items-center rounded-full border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-2 py-0.5 text-[10px] font-black text-[var(--mg-gold-text)]">
+                      🎂 ¡Cumpleaños hoy!
+                    </span>
+                  )}
                 </div>
               )}
             </div>
           ) : (
             <div className="space-y-1.5">
               {isCustomClient ? (
-                <div className="grid grid-cols-[1.35fr_1fr] gap-2">
+                <div className="grid grid-cols-[1.35fr_1fr_auto] gap-1.5">
                   <input
                     type="text"
                     value={typedClientName}
                     onChange={(e) => setTypedClientName(e.target.value)}
                     placeholder="Nombre del cliente"
                     autoFocus
-                    className="mg-input py-2.5 text-sm font-medium min-w-0"
+                    className="mg-input py-2 text-xs font-medium min-w-0"
                   />
                   <input
                     type="text"
@@ -2704,27 +2925,79 @@ export default function Sales() {
                     placeholder="NIT / CI"
                     aria-label="NIT o CI"
                     maxLength={20}
-                    className="mg-input py-2.5 text-sm font-medium min-w-0"
+                    className="mg-input py-2 text-xs font-medium min-w-0"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setIsCustomClient(false)}
+                    title="Elegir de la lista"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] text-xs font-bold text-[var(--mg-text-muted)]"
+                  >
+                    ✕
+                  </button>
                 </div>
               ) : (
-                <select
-                  value={selectedCustomer?.id || ''}
-                  onChange={(e) => handleClientSelect(e.target.value)}
-                  className="mg-input py-2.5 text-sm font-medium"
-                >
-                  <option value="">Sin cliente</option>
-                  {customers.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                  <option value={CUSTOM_CLIENT_VALUE}>+ Escribir otro...</option>
-                </select>
+                <div className="flex items-center gap-1.5">
+                  <select
+                    value={selectedCustomer?.id || ''}
+                    onChange={(e) => handleClientSelect(e.target.value)}
+                    aria-label="Seleccionar cliente"
+                    className="mg-input flex-1 min-w-0 py-2 text-xs font-semibold"
+                  >
+                    <option value="">{isProformaCart ? 'Seleccionar cliente para proforma…' : 'Sin cliente (consumidor final)'}</option>
+                    {customers.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}{c.company_name ? ` · ${c.company_name}` : ''}{c.client_type === 'mayorista' ? ' [Mayorista]' : ''}
+                      </option>
+                    ))}
+                    <option value={CUSTOM_CLIENT_VALUE}>+ Escribir nombre rápido…</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => setShowQuickCustomerModal(true)}
+                    title="Registrar cliente completo"
+                    aria-label="Registrar cliente nuevo"
+                    className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] px-2.5 text-[11px] font-black text-[var(--mg-accent-text)] transition-all hover:brightness-95 active:scale-95"
+                  >
+                    <AppIcon name="agregar" size={13} /> Nuevo
+                  </button>
+                </div>
               )}
               {matchedClientRecord && (
-                <div className="flex items-center gap-1.5 px-1">
+                <div className="flex flex-wrap items-center gap-1.5 px-1">
                   <span className="inline-flex items-center rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--mg-success-text)]">
-                    {matchedClientOrders > 0 ? `Cliente fiel · ${matchedClientOrders} ${matchedClientOrders === 1 ? 'pedido' : 'pedidos'}` : 'Cliente registrado'}
+                    {matchedClientOrders > 0 ? `Cliente fiel · ${matchedClientOrders} ${matchedClientOrders === 1 ? 'compra' : 'compras'}` : 'Cliente registrado'}
                   </span>
+                  {matchedClientRecord.nit && (
+                    <span className="text-[10px] font-semibold text-[var(--mg-text-muted)]">
+                      CI/NIT: {matchedClientRecord.nit}
+                    </span>
+                  )}
+                  {clientBirthday?.isToday && (
+                    <span className="inline-flex items-center rounded-full border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-2 py-0.5 text-[10px] font-black text-[var(--mg-gold-text)]">
+                      🎂 ¡Cumpleaños hoy!
+                    </span>
+                  )}
+                </div>
+              )}
+              {isProformaCart && (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={proformaNotes}
+                    onChange={(e) => setProformaNotes(e.target.value)}
+                    placeholder="Nota / observación en proforma (opcional)"
+                    maxLength={140}
+                    className="mg-input flex-1 min-w-0 py-1.5 text-xs font-medium"
+                  />
+                  <button
+                    type="button"
+                    onClick={handlePreviewCartProforma}
+                    title="Imprimir o ver cotización previa"
+                    className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-2.5 text-[11px] font-bold text-[var(--mg-text-secondary)] transition-colors hover:border-[var(--mg-accent-border)] hover:text-[var(--mg-accent-text)]"
+                  >
+                    <AppIcon name="recibo" size={13} /> Vista previa
+                  </button>
                 </div>
               )}
             </div>
@@ -2932,7 +3205,7 @@ export default function Sales() {
                   ) : (
                     <>
                       <AppIcon name="check" size={16} />
-                      Cobrar
+                      {isProformaCart ? 'Cobrar · Proforma' : 'Cobrar'}
                     </>
                   )}
                 </button>
@@ -3913,6 +4186,16 @@ export default function Sales() {
           </div>
         </div>
       )}
+
+      <CustomerFormModal
+        open={showQuickCustomerModal}
+        defaultClientType={isWholesaleSector || saleDocType === 'proforma' ? 'mayorista' : 'minorista'}
+        allowTypeSwitch={!isRestaurantMode && (isWholesaleSector || isLicorBusiness)}
+        isRestaurantMode={isRestaurantMode}
+        hasReceivables={hasReceivables}
+        onClose={() => setShowQuickCustomerModal(false)}
+        onSave={handleQuickCreateCustomer}
+      />
 
     </div>
   );
