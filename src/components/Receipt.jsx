@@ -267,7 +267,6 @@ function buildThermalHtml(ctx) {
       <span class="col-qty">${escapeHtml(item.quantity)}</span>
       <span class="col-desc">
         ${escapeHtml(item.productName)}
-        ${item.productBrand ? `<br/><span style="font-size:10.5px;color:#000;font-weight:600;">${escapeHtml(item.productBrand)}</span>` : ''}
         ${qty > 1 ? `<br/><span style="font-size:10px;color:#000;font-weight:600;">${escapeHtml(qty)} x ${Number(item.price).toFixed(2)} (${unitLabel})</span>` : ''}
       </span>
       <span class="col-subtotal">${Number(item.subtotal).toFixed(2)}</span>
@@ -384,7 +383,6 @@ function buildSheetHtml(ctx) {
     <tr>
       <td class="c-detalle">
         <span class="i-nombre">${escapeHtml(item.productName)}</span>
-        ${item.productBrand ? `<span class="i-marca">${escapeHtml(item.productBrand)}</span>` : ''}
       </td>
       <td class="c-centro">${escapeHtml(item.quantity)}</td>
       <td class="c-der">${Number(item.price).toFixed(2)}</td>

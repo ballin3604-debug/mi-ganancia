@@ -122,7 +122,6 @@ export function buildCustomerTicket({
     const name = `${item.name}${item.presentation ? ` · ${item.presentation}` : ''}`;
     if (Number(item.quantity) > 1) {
       lines.push({ type: 'text', text: `${item.quantity} x ${name}`, bold: true });
-      if (item.brand) lines.push({ type: 'text', text: item.brand });
       lines.push({
         type: 'row',
         left: `  ${money(item.price)} c/u`,
@@ -130,7 +129,6 @@ export function buildCustomerTicket({
       });
     } else {
       lines.push({ type: 'row', left: `${item.quantity} x ${name}`, right: money(item.subtotal), bold: true });
-      if (item.brand) lines.push({ type: 'text', text: item.brand });
     }
   });
 
