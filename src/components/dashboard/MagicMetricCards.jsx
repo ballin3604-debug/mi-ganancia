@@ -50,10 +50,8 @@ export function MagicMetricCards({
 
   const openSalesReport = () => {
     if (!onNavigate) return;
-    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-    const tab = isMobile ? 'auditoria' : 'reporte';
     const dateQuery = !isToday && selectedDate ? `&start=${selectedDate}&end=${selectedDate}` : '';
-    onNavigate(`/ventas?tab=${tab}${dateQuery}`);
+    onNavigate(`/ventas?tab=reporte${dateQuery}`);
   };
 
   return (

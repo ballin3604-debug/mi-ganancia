@@ -138,9 +138,9 @@ export default function SalesReportSection({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center shrink-0">
           <div
-            className="inline-flex flex-wrap items-center rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-1 shadow-[var(--mg-shadow-sm)]"
+            className="flex max-w-full items-center gap-1 overflow-x-auto scrollbar-none rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-1 shadow-[var(--mg-shadow-sm)] sm:rounded-full"
             role="tablist"
             aria-label="Vista del reporte de ventas"
           >
@@ -157,7 +157,7 @@ export default function SalesReportSection({
                   role="tab"
                   aria-selected={active}
                   onClick={() => onReportViewChange(option.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-all sm:rounded-full sm:px-3.5 ${
                     active
                       ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-sm'
                       : 'text-[var(--mg-text-secondary)] hover:text-[var(--mg-text-primary)]'
@@ -186,7 +186,7 @@ export default function SalesReportSection({
               onClick={onExport}
               disabled={exportDisabled}
               title={exportDisabled ? 'No hay datos en el período seleccionado' : undefined}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--mg-brand)] px-4 py-2 text-xs font-bold text-[var(--mg-brand-contrast)] shadow-sm transition-all hover:bg-[var(--mg-brand-hover)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100"
+              className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl bg-[var(--mg-brand)] px-4 py-2 text-xs font-bold text-[var(--mg-brand-contrast)] shadow-sm transition-all hover:bg-[var(--mg-brand-hover)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100 sm:w-auto"
             >
               <AppIcon name="pdf" size={14} />
               Exportar PDF
@@ -354,11 +354,11 @@ export default function SalesReportSection({
 
               {datePopoverOpen && (
                 <>
-                  <div className="fixed inset-0 z-20" onClick={() => setDatePopoverOpen(false)} />
+                  <div className="fixed inset-0 z-20 bg-black/25 sm:bg-transparent" onClick={() => setDatePopoverOpen(false)} />
                   <div
                     role="dialog"
                     aria-label="Rango de fechas"
-                    className="absolute right-0 top-full z-30 mt-2 w-72 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-3.5 shadow-[var(--mg-shadow-lg)]"
+                    className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-30 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 shadow-[var(--mg-shadow-lg)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:translate-y-0 sm:mt-2 sm:w-72 sm:p-3.5"
                   >
                     <div className="grid grid-cols-1 gap-2.5">
                       <label className="flex flex-col gap-1">

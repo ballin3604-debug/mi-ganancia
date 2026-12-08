@@ -281,50 +281,47 @@ export default function Compras() {
       <div className="flex-1 flex flex-col min-h-0">
         <div className="p-4 space-y-3 flex-1 flex flex-col min-h-0">
           <div className="flex-1 min-h-0 overflow-y-auto pb-24 lg:pb-6 space-y-4">
-            {/* Filtros y exportar solo en PC; en celular lista minimalista como auditoría */}
-            <div className="hidden space-y-4 lg:block">
-              <ReportHeader
-                icon={<AppIcon name="paquete" size={21} />}
-                title="Reporte de Compras"
-                subtitle="Historial detallado de tus compras y reposiciones de stock."
-                startDate={startDate}
-                endDate={endDate}
-                onStartDateChange={setStartDate}
-                onEndDateChange={setEndDate}
-                onExport={handleExportPurchases}
-                exportDisabled={filteredReplenishments.length === 0}
-              />
+            <ReportHeader
+              icon={<AppIcon name="paquete" size={21} />}
+              title="Reporte de Compras"
+              subtitle="Historial detallado de tus compras y reposiciones de stock."
+              startDate={startDate}
+              endDate={endDate}
+              onStartDateChange={setStartDate}
+              onEndDateChange={setEndDate}
+              onExport={handleExportPurchases}
+              exportDisabled={filteredReplenishments.length === 0}
+            />
 
-              <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                <MetricCard
-                  label="Total comprado"
-                  value={formatBs(periodSummary.total)}
-                  hint={`${filteredReplenishments.length} ${filteredReplenishments.length === 1 ? 'compra' : 'compras'}`}
-                  icon="caja"
-                  tone="brand"
-                />
-                <MetricCard
-                  label="Unidades"
-                  value={periodSummary.units}
-                  hint="Ingresadas al inventario"
-                  icon="paquete"
-                  tone="action"
-                />
-                <MetricCard
-                  label="Gastos extra"
-                  value={formatBs(periodSummary.extras)}
-                  hint="Flete y otros costos"
-                  icon="gastos"
-                  tone="warning"
-                />
-                <MetricCard
-                  label="Proveedores"
-                  value={periodSummary.suppliers}
-                  hint="Distintos en el período"
-                  icon="equipo"
-                  tone="neutral"
-                />
-              </div>
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
+              <MetricCard
+                label="Total comprado"
+                value={formatBs(periodSummary.total)}
+                hint={`${filteredReplenishments.length} ${filteredReplenishments.length === 1 ? 'compra' : 'compras'}`}
+                icon="caja"
+                tone="brand"
+              />
+              <MetricCard
+                label="Unidades"
+                value={periodSummary.units}
+                hint="Ingresadas al inventario"
+                icon="paquete"
+                tone="action"
+              />
+              <MetricCard
+                label="Gastos extra"
+                value={formatBs(periodSummary.extras)}
+                hint="Flete y otros costos"
+                icon="gastos"
+                tone="warning"
+              />
+              <MetricCard
+                label="Proveedores"
+                value={periodSummary.suppliers}
+                hint="Distintos en el período"
+                icon="equipo"
+                tone="neutral"
+              />
             </div>
 
             {/* Lista simple en celular, tabla completa en PC */}
@@ -335,11 +332,13 @@ export default function Compras() {
                 </span>
                 <div>
                   <h2 className="text-sm font-black tracking-tight text-[var(--mg-brand-text)]">Historial de compras</h2>
-                  <p className="text-[11px] font-semibold text-[var(--mg-text-muted)]">Todas tus reposiciones, de la más reciente a la más antigua.</p>
+                  <p className="text-[11px] font-semibold text-[var(--mg-text-muted)]">
+                    {filteredReplenishments.length} {filteredReplenishments.length === 1 ? 'compra en el período' : 'compras en el período'}.
+                  </p>
                 </div>
               </div>
               <AuditPurchasesList
-                rows={allReplenishmentsSorted.map((r) => ({
+                rows={filteredReplenishments.map((r) => ({
                   ...r,
                   number: `#C${String(replenishmentNumberById[r.id]).padStart(3, '0')}`,
                 }))}

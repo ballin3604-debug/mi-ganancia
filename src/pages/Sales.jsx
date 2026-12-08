@@ -1342,6 +1342,53 @@ export default function Sales() {
         columns={visibleColumns}
         sort={reportSort}
         onSortChange={setReportSort}
+        renderMobileCard={(r) => {
+          const d = rowDate(r);
+          return (
+            <div className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-3.5 shadow-[var(--mg-shadow-sm)]">
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-md bg-[var(--mg-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--mg-text-secondary)]">
+                      #{String(r.saleNumber).padStart(4, '0')}
+                    </span>
+                    <span className="text-[11px] font-semibold text-[var(--mg-text-muted)]">
+                      {d.toLocaleDateString('es-BO', { day: '2-digit', month: 'short' })} · {d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+                  <p className="mt-1 truncate text-sm font-black text-[var(--mg-text-primary)]">{r.productName}</p>
+                  <p className="mt-0.5 text-[11px] font-semibold text-[var(--mg-text-muted)]">
+                    {r.quantityLabel ?? r.quantity} uds. · {r.category || 'Otros'}
+                    {r.sellerName ? ` · ${r.sellerName}` : ''}
+                  </p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className={`text-sm font-black tabular-nums ${isCancelledOrderReport ? 'text-[var(--mg-danger)]' : 'text-[var(--mg-brand-text)]'}`}>
+                    {formatBs(r.subtotal)}
+                  </p>
+                  {showCosts && (
+                    <p className="mt-0.5 text-[10px] font-bold tabular-nums text-[var(--mg-success-text)]">
+                      Gan. {formatBs(r.ganancia)}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[var(--mg-separator)] pt-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {methodBadge(r.paymentMethod)}
+                  {isRestaurantMode && isOrderServiceLabel(r.consumo) && serviceBadge(r.consumo)}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleReprintTicket(r.raw)}
+                  className="inline-flex h-8 items-center gap-1 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-2.5 text-[11px] font-bold text-[var(--mg-text-secondary)] active:scale-95"
+                >
+                  <AppIcon name="recibo" size={13} /> Recibo
+                </button>
+              </div>
+            </div>
+          );
+        }}
       />
     );
   }
@@ -1371,6 +1418,51 @@ export default function Sales() {
         columns={ticketColumns}
         sort={reportTicketSort}
         onSortChange={setReportTicketSort}
+        renderMobileCard={(r) => {
+          const d = rowDate(r);
+          return (
+            <div className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-3.5 shadow-[var(--mg-shadow-sm)]">
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-md bg-[var(--mg-brand-bg)] px-2 py-0.5 font-mono text-[11px] font-black text-[var(--mg-brand-text)]">
+                      #{String(r.saleNumber).padStart(4, '0')}
+                    </span>
+                    <span className="text-[11px] font-semibold text-[var(--mg-text-muted)]">
+                      {d.toLocaleDateString('es-BO', { day: '2-digit', month: 'short' })} · {d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+                  <p className="mt-1 truncate text-sm font-bold text-[var(--mg-text-primary)]">{r.clientName || 'Cliente'}</p>
+                  <p className="mt-0.5 text-[11px] font-semibold text-[var(--mg-text-muted)]">
+                    {r.itemCount} {r.itemCount === 1 ? 'ítem' : 'ítems'} ({r.units} uds.){r.sellerName ? ` · ${r.sellerName}` : ''}
+                  </p>
+                </div>
+                <span className={`shrink-0 text-sm font-black tabular-nums ${isCancelledOrderReport ? 'text-[var(--mg-danger)]' : 'text-[var(--mg-brand-text)]'}`}>
+                  {formatBs(r.total)}
+                </span>
+              </div>
+              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[var(--mg-separator)] pt-2">
+                <div>{methodBadge(r.paymentMethod)}</div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/recibo/${r.id}`, { state: { saleNumber: r.saleNumber } })}
+                    className="inline-flex h-8 items-center gap-1 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-2.5 text-[11px] font-bold text-[var(--mg-text-secondary)] active:scale-95"
+                  >
+                    <AppIcon name="detalle" size={13} /> Ver
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleReprintTicket(r.raw)}
+                    className="inline-flex h-8 items-center gap-1 rounded-xl bg-[var(--mg-brand)] px-2.5 text-[11px] font-bold text-[var(--mg-brand-contrast)] active:scale-95"
+                  >
+                    <AppIcon name="recibo" size={13} /> Recibo
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        }}
       />
     );
   }
@@ -1471,6 +1563,39 @@ export default function Sales() {
         rows={filteredBitacoraRows}
         footer={footer}
         columns={columns}
+        renderMobileCard={(row) => {
+          const d = row.createdAt?.toDate ? row.createdAt.toDate() : new Date(row.createdAt);
+          return (
+            <div className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-3.5 shadow-[var(--mg-shadow-sm)]">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono text-xs font-black text-[var(--mg-text-primary)]">{row.saleNumber}</span>
+                  <OrderChangeBadge type={row.eventType} />
+                </div>
+                <span className={`shrink-0 text-sm font-black tabular-nums ${
+                  row.amountDelta > 0
+                    ? 'text-[var(--mg-success-text)]'
+                    : row.amountDelta < 0
+                      ? 'text-[var(--mg-danger)]'
+                      : 'text-[var(--mg-text-muted)]'
+                }`}>
+                  {row.amountDelta === 0 ? '—' : `${row.amountDelta > 0 ? '+' : '−'}${formatBs(Math.abs(row.amountDelta))}`}
+                </span>
+              </div>
+              <p className="mt-1.5 text-sm font-bold text-[var(--mg-text-primary)]">{row.productName}</p>
+              <p className="mt-0.5 text-[11px] font-semibold text-[var(--mg-text-muted)]">{row.detail}</p>
+              {row.reason && (
+                <p className="mt-1 text-[11px] text-[var(--mg-text-secondary)]">
+                  <b>Motivo:</b> {row.reason}
+                </p>
+              )}
+              <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--mg-separator)] pt-2 text-[10px] font-semibold text-[var(--mg-text-muted)]">
+                <span>{row.actorName}{branches.length > 1 ? ` · ${row.branchName}` : ''}</span>
+                <span className="font-mono">{d.toLocaleDateString('es-BO')} · {d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}</span>
+              </div>
+            </div>
+          );
+        }}
       />
     );
   }
@@ -3932,10 +4057,10 @@ export default function Sales() {
 
       {/* Modal / Drawer del Carrito (Sólo Mobile) */}
       {showCartModal && (
-        <div className="lg:hidden fixed inset-0 bg-black/60 z-50 flex items-end justify-center" onClick={() => setShowCartModal(false)}>
+        <div className="lg:hidden fixed inset-0 bg-black/60 backdrop-blur-[2px] z-50 flex items-end justify-center" onClick={() => setShowCartModal(false)}>
           <div
             className="bg-[var(--mg-bg-surface)] rounded-t-3xl w-full max-w-md shadow-2xl flex flex-col mg-slide-up"
-            style={{ maxHeight: '85vh' }}
+            style={{ maxHeight: '88dvh', paddingBottom: 'env(safe-area-inset-bottom)' }}
             onClick={(e) => e.stopPropagation()}
           >
             {renderCartContent(true)}

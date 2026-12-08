@@ -88,6 +88,16 @@ export default function Customers() {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('todos');
   const [periodFilter, setPeriodFilter] = useState('month');
+  const [isSmallScreen, setIsSmallScreen] = useState(() => (
+    typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 640
+  ));
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onResize = () => setIsSmallScreen(window.innerWidth > 0 && window.innerWidth < 640);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
   const [selectedCustomerFilterId, setSelectedCustomerFilterId] = useState('');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -695,7 +705,7 @@ export default function Customers() {
               </div>
             )}
 
-            <div className="relative min-w-[220px] flex-1 sm:w-64">
+            <div className="relative min-w-0 w-full flex-1 sm:w-64 sm:min-w-[220px]">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--mg-text-muted)]">
                 <AppIcon name="search" size={15} />
               </span>
@@ -938,6 +948,74 @@ export default function Customers() {
                 Cuando cobres en el carrito seleccionando o escribiendo el nombre del cliente, cada ticket quedará registrado aquí listo para consultar o reimprimir su recibo.
               </p>
             </div>
+          ) : isSmallScreen ? (
+            <div className="divide-y divide-[var(--mg-separator)]">
+              {ticketEntries.map((entry) => {
+                const { sale, items, matchedCustomer, displayClientName, ticketCode, serviceLabel, cancelled } = entry;
+                const payKey = sale.paymentMethod || sale.payment_method || 'cash';
+                return (
+                  <div key={sale.id} className={`p-3.5 space-y-2 ${cancelled ? 'opacity-60' : ''}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-2 py-0.5 font-mono text-[11px] font-black text-[var(--mg-text-primary)]">
+                            {ticketCode}
+                          </span>
+                          <span className="font-mono text-[10px] text-[var(--mg-text-muted)]">
+                            {formatDateTime(sale)}
+                          </span>
+                        </div>
+                        <p className="mt-1 truncate text-sm font-extrabold text-[var(--mg-text-primary)]">{displayClientName || 'Cliente'}</p>
+                        {(matchedCustomer?.nit || matchedCustomer?.phone) && (
+                          <p className="text-[11px] text-[var(--mg-text-muted)]">
+                            {[matchedCustomer?.nit && `CI: ${matchedCustomer.nit}`, matchedCustomer?.phone && `Tel: ${matchedCustomer.phone}`].filter(Boolean).join(' · ')}
+                          </p>
+                        )}
+                      </div>
+                      <span className="shrink-0 text-sm font-black tabular-nums text-[var(--mg-text-primary)]">
+                        {formatBs(sale.total)}
+                      </span>
+                    </div>
+                    {serviceLabel && (
+                      <span className="inline-block rounded-md bg-[var(--mg-brand-bg)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--mg-brand-text)]">
+                        {serviceLabel}
+                      </span>
+                    )}
+                    <p className="line-clamp-2 text-xs font-medium text-[var(--mg-text-secondary)]">
+                      {items.length > 0
+                        ? items.map((it) => `${it.quantity}× ${it.productName}${it.presentation ? ` (${it.presentation})` : ''}`).join(', ')
+                        : 'Ver recibo'}
+                    </p>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        cancelled
+                          ? 'bg-[var(--mg-danger-bg)] text-[var(--mg-danger)]'
+                          : 'bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)]'
+                      }`}>
+                        {cancelled ? 'Cancelado' : (PAYMENT_LABELS[payKey] || payKey)}
+                      </span>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewDoc(entry)}
+                          className="inline-flex h-8 items-center gap-1 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-2.5 text-[11px] font-bold text-[var(--mg-text-secondary)]"
+                        >
+                          Ver
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handlePrintEntry(entry)}
+                          className="inline-flex h-8 items-center gap-1 rounded-xl bg-[var(--mg-brand)] px-2.5 text-[11px] font-extrabold text-[var(--mg-brand-contrast)] shadow-xs"
+                        >
+                          <AppIcon name="recibo" size={13} color="var(--mg-brand-contrast)" />
+                          Recibo
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-left text-xs">
@@ -1052,6 +1130,88 @@ export default function Customers() {
                 <AppIcon name="carrito" size={14} color="var(--mg-brand-contrast)" />
                 Ir al carrito a vender por proforma
               </button>
+            </div>
+          ) : isSmallScreen ? (
+            <div className="divide-y divide-[var(--mg-separator)]">
+              {proformaEntries.map((entry) => {
+                const { sale, pkgSummary, matchedCustomer, displayClientName, proformaCode, cancelled } = entry;
+                const payKey = sale.paymentMethod || sale.payment_method || 'cash';
+                const isFiado = payKey === 'fiado';
+                return (
+                  <div key={sale.id} className={`p-3.5 space-y-2 ${cancelled ? 'opacity-60' : ''}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] px-2 py-0.5 font-mono text-[11px] font-black text-[var(--mg-accent-text)]">
+                            {proformaCode}
+                          </span>
+                          <span className="font-mono text-[10px] text-[var(--mg-text-muted)]">
+                            {formatDateTime(sale)}
+                          </span>
+                        </div>
+                        <p className="mt-1 truncate text-sm font-extrabold text-[var(--mg-text-primary)]">
+                          {displayClientName || 'Cliente Mayorista'}
+                        </p>
+                        {matchedCustomer?.company_name && (
+                          <p className="truncate text-[11px] font-bold text-[var(--mg-accent-text)]">
+                            {matchedCustomer.company_name}
+                          </p>
+                        )}
+                      </div>
+                      <span className="shrink-0 text-sm font-black tabular-nums text-[var(--mg-brand-text)]">
+                        {formatBs(sale.total)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {pkgSummary.lines.slice(0, 3).map((line, i) => (
+                        <span
+                          key={`${sale.id}-m-pkg-${i}`}
+                          className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold ${
+                            line.isPackage
+                              ? 'border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]'
+                              : 'border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)]'
+                          }`}
+                        >
+                          {line.shortBadge}
+                        </span>
+                      ))}
+                      {pkgSummary.lines.length > 3 && (
+                        <span className="rounded-md bg-[var(--mg-bg-elevated)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--mg-text-muted)]">
+                          +{pkgSummary.lines.length - 3} más
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-black ${
+                        cancelled
+                          ? 'border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] text-[var(--mg-danger)]'
+                          : isFiado
+                            ? 'border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]'
+                            : 'border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]'
+                      }`}>
+                        {cancelled ? 'Anulada' : (PAYMENT_LABELS[payKey] || 'Contado')}
+                      </span>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewDoc(entry)}
+                          className="inline-flex h-8 items-center gap-1 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-2.5 text-[11px] font-bold text-[var(--mg-text-secondary)]"
+                        >
+                          Ver
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handlePrintEntry(entry)}
+                          className="inline-flex h-8 items-center gap-1 rounded-xl bg-[var(--mg-brand)] px-2.5 text-[11px] font-extrabold text-[var(--mg-brand-contrast)] shadow-xs"
+                        >
+                          <AppIcon name="recibo" size={13} color="var(--mg-brand-contrast)" />
+                          Imprimir Proforma
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <div className="overflow-x-auto">

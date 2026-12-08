@@ -2,6 +2,19 @@ import { useState, useEffect, useMemo } from 'react';
 
 const PAGE_SIZE_OPTIONS = [5, 10, 25, 50, 100, 200];
 
+function useIsSmallScreen() {
+  const [isSmall, setIsSmall] = useState(() => (
+    typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 640
+  ));
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onResize = () => setIsSmall(window.innerWidth > 0 && window.innerWidth < 640);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return isSmall;
+}
+
 function loadColumnState(storageKey, columns) {
   const validKeys = columns.map((c) => c.key);
   const validSet = new Set(validKeys);
@@ -65,8 +78,11 @@ export default function DataTable({
   onSortChange,
   initialSort = null,
   variant = 'default',
+  renderMobileCard,
 }) {
   const isClean = variant === 'clean';
+  const isSmallScreen = useIsSmallScreen();
+  const useMobileCards = isSmallScreen && typeof renderMobileCard === 'function';
   const [columnState, setColumnState] = useState(() => loadColumnState(storageKey, columns));
   const visibleKeys = columnState.visible;
   const [showColumnPicker, setShowColumnPicker] = useState(false);
@@ -231,7 +247,41 @@ export default function DataTable({
       </div>
       )}
 
-      {/* Tabla */}
+      {/* Vista móvil en tarjetas cuando se provee renderMobileCard */}
+      {useMobileCards ? (
+        <div className="space-y-2.5">
+          {pageRows.length === 0 ? (
+            <div className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-4 py-10 text-center text-xs font-medium text-[var(--mg-text-muted)] shadow-[var(--mg-shadow-sm)]">
+              {emptyMessage}
+            </div>
+          ) : (
+            <>
+              <div className="space-y-2">
+                {pageRows.map((row, i) => (
+                  <div key={getRowKey ? getRowKey(row) : i}>
+                    {renderMobileCard(row, i)}
+                  </div>
+                ))}
+              </div>
+              {footer && footer.length > 0 && (
+                <div className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-3.5 py-2.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">
+                      {footer.find((f) => f.label)?.label || 'Total del período'}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-3 font-black tabular-nums text-[var(--mg-text-primary)]">
+                      {footer.map((f) => (
+                        <span key={f.key}>{f.value}</span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      ) : (
+      /* Tabla */
       <div className={`overflow-x-auto border border-[var(--mg-border)] ${
         isClean
           ? 'rounded-2xl bg-[var(--mg-bg-surface)] shadow-[var(--mg-shadow-sm)]'
@@ -244,8 +294,8 @@ export default function DataTable({
                 const isSorted = sort?.key === c.key;
                 const alignClass = c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left';
                 const thClass = isClean
-                  ? `group px-4 py-3.5 text-xs font-bold text-[var(--mg-accent-text)] whitespace-nowrap select-none ${alignClass} ${c.width || ''} ${c.sortable ? 'cursor-pointer hover:text-[var(--mg-brand-text)] transition-colors' : ''}`
-                  : `bg-[var(--mg-bg-section)] text-[var(--mg-brand-text)] font-bold p-3.5 border border-[var(--mg-border)] whitespace-nowrap select-none ${alignClass} ${c.width || ''} ${c.sortable ? 'cursor-pointer hover:bg-[var(--mg-brand-bg)] transition-colors' : ''}`;
+                  ? `group px-2.5 py-2.5 sm:px-4 sm:py-3.5 text-[11px] sm:text-xs font-bold text-[var(--mg-accent-text)] whitespace-nowrap select-none ${alignClass} ${c.width || ''} ${c.sortable ? 'cursor-pointer hover:text-[var(--mg-brand-text)] transition-colors' : ''}`
+                  : `bg-[var(--mg-bg-section)] text-[var(--mg-brand-text)] font-bold px-2.5 py-2.5 sm:p-3.5 text-xs sm:text-sm border border-[var(--mg-border)] whitespace-nowrap select-none ${alignClass} ${c.width || ''} ${c.sortable ? 'cursor-pointer hover:bg-[var(--mg-brand-bg)] transition-colors' : ''}`;
                 return (
                 <th
                   key={c.key}
@@ -282,7 +332,7 @@ export default function DataTable({
                 {visibleColumns.map((c) => (
                   <td
                     key={c.key}
-                    className={`${isClean ? 'px-4 py-3 text-xs' : 'p-3 border border-[var(--mg-border)]'} text-[var(--mg-text-primary)] align-middle tabular-nums ${
+                    className={`${isClean ? 'px-2.5 py-2.5 sm:px-4 sm:py-3 text-xs' : 'px-2.5 py-2.5 sm:p-3 border border-[var(--mg-border)]'} text-[var(--mg-text-primary)] align-middle tabular-nums ${
                       c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left'
                     }`}
                   >
@@ -341,6 +391,7 @@ export default function DataTable({
           })()}
         </table>
       </div>
+      )}
 
       {/* Paginación */}
       {showPagination && (

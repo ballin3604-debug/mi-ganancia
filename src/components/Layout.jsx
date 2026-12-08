@@ -338,10 +338,52 @@ export default function Layout() {
         }
         : item
     ));
-  // En celular no se muestra la sección Reportes (solo PC).
-  const mobileItems = visibleItems.filter((item) => item.key !== 'reports').map((item) =>
-    item.children ? { to: item.basePath, label: item.label, Icon: item.Icon, end: false, key: item.key } : item
-  );
+  const [expandedMobileGroups, setExpandedMobileGroups] = useState(() => {
+    const initial = {};
+    NAV_ITEMS.forEach((item) => {
+      if (item.children) initial[item.key] = isItemActive(item, location.pathname);
+    });
+    return initial;
+  });
+
+  useEffect(() => {
+    const activeGroup = NAV_ITEMS.find((item) => item.children && isItemActive(item, location.pathname));
+    if (activeGroup) {
+      setExpandedMobileGroups((prev) => (prev[activeGroup.key] ? prev : { ...prev, [activeGroup.key]: true }));
+    }
+  }, [location.pathname]);
+
+  const mobileNavItems = visibleItems.map((item) => (
+    item.children
+      ? {
+          ...item,
+          children: item.children.filter((child) => !child.ownerOnly || !isCashier),
+        }
+      : item
+  ));
+
+  const activeMobileGroup = mobileNavItems.find((item) => {
+    if (!item.children || item.children.length <= 1) return false;
+    return isItemActive(item, location.pathname);
+  }) || null;
+
+  const bottomNavTabs = isCashier
+    ? [
+        { to: '/', label: 'Inicio', Icon: HomeIcon, end: true, match: (loc) => loc.pathname === '/' },
+        { to: '/ventas?tab=venta', label: 'Ventas', Icon: CartIcon, end: false, match: (loc) => loc.pathname.startsWith('/ventas') && new URLSearchParams(loc.search).get('tab') !== 'pedidos' },
+        isRestaurantMode
+          ? { to: '/ventas?tab=pedidos', label: 'Pedidos', Icon: TagIcon, end: false, match: (loc) => loc.pathname.startsWith('/ventas') && new URLSearchParams(loc.search).get('tab') === 'pedidos' }
+          : { to: '/compras', label: 'Compras', Icon: BagIcon, end: false, match: (loc) => loc.pathname.startsWith('/compras') },
+        { to: '/egresos?tab=caja-chica', label: 'Caja', Icon: WalletIcon, end: false, match: (loc) => loc.pathname.startsWith('/egresos') },
+      ]
+    : [
+        { to: '/', label: 'Inicio', Icon: HomeIcon, end: true, match: (loc) => loc.pathname === '/' },
+        { to: '/ventas?tab=venta', label: 'Ventas', Icon: CartIcon, end: false, match: (loc) => loc.pathname.startsWith('/ventas') },
+        isRestaurantMode
+          ? { to: '/ventas?tab=pedidos', label: 'Pedidos', Icon: TagIcon, end: false, match: (loc) => loc.pathname.startsWith('/ventas') && new URLSearchParams(loc.search).get('tab') === 'pedidos' }
+          : { to: '/inventario', label: 'Inventario', Icon: BoxIcon, end: false, match: (loc) => loc.pathname.startsWith('/inventario') || loc.pathname.startsWith('/insumos') },
+        { to: '/reportes?type=ranking', label: 'Reportes', Icon: ChartIcon, end: false, match: (loc) => loc.pathname.startsWith('/reportes') },
+      ];
 
   const shownUserName = isLocalCashier
     ? (sellerName || 'Cajero')
@@ -596,8 +638,11 @@ export default function Layout() {
 
       <div className="relative flex-1 flex flex-col min-h-screen lg:min-h-0 lg:h-screen lg:overflow-hidden">
 
-        {/* Mobile header — compacto, con marca y estado */}
-        <header className="lg:hidden bg-[var(--mg-topbar)]/95 backdrop-blur-xl px-3 pt-3 pb-2.5 sticky top-0 z-30 border-b border-[var(--mg-separator)]">
+        {/* Mobile header — compacto, con marca, estado y acceso al menú */}
+        <header
+          className="lg:hidden bg-[var(--mg-topbar)]/95 backdrop-blur-xl px-3 pb-2 sticky top-0 z-30 border-b border-[var(--mg-separator)]"
+          style={{ paddingTop: 'max(0.65rem, env(safe-area-inset-top))' }}
+        >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <button
@@ -605,7 +650,7 @@ export default function Layout() {
                 onClick={() => setShowMenuDrawer(true)}
                 aria-label="Abrir menú"
                 aria-expanded={showMenuDrawer}
-                className="w-11 h-11 shrink-0 rounded-xl text-[var(--mg-text-primary)] hover:bg-[var(--mg-bg-elevated)] active:scale-90 transition-all flex items-center justify-center -ml-1"
+                className="w-10 h-10 shrink-0 rounded-xl text-[var(--mg-text-primary)] hover:bg-[var(--mg-bg-elevated)] active:scale-90 transition-all flex items-center justify-center -ml-0.5"
               >
                 <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h10" />
@@ -624,42 +669,83 @@ export default function Layout() {
                   {business?.name || 'Mi Ganancia'}
                   <span className={`w-1.5 h-1.5 rounded-full inline-block shrink-0 ${online ? 'bg-[var(--mg-success)]' : 'bg-[var(--mg-warning)] animate-pulse'}`} />
                 </h1>
-                <p className="text-[var(--mg-text-muted)] text-[11px] leading-tight truncate max-w-[160px]">
-                  {online ? 'Mi Ganancia' : 'Sin conexión'}
+                <p className="text-[var(--mg-text-muted)] text-[11px] leading-tight truncate max-w-[170px]">
+                  {online ? (isLocalCashier ? `${shownUserName} · Cajero` : 'Mi Ganancia') : 'Sin conexión'}
                 </p>
-                <div className="flex items-center gap-1 mt-0.5">
-                  {pendingCount > 0 && (
-                    <button
-                      onClick={() => setIsErrorPanelOpen(true)}
-                      className="inline-block bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)] text-[9px] font-extrabold px-1.5 py-0.5 rounded-md border border-[var(--mg-gold-border)] cursor-pointer hover:brightness-95 transition-all"
-                    >
-                      ⏳ {pendingCount} pend.
-                    </button>
-                  )}
-                  {errorCount > 0 && (
-                    <button
-                      onClick={() => setIsErrorPanelOpen(true)}
-                      className="inline-block bg-[var(--mg-danger-bg)] text-[var(--mg-danger)] text-[9px] font-extrabold px-1.5 py-0.5 rounded-md border border-[var(--mg-danger-border)] transition-all cursor-pointer hover:brightness-95"
-                    >
-                      ⚠️ {errorCount} con error
-                    </button>
-                  )}
-                </div>
+                {(pendingCount > 0 || errorCount > 0) && (
+                  <div className="flex items-center gap-1 mt-0.5">
+                    {pendingCount > 0 && (
+                      <button
+                        onClick={() => setIsErrorPanelOpen(true)}
+                        className="inline-block bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)] text-[9px] font-extrabold px-1.5 py-0.5 rounded-md border border-[var(--mg-gold-border)] cursor-pointer hover:brightness-95 transition-all"
+                      >
+                        ⏳ {pendingCount} pend.
+                      </button>
+                    )}
+                    {errorCount > 0 && (
+                      <button
+                        onClick={() => setIsErrorPanelOpen(true)}
+                        className="inline-block bg-[var(--mg-danger-bg)] text-[var(--mg-danger)] text-[9px] font-extrabold px-1.5 py-0.5 rounded-md border border-[var(--mg-danger-border)] transition-all cursor-pointer hover:brightness-95"
+                      >
+                        ⚠️ {errorCount} con error
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
-            {user?.photoURL ? (
-              <img
-                src={user.photoURL}
-                alt="Avatar"
-                className="w-10 h-10 rounded-full shrink-0 object-cover ring-1 ring-[var(--mg-border)]"
-                onError={(e) => { e.target.style.display = 'none'; }}
-              />
-            ) : (
-              <span className="w-10 h-10 rounded-full shrink-0 bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] flex items-center justify-center text-sm font-black">
-                {(user?.displayName || user?.email || 'U').charAt(0).toUpperCase()}
-              </span>
-            )}
+            <button
+              type="button"
+              onClick={() => setShowMenuDrawer(true)}
+              aria-label="Perfil y opciones"
+              className="shrink-0 rounded-full active:scale-95 transition-transform"
+            >
+              {!isLocalCashier && user?.photoURL ? (
+                <img
+                  src={user.photoURL}
+                  alt="Avatar"
+                  className="w-9 h-9 rounded-full shrink-0 object-cover ring-1 ring-[var(--mg-border)]"
+                  onError={(e) => { e.target.style.display = 'none'; }}
+                />
+              ) : (
+                <span className="w-9 h-9 rounded-full shrink-0 bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] flex items-center justify-center text-sm font-black">
+                  {shownUserName.charAt(0).toUpperCase()}
+                </span>
+              )}
+            </button>
           </div>
+
+          {/* Barra contextual de submódulos en móvil */}
+          {activeMobileGroup && (
+            <nav
+              aria-label={`Submódulos de ${activeMobileGroup.label}`}
+              className="mt-2 -mx-3 px-3 flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5"
+            >
+              {activeMobileGroup.children.map((child) => {
+                const active = isChildActive(location, child.to);
+                return (
+                  <Link
+                    key={child.key}
+                    to={child.to}
+                    className={`relative shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap ${
+                      active
+                        ? 'text-[var(--mg-brand-contrast)]'
+                        : 'bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)] border border-[var(--mg-border)]'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="mg-mobile-subtab-pill"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 rounded-full bg-[var(--mg-brand)] shadow-xs"
+                      />
+                    )}
+                    <span className="relative z-10">{child.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
         </header>
 
         <ChristmasLightsBar />
@@ -671,50 +757,58 @@ export default function Layout() {
           </div>
         </main>
 
-        {/* Bottom tab bar — solo accesos rápidos. El menú completo se abre con el icono superior izquierdo. */}
-        <nav aria-label="Accesos rápidos" className="lg:hidden fixed bottom-0 left-0 right-0 bg-[var(--mg-bg-surface)]/95 backdrop-blur-xl border-t border-[var(--mg-separator)] flex justify-around z-30 pb-[env(safe-area-inset-bottom)] pt-1.5 shadow-[var(--mg-shadow-md)]">
-          {/* Inicio Link */}
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 pt-1 pb-1 px-2 min-h-[48px] flex-1 transition-colors ${
-                isActive ? 'text-[var(--mg-brand-text)]' : 'text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)]'
-              }`
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
-                  isActive ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]' : 'text-[var(--mg-text-muted)]'
-                }`}>
-                  <HomeIcon />
+        {/* Bottom tab bar estilo app nativa (Android / iOS) */}
+        <nav
+          aria-label="Accesos rápidos"
+          className="lg:hidden fixed bottom-0 left-0 right-0 bg-[var(--mg-bg-surface)]/95 backdrop-blur-xl border-t border-[var(--mg-separator)] flex items-stretch justify-around z-30 pt-1 shadow-[var(--mg-shadow-md)]"
+          style={{ paddingBottom: 'max(0.35rem, env(safe-area-inset-bottom))' }}
+        >
+          {bottomNavTabs.map((tab) => {
+            const TabIcon = tab.Icon;
+            const active = tab.match(location);
+            return (
+              <NavLink
+                key={tab.label}
+                to={tab.to}
+                end={tab.end}
+                className={`relative flex flex-col items-center justify-center gap-0.5 py-1 px-1 min-h-[50px] flex-1 transition-colors active:scale-95 ${
+                  active ? 'text-[var(--mg-brand-text)]' : 'text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)]'
+                }`}
+              >
+                <div className="relative flex h-7 w-12 items-center justify-center">
+                  {active && (
+                    <motion.span
+                      layoutId="mg-bottom-nav-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-full bg-[var(--mg-brand)] shadow-xs"
+                    />
+                  )}
+                  <span className={`relative z-10 scale-[0.82] flex items-center justify-center ${active ? 'text-[var(--mg-brand-contrast)]' : 'text-[var(--mg-text-muted)]'}`}>
+                    <TabIcon />
+                  </span>
                 </div>
-                <span className={`text-[10px] ${isActive ? 'font-bold' : 'font-semibold'}`}>Inicio</span>
-              </>
-            )}
-          </NavLink>
+                <span className={`text-[10px] leading-tight truncate max-w-[68px] ${active ? 'font-black' : 'font-semibold'}`}>
+                  {tab.label}
+                </span>
+              </NavLink>
+            );
+          })}
 
-          {/* Ventas — acceso rápido */}
-          <NavLink
-            to="/ventas"
-            className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 pt-1 pb-1 px-2 min-h-[48px] flex-1 transition-colors ${
-                isActive ? 'text-[var(--mg-brand-text)]' : 'text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)]'
-              }`
-            }
+          <button
+            type="button"
+            onClick={() => setShowMenuDrawer(true)}
+            aria-label="Más módulos"
+            className={`relative flex flex-col items-center justify-center gap-0.5 py-1 px-1 min-h-[50px] flex-1 transition-colors active:scale-95 ${
+              showMenuDrawer ? 'text-[var(--mg-brand-text)]' : 'text-[var(--mg-text-muted)] hover:text-[var(--mg-text-secondary)]'
+            }`}
           >
-            {({ isActive }) => (
-              <>
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
-                  isActive ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]' : 'text-[var(--mg-text-muted)]'
-                }`}>
-                  <CartIcon />
-                </div>
-                <span className={`text-[10px] ${isActive ? 'font-bold' : 'font-semibold'}`}>Ventas</span>
-              </>
-            )}
-          </NavLink>
+            <div className="relative flex h-7 w-12 items-center justify-center">
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+              </svg>
+            </div>
+            <span className="text-[10px] font-semibold leading-tight">Menú</span>
+          </button>
         </nav>
       </div>
 
@@ -768,33 +862,106 @@ export default function Layout() {
                 </button>
               </div>
 
-              {/* Navegación */}
-              <nav aria-label="Secciones" className="flex-1 overflow-y-auto py-2">
-                {mobileItems.map(({ to, label, Icon, end, key }) => {
-                  const isActive = to === '/'
-                    ? location.pathname === '/'
-                    : location.pathname === to || location.pathname.startsWith(to);
+              {/* Navegación completa con submódulos */}
+              <nav aria-label="Secciones" className="flex-1 overflow-y-auto px-2.5 py-2 space-y-0.5">
+                {mobileNavItems.map((item, index) => {
+                  const GroupIcon = item.Icon;
+                  const prevItem = mobileNavItems[index - 1];
+                  const showSection = item.section && item.section !== prevItem?.section;
+                  const isActive = isItemActive(item, location.pathname);
+                  const hasMultipleChildren = (item.children?.length || 0) > 1;
+                  const isExpanded = !!expandedMobileGroups[item.key];
+
                   return (
-                    <NavLink
-                      key={to}
-                      to={to}
-                      end={end}
-                      data-tutorial={key}
-                      onClick={() => setShowMenuDrawer(false)}
-                      className={`relative flex items-center gap-3 px-4 py-3 min-h-[48px] transition-colors active:bg-[var(--mg-bg-elevated)] ${
-                        isActive
-                          ? 'text-[var(--mg-brand-text)] font-bold bg-[var(--mg-brand-bg)]'
-                          : 'text-[var(--mg-text-secondary)] font-semibold hover:bg-[var(--mg-bg-elevated)]'
-                      }`}
-                    >
-                      {isActive && (
-                        <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-[var(--mg-brand)] rounded-r-full" />
+                    <div key={item.key}>
+                      {showSection && (
+                        <p className={`px-3 pb-1 text-[10px] font-black uppercase tracking-[0.14em] text-[var(--mg-text-muted)] ${index === 0 ? 'pt-1' : 'pt-3.5'}`}>
+                          {item.section}
+                        </p>
                       )}
-                      <span className={`w-6 h-6 flex items-center justify-center shrink-0 ${isActive ? 'text-[var(--mg-brand-text)]' : 'text-[var(--mg-text-muted)]'}`}>
-                        <Icon />
-                      </span>
-                      <span className="text-[15px]">{label}</span>
-                    </NavLink>
+                      {hasMultipleChildren ? (
+                        <>
+                          <button
+                            type="button"
+                            data-tutorial={item.key}
+                            aria-expanded={isExpanded}
+                            onClick={() => setExpandedMobileGroups((prev) => ({ ...prev, [item.key]: !prev[item.key] }))}
+                            className={`w-full flex items-center gap-3 px-3 py-2.5 min-h-[46px] rounded-xl transition-colors active:scale-[0.99] ${
+                              isActive
+                                ? 'text-[var(--mg-brand-text)] font-bold bg-[var(--mg-brand-bg)]'
+                                : 'text-[var(--mg-text-secondary)] font-semibold hover:bg-[var(--mg-bg-elevated)]'
+                            }`}
+                          >
+                            <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                              isActive ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]' : 'text-[var(--mg-text-muted)]'
+                            }`}>
+                              <span className="scale-[0.82] flex items-center justify-center">
+                                <GroupIcon />
+                              </span>
+                            </span>
+                            <span className="flex-1 text-left text-[14px]">{item.label}</span>
+                            <svg
+                              className={`w-4 h-4 shrink-0 text-[var(--mg-text-faint)] transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`}
+                              fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.3}
+                            >
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                            </svg>
+                          </button>
+                          <AnimatePresence initial={false}>
+                            {isExpanded && (
+                              <motion.div
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: 'auto' }}
+                                exit={{ opacity: 0, height: 0 }}
+                                transition={{ duration: 0.18 }}
+                                className="overflow-hidden"
+                              >
+                                <div className="ml-6 mt-0.5 mb-1.5 space-y-0.5 border-l border-[var(--mg-border)] pl-3">
+                                  {item.children.map((child) => {
+                                    const childActive = isChildActive(location, child.to);
+                                    return (
+                                      <NavLink
+                                        key={child.key}
+                                        to={child.to}
+                                        onClick={() => setShowMenuDrawer(false)}
+                                        className={`flex items-center min-h-[38px] px-3 py-1.5 rounded-xl text-[13px] transition-colors ${
+                                          childActive
+                                            ? 'text-[var(--mg-brand-text)] bg-[var(--mg-brand-bg)] font-bold'
+                                            : 'text-[var(--mg-text-muted)] font-semibold hover:bg-[var(--mg-bg-elevated)] hover:text-[var(--mg-text-primary)]'
+                                        }`}
+                                      >
+                                        {child.label}
+                                      </NavLink>
+                                    );
+                                  })}
+                                </div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </>
+                      ) : (
+                        <NavLink
+                          to={item.children?.[0]?.to || item.basePath}
+                          end={item.basePath === '/'}
+                          data-tutorial={item.key}
+                          onClick={() => setShowMenuDrawer(false)}
+                          className={`flex items-center gap-3 px-3 py-2.5 min-h-[46px] rounded-xl transition-colors active:scale-[0.99] ${
+                            isActive
+                              ? 'text-[var(--mg-brand-text)] font-bold bg-[var(--mg-brand-bg)]'
+                              : 'text-[var(--mg-text-secondary)] font-semibold hover:bg-[var(--mg-bg-elevated)]'
+                          }`}
+                        >
+                          <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                            isActive ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]' : 'text-[var(--mg-text-muted)]'
+                          }`}>
+                            <span className="scale-[0.82] flex items-center justify-center">
+                              <GroupIcon />
+                            </span>
+                          </span>
+                          <span className="text-[14px]">{item.label}</span>
+                        </NavLink>
+                      )}
+                    </div>
                   );
                 })}
               </nav>

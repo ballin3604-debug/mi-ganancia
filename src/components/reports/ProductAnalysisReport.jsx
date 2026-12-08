@@ -543,10 +543,10 @@ export default function ProductAnalysisReport({
                   <button
                     type="button"
                     aria-label="Cerrar selector de fechas"
-                    className="fixed inset-0 z-30 cursor-default"
+                    className="fixed inset-0 z-30 cursor-default bg-black/35 sm:bg-transparent"
                     onClick={() => setShowDatePicker(false)}
                   />
-                  <div className="absolute right-0 top-full z-40 mt-2 w-[290px] rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 shadow-[var(--mg-shadow-lg)]">
+                  <div className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-40 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 shadow-[var(--mg-shadow-lg)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:translate-y-0 sm:mt-2 sm:w-[290px]">
                     <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">Rango de fechas</p>
                     <div className="mt-3 space-y-3">
                       <label className="block">
@@ -759,7 +759,48 @@ export default function ProductAnalysisReport({
               <h2 className="text-sm font-black tracking-tight text-[var(--mg-text-primary)] sm:text-base">Productos del periodo</h2>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="divide-y divide-[var(--mg-separator)] lg:hidden">
+              {analysis.products.map((product) => (
+                <div
+                  key={`m-${product.key}`}
+                  onClick={() => setSelectedKey(product.key)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      setSelectedKey(product.key);
+                    }
+                  }}
+                  className={`flex items-center gap-3 px-3.5 py-3 transition-colors active:bg-[var(--mg-bg-elevated)] ${
+                    product.key === selectedProduct.key ? 'bg-[var(--mg-brand-bg)]' : ''
+                  }`}
+                >
+                  <RankBadge rank={product.rank} />
+                  <ProductThumb product={product} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-bold text-[var(--mg-text-primary)]">{product.productName}</p>
+                    <p className="mt-0.5 text-[11px] font-semibold tabular-nums text-[var(--mg-text-muted)]">
+                      {formatUnits(product.quantity)} · {formatBs(product.revenue)}
+                      {product.hasCompleteCost ? ` · Gan. ${formatBs(product.profit)}` : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      openDrawer(product.key);
+                    }}
+                    aria-label={`Historial de ${product.productName}`}
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] text-[var(--mg-text-secondary)] active:scale-95"
+                  >
+                    <AppIcon name="detalle" size={16} />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden overflow-x-auto lg:block">
               <table className="w-full min-w-[820px] border-collapse text-sm" aria-label="Productos del periodo">
                 <thead className="sr-only">
                   <tr>

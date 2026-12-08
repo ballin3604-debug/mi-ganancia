@@ -127,10 +127,15 @@ export function ExcelExportButton({ businessId, businessName, branches = [], bra
 
       {open && (
         <div
-          role="dialog"
-          aria-label="Exportar reportes en Excel"
-          className="absolute right-0 top-full z-40 mt-2 w-[300px] rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 shadow-[var(--mg-shadow-lg)] sm:w-[350px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 sm:contents"
+          onClick={() => setOpen(false)}
         >
+          <div
+            role="dialog"
+            aria-label="Exportar reportes en Excel"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[350px] rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 shadow-[var(--mg-shadow-lg)] sm:absolute sm:right-0 sm:top-full sm:z-40 sm:mt-2 sm:w-[350px]"
+          >
           <div className="mb-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]">
@@ -207,6 +212,7 @@ export function ExcelExportButton({ businessId, businessName, branches = [], bra
             <AppIcon name="respaldo" size={14} />
             {busy ? 'Generando Excel…' : `Descargar ${selectedBook.label}`}
           </button>
+          </div>
         </div>
       )}
     </div>
