@@ -3450,9 +3450,9 @@ export default function Sales() {
   };
 
   return (
-    <div className="flex flex-col lg:flex-row lg:h-full overflow-x-hidden lg:overflow-hidden relative">
+    <div className="flex flex-col lg:flex-row lg:h-full overflow-x-clip lg:overflow-hidden relative">
       {/* Columna Izquierda: Listado y Búsqueda de Productos */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-x-hidden lg:pl-0 lg:pr-4">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-x-clip lg:pl-0 lg:pr-4">
 
         <div className={`p-4 flex-1 flex flex-col min-h-0 ${activeTab === 'venta' ? 'space-y-2' : 'space-y-3'}`}>
           {activeTab === 'venta' && (
@@ -3504,8 +3504,8 @@ export default function Sales() {
                   </button>
                 )}
               </div>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-end min-w-0 shrink-0">
-                <div ref={categoryDropdownRef} className="relative w-full sm:w-56 xl:w-56">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:flex sm:flex-row sm:items-end min-w-0 shrink-0">
+                <div ref={categoryDropdownRef} className="relative min-w-0 w-full sm:w-56 xl:w-56">
                   <span className="mb-1 block px-0.5 text-[10px] font-black uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
                     Categoría
                   </span>
@@ -3514,24 +3514,24 @@ export default function Sales() {
                     aria-haspopup="listbox"
                     aria-expanded={categoryDropdownOpen}
                     onClick={() => setCategoryDropdownOpen((open) => !open)}
-                    className="flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-3.5 text-left shadow-[var(--mg-shadow-sm)] transition-all hover:border-[var(--mg-border-hover)] focus:border-[var(--mg-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--mg-accent-bg)]"
+                    className="flex h-10 sm:h-11 w-full items-center justify-between gap-2 sm:gap-3 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-2.5 sm:px-3.5 text-left shadow-[var(--mg-shadow-sm)] transition-all hover:border-[var(--mg-border-hover)] focus:border-[var(--mg-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--mg-accent-bg)]"
                   >
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]">
+                    <span className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+                      <span className="flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]">
                         <AppIcon
                           name={getCategoryIconName(filterCategory, { isRestaurantMode })}
-                          size={16}
+                          size={15}
                           strokeWidth={1.9}
                         />
                       </span>
-                      <span className="truncate text-[15px] font-bold text-[var(--mg-text-primary)] sm:text-base">
+                      <span className="truncate text-xs sm:text-[15px] font-bold text-[var(--mg-text-primary)]">
                         {filterCategory === RECENT_CATEGORY
                           ? (isRestaurantMode ? 'Más pedidos' : filterCategory)
                           : filterCategory}
                       </span>
                     </span>
                     <span className={`shrink-0 text-[var(--mg-text-muted)] transition-transform ${categoryDropdownOpen ? 'rotate-180' : ''}`}>
-                      <AppIcon name="chevronDown" size={18} />
+                      <AppIcon name="chevronDown" size={16} />
                     </span>
                   </button>
 
@@ -3539,7 +3539,7 @@ export default function Sales() {
                     <div
                       role="listbox"
                       aria-label="Categorías"
-                      className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-72 overflow-y-auto rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-1.5 shadow-[var(--mg-shadow-lg)]"
+                      className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-[55dvh] sm:max-h-72 overflow-y-auto rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-1.5 shadow-[var(--mg-shadow-lg)]"
                     >
                       {filterCategories.map((cat) => {
                         const selected = filterCategory === cat;
@@ -3586,11 +3586,11 @@ export default function Sales() {
                   <div
                     role="group"
                     aria-label="Ordenar productos"
-                    className="inline-flex h-11 w-full sm:w-auto items-center rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-1"
+                    className="inline-flex h-10 sm:h-11 items-center rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-1"
                   >
                     {[
                       { id: SALES_CATALOG_SORTS.ALPHABETICAL, label: 'A–Z' },
-                      { id: SALES_CATALOG_SORTS.BEST_SELLING, label: 'Más vendidos' },
+                      { id: SALES_CATALOG_SORTS.BEST_SELLING, label: 'Top', fullLabel: 'Más vendidos' },
                     ].map((opt) => {
                       const active = catalogSort === opt.id;
                       return (
@@ -3598,17 +3598,23 @@ export default function Sales() {
                           key={opt.id}
                           type="button"
                           aria-pressed={active}
+                          aria-label={opt.fullLabel || opt.label}
                           onClick={() => {
                             setCatalogSort(opt.id);
                             saveSalesCatalogSortLocal(opt.id);
                           }}
-                          className={`flex-1 sm:flex-none h-full rounded-lg px-2.5 text-xs font-bold whitespace-nowrap transition-all ${
+                          className={`h-full rounded-lg px-2 sm:px-2.5 text-[11px] sm:text-xs font-bold whitespace-nowrap transition-all ${
                             active
                               ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-xs'
                               : 'text-[var(--mg-text-secondary)] hover:text-[var(--mg-text-primary)]'
                           }`}
                         >
-                          {opt.label}
+                          {opt.fullLabel ? (
+                            <>
+                              <span className="sm:hidden">{opt.label}</span>
+                              <span className="hidden sm:inline">{opt.fullLabel}</span>
+                            </>
+                          ) : opt.label}
                         </button>
                       );
                     })}
@@ -3902,7 +3908,7 @@ export default function Sales() {
             </div>
           ) : (
           <>
-          <div className="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden pb-24">
+          <div className="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-clip pb-36 lg:pb-6">
             {filtered.length > 0 ? (() => {
               const renderProductCardItem = (product, { compactCard = isCompactCatalog, mobileAsListRow = true } = {}) => {
                 const options = getSellOptions(product);
@@ -4211,7 +4217,7 @@ export default function Sales() {
           aria-label="Abrir carrito"
           aria-hidden={isDesktopViewport && cartOpen ? true : undefined}
           tabIndex={isDesktopViewport && cartOpen ? -1 : undefined}
-          className={`fixed z-40 bottom-24 right-4 lg:bottom-6 lg:right-6 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-[0_1px_4px_rgba(0,0,0,0.14)] transition-all duration-200 hover:bg-[var(--mg-brand-hover)] hover:scale-105 active:scale-95 ${
+          className={`fixed z-40 bottom-[74px] right-3.5 lg:bottom-6 lg:right-6 flex h-12 w-12 lg:h-14 lg:w-14 items-center justify-center rounded-full bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-lg transition-all duration-200 hover:bg-[var(--mg-brand-hover)] hover:scale-105 active:scale-95 ${
             isDesktopViewport && cartOpen ? 'pointer-events-none scale-90 opacity-0' : 'scale-100 opacity-100'
           }`}
         >

@@ -29,6 +29,12 @@ export default function Ayuda() {
     setAbierto(false);
   }, [location.pathname, location.search]);
 
+  useEffect(() => {
+    const open = () => setAbierto(true);
+    window.addEventListener('mg-open-ayuda', open);
+    return () => window.removeEventListener('mg-open-ayuda', open);
+  }, []);
+
   const clave = claveAyudaParaRuta(location.pathname, location.search);
   const isSalesPage = location.pathname.startsWith('/ventas');
   const rawInfo = AYUDA[clave] || AYUDA.inicio;
@@ -41,14 +47,14 @@ export default function Ayuda() {
 
   return (
     <>
-      {/* Botón flotante — encima del tab bar en móvil, esquina en desktop */}
+      {/* Botón flotante solo en escritorio; en celular vive en el encabezado superior para no tapar controles */}
       <button
         type="button"
         onClick={() => setAbierto(true)}
         title={`¿Qué es esto? ${info.titulo}`}
         aria-label="Ayuda: qué es esta pantalla"
-        className={`fixed z-40 bottom-24 lg:bottom-6 right-4 lg:right-6 w-11 h-11 rounded-full bg-[var(--mg-bg-surface)] border border-[var(--mg-border)] shadow-lg items-center justify-center text-lg font-black text-[var(--mg-accent-text)] active:scale-90 hover:shadow-xl transition-all ${
-          isSalesPage ? 'hidden' : location.pathname.startsWith('/inventario') ? 'hidden md:flex' : 'flex'
+        className={`fixed z-40 bottom-6 right-6 w-11 h-11 rounded-full bg-[var(--mg-bg-surface)] border border-[var(--mg-border)] shadow-lg items-center justify-center text-lg font-black text-[var(--mg-accent-text)] active:scale-90 hover:shadow-xl transition-all ${
+          isSalesPage ? 'hidden' : 'hidden lg:flex'
         }`}
       >
         ?

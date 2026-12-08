@@ -715,7 +715,7 @@ export default function Settings() {
   const showPrint = visible('impresora');
 
   return (
-    <div className="max-w-5xl mx-auto px-4 pt-4 pb-32">
+    <div className="max-w-5xl mx-auto px-4 pt-4 pb-40 lg:pb-24">
       {/* ── HERO ── */}
       <section className="relative overflow-hidden rounded-[30px] border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] shadow-[var(--mg-shadow-sm)]">
         <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[var(--mg-brand-bg)] blur-2xl" />
@@ -1053,7 +1053,7 @@ export default function Settings() {
             initial={{ y: 60, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 60, opacity: 0 }}
-            className="fixed bottom-20 lg:bottom-6 left-4 right-4 max-w-xl mx-auto z-40"
+            className="fixed bottom-[74px] lg:bottom-6 left-4 right-4 max-w-xl mx-auto z-40"
           >
             <div className="bg-[var(--mg-bg-surface)]/95 backdrop-blur border border-[var(--mg-border)] rounded-2xl pl-4 pr-2 py-2 shadow-lg flex items-center gap-2">
               <span className={`w-2 h-2 rounded-full shrink-0 ${saved ? 'bg-[var(--mg-success)]' : 'bg-[var(--mg-gold)] animate-pulse'}`} />

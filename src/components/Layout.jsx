@@ -636,7 +636,7 @@ export default function Layout() {
         </div>
       </aside>
 
-      <div className="relative flex-1 min-w-0 overflow-x-hidden flex flex-col min-h-screen lg:min-h-0 lg:h-screen lg:overflow-hidden">
+      <div className="relative flex-1 min-w-0 overflow-x-clip flex flex-col min-h-screen lg:min-h-0 lg:h-screen lg:overflow-hidden">
 
         {/* Mobile header — compacto, con marca, estado y acceso al menú */}
         <header
@@ -694,25 +694,36 @@ export default function Layout() {
                 )}
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowMenuDrawer(true)}
-              aria-label="Perfil y opciones"
-              className="shrink-0 rounded-full active:scale-95 transition-transform"
-            >
-              {!isLocalCashier && user?.photoURL ? (
-                <img
-                  src={user.photoURL}
-                  alt="Avatar"
-                  className="w-9 h-9 rounded-full shrink-0 object-cover ring-1 ring-[var(--mg-border)]"
-                  onError={(e) => { e.target.style.display = 'none'; }}
-                />
-              ) : (
-                <span className="w-9 h-9 rounded-full shrink-0 bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] flex items-center justify-center text-sm font-black">
-                  {shownUserName.charAt(0).toUpperCase()}
-                </span>
-              )}
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new Event('mg-open-ayuda'))}
+                aria-label="Ayuda de esta pantalla"
+                title="Ayuda"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-sm font-black text-[var(--mg-accent-text)] active:scale-90 transition-all"
+              >
+                ?
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowMenuDrawer(true)}
+                aria-label="Perfil y opciones"
+                className="shrink-0 rounded-full active:scale-95 transition-transform"
+              >
+                {!isLocalCashier && user?.photoURL ? (
+                  <img
+                    src={user.photoURL}
+                    alt="Avatar"
+                    className="w-9 h-9 rounded-full shrink-0 object-cover ring-1 ring-[var(--mg-border)]"
+                    onError={(e) => { e.target.style.display = 'none'; }}
+                  />
+                ) : (
+                  <span className="w-9 h-9 rounded-full shrink-0 bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] flex items-center justify-center text-sm font-black">
+                    {shownUserName.charAt(0).toUpperCase()}
+                  </span>
+                )}
+              </button>
+            </div>
           </div>
 
           {/* Barra contextual de submódulos en móvil */}
@@ -750,7 +761,7 @@ export default function Layout() {
 
         <ChristmasLightsBar />
 
-        <main className={`mg-main flex-1 overflow-y-auto pb-24 lg:pb-0 lg:w-full lg:mx-auto lg:px-6 ${location.pathname === '/ventas' || location.pathname === '/compras' || location.pathname === '/' ? 'lg:max-w-[1800px]' : 'lg:max-w-[1600px]'}`}>
+        <main className={`mg-main flex-1 overflow-y-auto pb-28 lg:pb-0 lg:w-full lg:mx-auto lg:px-6 ${location.pathname === '/ventas' || location.pathname === '/compras' || location.pathname === '/' ? 'lg:max-w-[1800px]' : 'lg:max-w-[1600px]'}`}>
           {/* key por ruta: reproduce el fade de entrada en cada navegación */}
           <div key={location.pathname} className="mg-fade-in h-full">
             <Outlet />
