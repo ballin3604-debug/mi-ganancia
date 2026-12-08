@@ -50,7 +50,18 @@ import { ConfirmModal } from '../components/settings/ConfirmModal';
 import PaymentChangeModal from '../components/PaymentChangeModal';
 import { canModifySaleByRole } from '../utils/saleWindow';
 import { canAccessSalesReport } from '../utils/salesReportAccess';
-import { SALES_CATALOG_VIEWS, getSalesCatalogViewFromSettings } from '../utils/salesCatalogView';
+import {
+  SALES_CATALOG_VIEWS,
+  SALES_CATALOG_LAYOUTS,
+  SALES_CATALOG_SORTS,
+  getSalesCatalogViewFromSettings,
+  getSalesCatalogLayoutFromSettings,
+  getSalesCatalogSortFromSettings,
+  saveSalesCatalogSortLocal,
+  sortSalesCatalogProducts,
+  groupProductsByCategoryRows,
+} from '../utils/salesCatalogView';
+import CategoryCarouselRow from '../components/sales/CategoryCarouselRow';
 import { isLicorSector } from '../config/sectorConfig';
 import CustomerFormModal from '../components/customers/CustomerFormModal';
 import {
@@ -132,6 +143,13 @@ export default function Sales() {
   const scannerEnabled = sectorConfig?.features?.scanner !== false;
   const salesCatalogView = getSalesCatalogViewFromSettings(settings, sectorConfig);
   const isCompactCatalog = salesCatalogView === SALES_CATALOG_VIEWS.COMPACT;
+  const salesCatalogLayout = getSalesCatalogLayoutFromSettings(settings, sectorConfig);
+  const isCategoryCarousel = salesCatalogLayout === SALES_CATALOG_LAYOUTS.CAROUSEL;
+  const settingsCatalogSort = getSalesCatalogSortFromSettings(settings, sectorConfig);
+  const [catalogSort, setCatalogSort] = useState(settingsCatalogSort);
+  useEffect(() => {
+    setCatalogSort(settingsCatalogSort);
+  }, [settingsCatalogSort]);
   const isWholesaleSector = !!sectorConfig?.features?.wholesale;
   const isLicorBusiness = isLicorSector(tipoNegocio);
   const hasReceivables = !!sectorConfig?.features?.receivables;
@@ -1988,23 +2006,54 @@ export default function Sales() {
     return base;
   }, [categories, dishSubcategories, productsWithStock]);
 
-  const filtered = availableProducts
-    .filter((p) => {
-      const q = search.toLowerCase().trim();
-      if (!q) return true;
-      return (
-        p.name.toLowerCase().includes(q) ||
-        (p.brand || '').toLowerCase().includes(q) ||
-        (p.barcode || '').toLowerCase().includes(q)
-      );
-    })
-    .filter((p) => {
-      if (filterCategory === RECENT_CATEGORY) return recentProductIds.includes(p.id);
-      return filterCategory === 'Todas' || p.category === filterCategory || p.subcategory === filterCategory;
+  // Unidades vendidas por producto (ventas vigentes) para ordenar por "Más vendidos".
+  const salesCountByProductId = useMemo(() => {
+    const validSaleIds = new Set(
+      salesList
+        .filter((s) => s.status !== 'cancelled' && s.status !== 'voided')
+        .map((s) => s.id)
+    );
+    const counts = {};
+    saleItemsList.forEach((item) => {
+      if (!item?.productId || !validSaleIds.has(item.saleId)) return;
+      const factor = Number(item.presentation_factor ?? item.presentationFactor ?? 1);
+      const qty = Number(item.quantity || 0) * factor;
+      counts[item.productId] = (counts[item.productId] || 0) + qty;
     });
-  if (filterCategory === RECENT_CATEGORY) {
-    filtered.sort((a, b) => recentProductIds.indexOf(a.id) - recentProductIds.indexOf(b.id));
-  }
+    return counts;
+  }, [salesList, saleItemsList]);
+
+  const filtered = useMemo(() => {
+    const base = availableProducts
+      .filter((p) => {
+        const q = search.toLowerCase().trim();
+        if (!q) return true;
+        return (
+          p.name.toLowerCase().includes(q) ||
+          (p.brand || '').toLowerCase().includes(q) ||
+          (p.barcode || '').toLowerCase().includes(q)
+        );
+      })
+      .filter((p) => {
+        if (filterCategory === RECENT_CATEGORY) return recentProductIds.includes(p.id);
+        return filterCategory === 'Todas' || p.category === filterCategory || p.subcategory === filterCategory;
+      });
+    if (filterCategory === RECENT_CATEGORY) {
+      return [...base].sort((a, b) => recentProductIds.indexOf(a.id) - recentProductIds.indexOf(b.id));
+    }
+    return sortSalesCatalogProducts(base, {
+      sortMode: catalogSort,
+      salesCountByProductId,
+    });
+  }, [availableProducts, search, filterCategory, recentProductIds, catalogSort, salesCountByProductId]);
+
+  const categoryRows = useMemo(() => {
+    if (!isCategoryCarousel) return [];
+    return groupProductsByCategoryRows(filtered, {
+      sortMode: catalogSort,
+      salesCountByProductId,
+    });
+  }, [isCategoryCarousel, filtered, catalogSort, salesCountByProductId]);
 
   // Carrito por LÍNEAS: cada clave es productId|presentación|variante.
   // Ej: "abc|pack|frio" (chipa fría) y "abc|unit|unico" (lata) conviven.
@@ -3401,9 +3450,9 @@ export default function Sales() {
   };
 
   return (
-    <div className="flex flex-col lg:flex-row lg:h-full lg:overflow-hidden relative">
+    <div className="flex flex-col lg:flex-row lg:h-full overflow-x-hidden lg:overflow-hidden relative">
       {/* Columna Izquierda: Listado y Búsqueda de Productos */}
-      <div className="flex-1 flex flex-col min-h-0 lg:pl-0 lg:pr-4">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-x-hidden lg:pl-0 lg:pr-4">
 
         <div className={`p-4 flex-1 flex flex-col min-h-0 ${activeTab === 'venta' ? 'space-y-2' : 'space-y-3'}`}>
           {activeTab === 'venta' && (
@@ -3455,8 +3504,8 @@ export default function Sales() {
                   </button>
                 )}
               </div>
-              <div className="min-w-0 shrink-0">
-                <div ref={categoryDropdownRef} className="relative w-full sm:w-72 xl:w-60">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end min-w-0 shrink-0">
+                <div ref={categoryDropdownRef} className="relative w-full sm:w-56 xl:w-56">
                   <span className="mb-1 block px-0.5 text-[10px] font-black uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
                     Categoría
                   </span>
@@ -3528,6 +3577,42 @@ export default function Sales() {
                       })}
                     </div>
                   )}
+                </div>
+
+                <div className="shrink-0">
+                  <span className="mb-1 block px-0.5 text-[10px] font-black uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
+                    Orden
+                  </span>
+                  <div
+                    role="group"
+                    aria-label="Ordenar productos"
+                    className="inline-flex h-11 w-full sm:w-auto items-center rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-1"
+                  >
+                    {[
+                      { id: SALES_CATALOG_SORTS.ALPHABETICAL, label: 'A–Z' },
+                      { id: SALES_CATALOG_SORTS.BEST_SELLING, label: 'Más vendidos' },
+                    ].map((opt) => {
+                      const active = catalogSort === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => {
+                            setCatalogSort(opt.id);
+                            saveSalesCatalogSortLocal(opt.id);
+                          }}
+                          className={`flex-1 sm:flex-none h-full rounded-lg px-2.5 text-xs font-bold whitespace-nowrap transition-all ${
+                            active
+                              ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-xs'
+                              : 'text-[var(--mg-text-secondary)] hover:text-[var(--mg-text-primary)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </div>
@@ -3817,218 +3902,254 @@ export default function Sales() {
             </div>
           ) : (
           <>
-          <div className="flex-1 min-h-0 overflow-y-auto pb-24">
-            {filtered.length > 0 ? (
-              <div
-                data-sales-catalog-view={salesCatalogView}
-                className={
-                  isCompactCatalog
-                    ? 'grid grid-cols-1 gap-2 p-1 mg-stagger sm:grid-cols-[repeat(auto-fill,minmax(165px,1fr))] sm:gap-3'
-                    : `grid grid-cols-1 gap-2 p-1 mg-stagger sm:grid-cols-2 sm:gap-5 md:grid-cols-3 ${
-                      cartOpen ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
-                    }`
-                }
-              >
-                {filtered.map((product) => {
-                  const options = getSellOptions(product);
-                  const packOpt = options.find((option) => option.factor > 1);
-                  const unitOpt = options.find((option) => option.factor === 1);
-                  const hasPack = !!packOpt;
-                  const availablePackages = hasPack ? getAvailablePackages(product.stock, packOpt.factor) : 0;
-                  const usedBase = productUsedBase(product.id);
-                  const maxed = usedBase >= product.stock;
-                  const isPortionDish = isPortionMenu(product, options);
-                  const portionCount = isPortionDish
-                    ? cartItems
-                      .filter((item) => item.product.id === product.id)
-                      .reduce((sum, item) => sum + item.quantity, 0)
-                    : 0;
-                  const unitKey = options[0]?.key;
-                  const inCart = (unitKey && cart[unitKey] && typeof cart[unitKey].qty === 'number')
-                    ? cart[unitKey].qty
-                    : (typeof cart[product.id] === 'number' ? cart[product.id] : 0);
-                  const priceLabel = isPortionDish
-                    ? formatPortionRange(options)
-                    : hasPack && packOpt
-                      ? unitOpt
-                        ? `${formatBs(unitOpt.price)} · ${formatBs(packOpt.price)}`
-                        : `${formatBs(packOpt.price)} / ${packOpt.label}`
-                      : formatBs(options[0]?.price ?? product.price);
-                  const portionAction = (
+          <div className="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden pb-24">
+            {filtered.length > 0 ? (() => {
+              const renderProductCardItem = (product, { compactCard = isCompactCatalog, mobileAsListRow = true } = {}) => {
+                const options = getSellOptions(product);
+                const packOpt = options.find((option) => option.factor > 1);
+                const unitOpt = options.find((option) => option.factor === 1);
+                const hasPack = !!packOpt;
+                const availablePackages = hasPack ? getAvailablePackages(product.stock, packOpt.factor) : 0;
+                const usedBase = productUsedBase(product.id);
+                const maxed = usedBase >= product.stock;
+                const isPortionDish = isPortionMenu(product, options);
+                const portionCount = isPortionDish
+                  ? cartItems
+                    .filter((item) => item.product.id === product.id)
+                    .reduce((sum, item) => sum + item.quantity, 0)
+                  : 0;
+                const unitKey = options[0]?.key;
+                const inCart = (unitKey && cart[unitKey] && typeof cart[unitKey].qty === 'number')
+                  ? cart[unitKey].qty
+                  : (typeof cart[product.id] === 'number' ? cart[product.id] : 0);
+                const priceLabel = isPortionDish
+                  ? formatPortionRange(options)
+                  : hasPack && packOpt
+                    ? unitOpt
+                      ? `${formatBs(unitOpt.price)} · ${formatBs(packOpt.price)}`
+                      : `${formatBs(packOpt.price)} / ${packOpt.label}`
+                    : formatBs(options[0]?.price ?? product.price);
+                const portionAction = (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPickerProduct(product);
+                    }}
+                    disabled={maxed}
+                    title="Elegir porción"
+                    aria-label="Elegir porción"
+                    className="relative flex h-10 sm:h-9 items-center justify-center rounded-xl bg-[var(--mg-brand)] px-3.5 text-xs font-bold text-[var(--mg-brand-contrast)] shadow-sm transition-all hover:bg-[var(--mg-brand-hover)] active:scale-90 disabled:opacity-40"
+                  >
+                    Elegir
+                    {portionCount > 0 && (
+                      <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border border-[var(--mg-brand-border)] bg-[var(--mg-bg-surface)] px-1 text-[10px] font-black text-[var(--mg-brand-text)] shadow-sm">
+                        {portionCount}
+                      </span>
+                    )}
+                  </button>
+                );
+                const actionArea = isPortionDish ? portionAction : inCart > 0 ? (
+                  <div
+                    className="flex items-center gap-1.5 rounded-full bg-[var(--mg-brand)] px-1.5 py-1 shadow-md"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setPickerProduct(product);
-                      }}
-                      disabled={maxed}
-                      title="Elegir porción"
-                      aria-label="Elegir porción"
-                      className="relative flex h-10 sm:h-9 items-center justify-center rounded-xl bg-[var(--mg-brand)] px-3.5 text-xs font-bold text-[var(--mg-brand-contrast)] shadow-sm transition-all hover:bg-[var(--mg-brand-hover)] active:scale-90 disabled:opacity-40"
+                      onClick={() => removeFromCart(product.id)}
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-base font-black text-[var(--mg-brand-contrast)] active:scale-90"
                     >
-                      Elegir
-                      {portionCount > 0 && (
-                        <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border border-[var(--mg-brand-border)] bg-[var(--mg-bg-surface)] px-1 text-[10px] font-black text-[var(--mg-brand-text)] shadow-sm">
-                          {portionCount}
-                        </span>
-                      )}
+                      −
                     </button>
-                  );
-                  const actionArea = isPortionDish ? portionAction : inCart > 0 ? (
-                    <div
-                      className="flex items-center gap-1.5 rounded-full bg-[var(--mg-brand)] px-1.5 py-1 shadow-md"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => removeFromCart(product.id)}
-                        className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-base font-black text-[var(--mg-brand-contrast)] active:scale-90"
-                      >
-                        −
-                      </button>
-                      <span className="w-5 text-center text-sm font-black text-[var(--mg-brand-contrast)]">{inCart}</span>
-                      <button
-                        type="button"
-                        onClick={() => addToCart(product)}
-                        disabled={maxed}
-                        className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-base font-black text-[var(--mg-brand-contrast)] active:scale-90 disabled:opacity-40"
-                      >
-                        +
-                      </button>
-                    </div>
-                  ) : (
-                    <RowAddButton onAdd={() => handleProductTap(product)} disabled={maxed} />
-                  );
-                  const compactDesktopAction = isPortionDish ? (
+                    <span className="w-5 text-center text-sm font-black text-[var(--mg-brand-contrast)]">{inCart}</span>
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setPickerProduct(product);
-                      }}
+                      onClick={() => addToCart(product)}
                       disabled={maxed}
-                      title="Elegir porción"
-                      aria-label="Elegir porción"
-                      className="relative flex h-7 items-center justify-center rounded-lg bg-[var(--mg-brand)] px-2.5 text-[11px] font-bold text-[var(--mg-brand-contrast)] shadow-sm transition-all hover:bg-[var(--mg-brand-hover)] active:scale-90 disabled:opacity-40"
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-base font-black text-[var(--mg-brand-contrast)] active:scale-90 disabled:opacity-40"
                     >
-                      Elegir
-                      {portionCount > 0 && (
-                        <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-[var(--mg-brand-border)] bg-[var(--mg-bg-surface)] px-1 text-[9px] font-black text-[var(--mg-brand-text)] shadow-sm">
-                          {portionCount}
-                        </span>
-                      )}
+                      +
                     </button>
-                  ) : inCart > 0 ? (
-                    <div
-                      className="flex items-center gap-0.5 rounded-full bg-[var(--mg-brand)] p-0.5 shadow-sm"
-                      onClick={(e) => e.stopPropagation()}
+                  </div>
+                ) : (
+                  <RowAddButton onAdd={() => handleProductTap(product)} disabled={maxed} />
+                );
+                const compactDesktopAction = isPortionDish ? (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPickerProduct(product);
+                    }}
+                    disabled={maxed}
+                    title="Elegir porción"
+                    aria-label="Elegir porción"
+                    className="relative flex h-7 items-center justify-center rounded-lg bg-[var(--mg-brand)] px-2.5 text-[11px] font-bold text-[var(--mg-brand-contrast)] shadow-sm transition-all hover:bg-[var(--mg-brand-hover)] active:scale-90 disabled:opacity-40"
+                  >
+                    Elegir
+                    {portionCount > 0 && (
+                      <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-[var(--mg-brand-border)] bg-[var(--mg-bg-surface)] px-1 text-[9px] font-black text-[var(--mg-brand-text)] shadow-sm">
+                        {portionCount}
+                      </span>
+                    )}
+                  </button>
+                ) : inCart > 0 ? (
+                  <div
+                    className="flex items-center gap-0.5 rounded-full bg-[var(--mg-brand)] p-0.5 shadow-sm"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => removeFromCart(product.id)}
+                      className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 text-sm font-black text-[var(--mg-brand-contrast)] active:scale-90"
                     >
-                      <button
-                        type="button"
-                        onClick={() => removeFromCart(product.id)}
-                        className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 text-sm font-black text-[var(--mg-brand-contrast)] active:scale-90"
-                      >
-                        −
-                      </button>
-                      <span className="min-w-[1.25rem] px-0.5 text-center text-xs font-black tabular-nums text-[var(--mg-brand-contrast)]">{inCart}</span>
-                      <button
-                        type="button"
-                        onClick={() => addToCart(product)}
-                        disabled={maxed}
-                        className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 text-sm font-black text-[var(--mg-brand-contrast)] active:scale-90 disabled:opacity-40"
-                      >
-                        +
-                      </button>
-                    </div>
-                  ) : (
+                      −
+                    </button>
+                    <span className="min-w-[1.25rem] px-0.5 text-center text-xs font-black tabular-nums text-[var(--mg-brand-contrast)]">{inCart}</span>
+                    <button
+                      type="button"
+                      onClick={() => addToCart(product)}
+                      disabled={maxed}
+                      className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 text-sm font-black text-[var(--mg-brand-contrast)] active:scale-90 disabled:opacity-40"
+                    >
+                      +
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleProductTap(product)}
+                    disabled={maxed}
+                    aria-label={`Agregar ${product.name}`}
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--mg-brand)] text-base font-black leading-none text-[var(--mg-brand-contrast)] shadow-sm active:scale-90 disabled:opacity-40"
+                  >
+                    +
+                  </button>
+                );
+                const desktopActionArea = compactCard
+                  ? compactDesktopAction
+                  : (isPortionDish || inCart > 0 ? actionArea : (
                     <button
                       type="button"
                       onClick={() => handleProductTap(product)}
                       disabled={maxed}
                       aria-label={`Agregar ${product.name}`}
-                      className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--mg-brand)] text-base font-black leading-none text-[var(--mg-brand-contrast)] shadow-sm active:scale-90 disabled:opacity-40"
+                      className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--mg-brand)] text-xl font-black leading-none text-[var(--mg-brand-contrast)] shadow-sm active:scale-90 disabled:opacity-40"
                     >
                       +
                     </button>
-                  );
-                  const desktopActionArea = isCompactCatalog
-                    ? compactDesktopAction
-                    : (isPortionDish || inCart > 0 ? actionArea : (
-                      <button
-                        type="button"
-                        onClick={() => handleProductTap(product)}
+                  ));
+
+                const cardElement = (
+                  <ProductCatalogCard
+                    product={product}
+                    priceLabel={priceLabel}
+                    titleMeta={!compactCard && showStock ? (
+                      <StockLabel
+                        stock={product.stock}
+                        minStock={product.minStock}
+                        isDish={product.isDish}
+                        isAvailable={product.isAvailable}
+                        size="inline"
+                      />
+                    ) : null}
+                    metaLabel={compactCard && showStock ? (
+                      <StockLabel
+                        stock={product.stock}
+                        minStock={product.minStock}
+                        isDish={product.isDish}
+                        isAvailable={product.isAvailable}
+                        size="compact"
+                      />
+                    ) : null}
+                    topRightBadge={showStock && hasPack ? (
+                      <span className="inline-flex rounded-full bg-[var(--mg-bg-surface)]/80">
+                        <span
+                          title={`${packOpt.label || 'Paquete'} x${packOpt.factor} · ${availablePackages} disponibles`}
+                          aria-label={`${availablePackages} ${packOpt.label || 'Paquete'} de ${packOpt.factor} disponibles`}
+                          className={`inline-flex items-center rounded-full border border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] font-semibold tabular-nums text-[var(--mg-accent-text)] backdrop-blur-md shadow-sm ${
+                            compactCard ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'
+                          }`}
+                        >
+                          📦 {availablePackages}
+                        </span>
+                      </span>
+                    ) : null}
+                    selected={usedBase > 0}
+                    disabled={maxed}
+                    onSelect={() => handleProductTap(product)}
+                    size={compactCard ? 'compact' : 'large'}
+                    inlineAction
+                    animateLayout={!isCategoryCarousel}
+                    actionArea={desktopActionArea}
+                  />
+                );
+
+                if (!mobileAsListRow) {
+                  return cardElement;
+                }
+
+                return (
+                  <Fragment key={product.id}>
+                    {/* Lista para celular */}
+                    <div className="sm:hidden">
+                      <ProductListRow
+                        product={product}
+                        subtitle={isPortionDish ? 'Elegí tu porción' : product.unitLabel || 'Unidad'}
+                        priceLabel={priceLabel}
+                        meta={<ProductAvailabilityMeta product={product} packageOption={packOpt} showStock={showStock} />}
+                        selected={usedBase > 0}
                         disabled={maxed}
-                        aria-label={`Agregar ${product.name}`}
-                        className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--mg-brand)] text-xl font-black leading-none text-[var(--mg-brand-contrast)] shadow-sm active:scale-90 disabled:opacity-40"
-                      >
-                        +
-                      </button>
-                    ));
-                  return (
-                    <Fragment key={product.id}>
-                      {/* Lista para celular */}
-                      <div className="sm:hidden">
-                        <ProductListRow
-                          product={product}
-                          subtitle={isPortionDish ? 'Elegí tu porción' : product.unitLabel || 'Unidad'}
-                          priceLabel={priceLabel}
-                          meta={<ProductAvailabilityMeta product={product} packageOption={packOpt} showStock={showStock} />}
-                          selected={usedBase > 0}
-                          disabled={maxed}
-                          onSelect={() => handleProductTap(product)}
-                          actionArea={actionArea}
-                        />
-                      </div>
-                      {/* Tarjetas para desktop */}
-                      <div className="hidden sm:block h-full">
-                        <ProductCatalogCard
-                          product={product}
-                          priceLabel={priceLabel}
-                          titleMeta={!isCompactCatalog && showStock ? (
-                            <StockLabel
-                              stock={product.stock}
-                              minStock={product.minStock}
-                              isDish={product.isDish}
-                              isAvailable={product.isAvailable}
-                              size="inline"
-                            />
-                          ) : null}
-                          metaLabel={isCompactCatalog && showStock ? (
-                            <StockLabel
-                              stock={product.stock}
-                              minStock={product.minStock}
-                              isDish={product.isDish}
-                              isAvailable={product.isAvailable}
-                              size="compact"
-                            />
-                          ) : null}
-                          topRightBadge={showStock && hasPack ? (
-                            <span className="inline-flex rounded-full bg-[var(--mg-bg-surface)]/80">
-                              <span
-                                title={`${packOpt.label || 'Paquete'} x${packOpt.factor} · ${availablePackages} disponibles`}
-                                aria-label={`${availablePackages} ${packOpt.label || 'Paquete'} de ${packOpt.factor} disponibles`}
-                                className={`inline-flex items-center rounded-full border border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] font-semibold tabular-nums text-[var(--mg-accent-text)] backdrop-blur-md shadow-sm ${
-                                  isCompactCatalog ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'
-                                }`}
-                              >
-                                📦 {availablePackages}
-                              </span>
-                            </span>
-                          ) : null}
-                          selected={usedBase > 0}
-                          disabled={maxed}
-                          onSelect={() => handleProductTap(product)}
-                          size={isCompactCatalog ? 'compact' : 'large'}
-                          inlineAction
-                          animateLayout
-                          actionArea={desktopActionArea}
-                        />
-                      </div>
-                    </Fragment>
-                  );
-                })}
-              </div>
-            ) : (
+                        onSelect={() => handleProductTap(product)}
+                        actionArea={actionArea}
+                      />
+                    </div>
+                    {/* Tarjetas para desktop */}
+                    <div className="hidden sm:block h-full">
+                      {cardElement}
+                    </div>
+                  </Fragment>
+                );
+              };
+
+              if (isCategoryCarousel) {
+                return (
+                  <div
+                    data-sales-catalog-layout={salesCatalogLayout}
+                    data-sales-catalog-view={salesCatalogView}
+                    data-sales-catalog-sort={catalogSort}
+                    className="min-w-0 space-y-4 py-1"
+                  >
+                    {categoryRows.map((row) => (
+                      <CategoryCarouselRow
+                        key={row.key}
+                        title={row.title}
+                        items={row.items}
+                        cartOpen={cartOpen}
+                        renderItem={(product) => renderProductCardItem(product, { compactCard: true, mobileAsListRow: false })}
+                      />
+                    ))}
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  data-sales-catalog-layout={salesCatalogLayout}
+                  data-sales-catalog-view={salesCatalogView}
+                  data-sales-catalog-sort={catalogSort}
+                  className={
+                    isCompactCatalog
+                      ? 'grid grid-cols-1 gap-2 p-1 mg-stagger sm:grid-cols-[repeat(auto-fill,minmax(165px,1fr))] sm:gap-3'
+                      : `grid grid-cols-1 gap-2 p-1 mg-stagger sm:grid-cols-2 sm:gap-5 md:grid-cols-3 ${
+                        cartOpen ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
+                      }`
+                  }
+                >
+                  {filtered.map((product) => renderProductCardItem(product, { compactCard: isCompactCatalog, mobileAsListRow: true }))}
+                </div>
+              );
+            })() : (
               <EmptyState
                 icon="paquete"
                 title={search

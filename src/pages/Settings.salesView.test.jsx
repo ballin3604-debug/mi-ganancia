@@ -94,4 +94,41 @@ describe('Settings - Tamaño de productos en Ventas', () => {
     });
     expect(compactaRadio.getAttribute('aria-checked')).toBe('true');
   });
+
+  it('permite cambiar entre Cuadrícula clásica y Filas por categoría (carrusel), y entre Alfabético y Más vendidos', async () => {
+    window.localStorage.clear();
+    render(
+      <MemoryRouter>
+        <Settings />
+      </MemoryRouter>
+    );
+
+    const clasicaRadio = screen.getByRole('radio', { name: /Cuadrícula clásica/i });
+    const carruselRadio = screen.getByRole('radio', { name: /Filas por categoría \(carrusel\)/i });
+    const alphaRadio = screen.getByRole('radio', { name: /Orden alfabético \(A–Z\)/i });
+    const bestRadio = screen.getByRole('radio', { name: /Más vendidos/i });
+
+    expect(clasicaRadio.getAttribute('aria-checked')).toBe('true');
+    expect(carruselRadio.getAttribute('aria-checked')).toBe('false');
+    expect(alphaRadio.getAttribute('aria-checked')).toBe('true');
+    expect(bestRadio.getAttribute('aria-checked')).toBe('false');
+
+    fireEvent.click(carruselRadio);
+    await waitFor(() => {
+      expect(state.updateBusinessSectorConfig).toHaveBeenCalledTimes(1);
+    });
+    expect(state.refreshSettings).toHaveBeenCalledWith({
+      sector_config: { salesCatalogLayout: 'carousel' },
+    });
+    expect(carruselRadio.getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.click(bestRadio);
+    await waitFor(() => {
+      expect(state.updateBusinessSectorConfig).toHaveBeenCalledTimes(2);
+    });
+    expect(state.refreshSettings).toHaveBeenCalledWith({
+      sector_config: { salesCatalogSort: 'best_selling' },
+    });
+    expect(bestRadio.getAttribute('aria-checked')).toBe('true');
+  });
 });

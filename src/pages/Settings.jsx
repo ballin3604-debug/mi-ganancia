@@ -11,11 +11,24 @@ import { verifyOwnerAccessPassword } from '../services/terminalSession';
 import { noRememberPasswordProps } from '../utils/noRememberPassword';
 import { DEFAULT_CATEGORY_ID, BUSINESS_CATEGORIES, getCategoryById } from '../config/businessCategories';
 import { getReceiptFormat, setReceiptFormat, RECEIPT_FORMATS } from '../utils/receiptFormat';
-import { SALES_CATALOG_VIEWS, getSalesCatalogViewFromSettings, normalizeSalesCatalogView } from '../utils/salesCatalogView';
+import {
+  SALES_CATALOG_VIEWS,
+  SALES_CATALOG_LAYOUTS,
+  SALES_CATALOG_SORTS,
+  getSalesCatalogViewFromSettings,
+  normalizeSalesCatalogView,
+  getSalesCatalogLayoutFromSettings,
+  normalizeSalesCatalogLayout,
+  saveSalesCatalogLayoutLocal,
+  getSalesCatalogSortFromSettings,
+  normalizeSalesCatalogSort,
+  saveSalesCatalogSortLocal,
+} from '../utils/salesCatalogView';
 import { AppIcon } from '../components/icons';
 import { TicketPreview } from '../components/settings/TicketPreview';
 import { ThemePicker } from '../components/settings/ThemePicker';
 import { SalesCatalogViewPicker } from '../components/settings/SalesCatalogViewPicker';
+import { SalesCatalogLayoutPicker } from '../components/settings/SalesCatalogLayoutPicker';
 import { PrintAgentCard } from '../components/settings/PrintAgentCard';
 import { UpgradeModal } from '../components/UpgradeScreen';
 import { usePlan } from '../hooks/usePlan';
@@ -112,6 +125,8 @@ export default function Settings() {
   const savedShowStock = settings?.sector_config?.features?.stock !== false;
   const savedScanner = settings?.sector_config?.features?.scanner !== false;
   const savedSalesCatalogView = getSalesCatalogViewFromSettings(settings);
+  const savedSalesCatalogLayout = getSalesCatalogLayoutFromSettings(settings);
+  const savedSalesCatalogSort = getSalesCatalogSortFromSettings(settings);
 
   // ── Estados editables ──
   const [slogan, setSlogan] = useState(savedSlogan);
@@ -130,6 +145,10 @@ export default function Settings() {
   const [salesCatalogView, setSalesCatalogView] = useState(savedSalesCatalogView);
   const [salesViewSaving, setSalesViewSaving] = useState(false);
   const [salesViewSaved, setSalesViewSaved] = useState(false);
+  const [salesCatalogLayout, setSalesCatalogLayout] = useState(savedSalesCatalogLayout);
+  const [salesCatalogSort, setSalesCatalogSort] = useState(savedSalesCatalogSort);
+  const [salesLayoutSaving, setSalesLayoutSaving] = useState(false);
+  const [salesLayoutSaved, setSalesLayoutSaved] = useState(false);
 
   // ── UI de lista ──
   const [openId, setOpenId] = useState(null);
@@ -163,9 +182,11 @@ export default function Settings() {
   const logoRef = useRef(null);
   const qrRef = useRef(null);
   const salesViewTimerRef = useRef(null);
+  const salesLayoutTimerRef = useRef(null);
 
   useEffect(() => () => {
     if (salesViewTimerRef.current) clearTimeout(salesViewTimerRef.current);
+    if (salesLayoutTimerRef.current) clearTimeout(salesLayoutTimerRef.current);
   }, []);
 
   useEffect(() => {
@@ -183,7 +204,9 @@ export default function Settings() {
     setShowStock(savedShowStock);
     setScannerEnabled(savedScanner);
     setSalesCatalogView(savedSalesCatalogView);
-  }, [savedSlogan, savedPhone, savedLogo, savedQr, savedCategory, savedLegalName, savedNit, savedCity, savedAddress, savedFooter, savedShowQr, savedShowStock, savedScanner, savedSalesCatalogView]);
+    setSalesCatalogLayout(savedSalesCatalogLayout);
+    setSalesCatalogSort(savedSalesCatalogSort);
+  }, [savedSlogan, savedPhone, savedLogo, savedQr, savedCategory, savedLegalName, savedNit, savedCity, savedAddress, savedFooter, savedShowQr, savedShowStock, savedScanner, savedSalesCatalogView, savedSalesCatalogLayout, savedSalesCatalogSort]);
 
   const changedFields = useMemo(() => {
     const d = [];
@@ -242,6 +265,7 @@ export default function Settings() {
     stock: 'stock inventario existencias mostrar ocultar restaurante platos',
     scanner: 'escaner escáner scanner codigo barras camara lector activar desactivar',
     vistaVentas: 'vista ventas catalogo catálogo productos tarjetas imagenes imágenes tamaño inventario compacto grande cuadrícula grilla',
+    vistaCatalogo: 'vista catalogo catálogo nueva venta cuadrícula clásica filas categoria categoría carrusel horizontal orden alfabetico alfabético mas más vendidos',
     vista: 'vista previa ejemplo probar imprimir test',
     respaldo: 'respaldo copia seguridad exportar descargar json backup',
     reiniciar: 'reiniciar resetear limpiar compras ventas usuarios arqueos cajas egresos deudas clientes inventario',
@@ -274,6 +298,7 @@ export default function Settings() {
       case 'stock': return showStock ? 'visible' : 'oculto';
       case 'scanner': return scannerEnabled ? 'activo' : 'desactivado';
       case 'vistaVentas': return salesCatalogView === SALES_CATALOG_VIEWS.COMPACT ? 'compacta inventario' : 'grande ventas';
+      case 'vistaCatalogo': return `${salesCatalogLayout === SALES_CATALOG_LAYOUTS.CAROUSEL ? 'filas categoria carrusel' : 'cuadricula clasica'} ${salesCatalogSort === SALES_CATALOG_SORTS.BEST_SELLING ? 'mas vendidos' : 'alfabetico'}`;
       case 'navidad': return christmasMode ? 'activado navidad' : 'desactivado';
       default: return '';
     }
@@ -368,6 +393,8 @@ export default function Settings() {
       const nextSectorConfig = {
         ...currentSectorConfig,
         salesCatalogView,
+        salesCatalogLayout,
+        salesCatalogSort,
         features: {
           ...(currentSectorConfig.features || {}),
           stock: showStock,
@@ -440,6 +467,60 @@ export default function Settings() {
       alert('No se pudo guardar el tamaño de productos en Ventas. Intentá de nuevo.');
     } finally {
       setSalesViewSaving(false);
+    }
+  }
+  async function handleSelectSalesCatalogLayout(nextLayout) {
+    const normalized = normalizeSalesCatalogLayout(nextLayout);
+    if (normalized === salesCatalogLayout || salesLayoutSaving) return;
+    const prev = salesCatalogLayout;
+    setSalesCatalogLayout(normalized);
+    saveSalesCatalogLayoutLocal(normalized);
+    if (!businessId) return;
+    setSalesLayoutSaving(true);
+    setSalesLayoutSaved(false);
+    try {
+      const nextSector = await updateBusinessSectorConfig(businessId, (sector) => ({
+        ...sector,
+        salesCatalogLayout: normalized,
+      }));
+      refreshSettings({ sector_config: nextSector });
+      setSalesLayoutSaved(true);
+      if (salesLayoutTimerRef.current) clearTimeout(salesLayoutTimerRef.current);
+      salesLayoutTimerRef.current = setTimeout(() => setSalesLayoutSaved(false), 2500);
+    } catch (err) {
+      console.error(err);
+      setSalesCatalogLayout(prev);
+      saveSalesCatalogLayoutLocal(prev);
+      alert('No se pudo guardar la vista del catálogo en Nueva Venta. Intentá de nuevo.');
+    } finally {
+      setSalesLayoutSaving(false);
+    }
+  }
+  async function handleSelectSalesCatalogSort(nextSort) {
+    const normalized = normalizeSalesCatalogSort(nextSort);
+    if (normalized === salesCatalogSort || salesLayoutSaving) return;
+    const prev = salesCatalogSort;
+    setSalesCatalogSort(normalized);
+    saveSalesCatalogSortLocal(normalized);
+    if (!businessId) return;
+    setSalesLayoutSaving(true);
+    setSalesLayoutSaved(false);
+    try {
+      const nextSector = await updateBusinessSectorConfig(businessId, (sector) => ({
+        ...sector,
+        salesCatalogSort: normalized,
+      }));
+      refreshSettings({ sector_config: nextSector });
+      setSalesLayoutSaved(true);
+      if (salesLayoutTimerRef.current) clearTimeout(salesLayoutTimerRef.current);
+      salesLayoutTimerRef.current = setTimeout(() => setSalesLayoutSaved(false), 2500);
+    } catch (err) {
+      console.error(err);
+      setSalesCatalogSort(prev);
+      saveSalesCatalogSortLocal(prev);
+      alert('No se pudo guardar el orden de productos en Nueva Venta. Intentá de nuevo.');
+    } finally {
+      setSalesLayoutSaving(false);
     }
   }
 
@@ -630,7 +711,7 @@ export default function Settings() {
     ? ['respaldo', 'reiniciar', 'admin'].some(visible)
     : true;
   const showApariencia = visible('tema') || visible('navidad');
-  const showOperacion = visible('vistaVentas') || visible('scanner') || (isRestaurantMode && visible('stock'));
+  const showOperacion = visible('vistaCatalogo') || visible('vistaVentas') || visible('scanner') || (isRestaurantMode && visible('stock'));
   const showPrint = visible('impresora');
 
   return (
@@ -746,6 +827,16 @@ export default function Settings() {
             title="Operación"
             description="Elegí qué herramientas y vista querés usar al trabajar."
           >
+            {visible('vistaCatalogo') && (
+              <SalesCatalogLayoutPicker
+                layout={salesCatalogLayout}
+                onLayoutChange={handleSelectSalesCatalogLayout}
+                sortMode={salesCatalogSort}
+                onSortChange={handleSelectSalesCatalogSort}
+                disabled={salesLayoutSaving}
+                saved={salesLayoutSaved}
+              />
+            )}
             {visible('vistaVentas') && (
               <SalesCatalogViewPicker
                 value={salesCatalogView}

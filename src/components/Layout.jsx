@@ -636,7 +636,7 @@ export default function Layout() {
         </div>
       </aside>
 
-      <div className="relative flex-1 flex flex-col min-h-screen lg:min-h-0 lg:h-screen lg:overflow-hidden">
+      <div className="relative flex-1 min-w-0 overflow-x-hidden flex flex-col min-h-screen lg:min-h-0 lg:h-screen lg:overflow-hidden">
 
         {/* Mobile header — compacto, con marca, estado y acceso al menú */}
         <header
