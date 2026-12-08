@@ -1,92 +1,40 @@
-@keyframes xmas-bulb-glow {
+@keyframes xmas-lights-glow {
   0%, 100% {
-    opacity: 1;
-    filter: brightness(1.4) saturate(1.15);
-    box-shadow:
-      0 0 4px rgba(255, 255, 255, 0.95),
-      0 0 10px var(--xmas-bulb-color),
-      0 0 22px var(--xmas-bulb-color),
-      0 0 34px var(--xmas-bulb-glow);
+    filter: brightness(1.08) drop-shadow(0 2px 6px rgba(251, 191, 36, 0.35));
+    opacity: 0.98;
   }
   50% {
-    opacity: 0.45;
-    filter: brightness(0.9) saturate(1);
-    box-shadow:
-      0 0 2px rgba(255, 255, 255, 0.5),
-      0 0 6px var(--xmas-bulb-color),
-      0 0 13px var(--xmas-bulb-glow);
+    filter: brightness(0.88) drop-shadow(0 1px 3px rgba(239, 68, 68, 0.2));
+    opacity: 0.85;
   }
 }
 
 .xmas-lights-bar {
-  --xmas-bulb-count: 28;
   position: fixed;
-  top: 66px;
+  top: 64px;
   left: 0;
   width: 100%;
-  height: 52px;
-  z-index: 60;
-  display: flex;
-  justify-content: space-around;
-  align-items: flex-start;
-  padding-top: 17px;
+  height: 58px;
   pointer-events: none;
   user-select: none;
+  z-index: 60;
   overflow: visible;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 26' preserveAspectRatio='none'%3E%3Cpath d='M0 3 Q30 23 60 3' fill='none' stroke='%23143324' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
-  background-repeat: repeat-x;
-  background-size: calc(100% / var(--xmas-bulb-count)) 26px;
+  display: flex;
+  flex-wrap: nowrap;
 }
 
-.xmas-bulb {
-  position: relative;
-  width: 12px;
-  height: 17px;
-  flex: 0 0 auto;
-  border-radius: 50% 50% 44% 44% / 40% 40% 60% 60%;
-  background:
-    radial-gradient(circle at 37% 24%, rgba(255, 255, 255, 0.95) 0 5%, rgba(255, 255, 255, 0.3) 13%, transparent 26%),
-    radial-gradient(circle at 50% 48%, var(--xmas-bulb-color) 0 70%, rgba(0, 0, 0, 0.4) 100%);
-  box-shadow:
-    0 0 4px rgba(255, 255, 255, 0.9),
-    0 0 10px var(--xmas-bulb-color),
-    0 0 20px var(--xmas-bulb-color),
-    0 0 30px var(--xmas-bulb-glow);
-  animation: xmas-bulb-glow 2.4s ease-in-out infinite;
-  animation-delay: var(--xmas-bulb-delay, 0s);
-}
-
-.xmas-bulb::before {
-  content: '';
-  position: absolute;
-  top: -4px;
-  left: 50%;
-  width: 2px;
-  height: 5px;
-  border-radius: 1px;
-  background: #143324;
-  transform: translateX(-50%);
-}
-
-@media (max-width: 639px) {
-  .xmas-lights-bar {
-    --xmas-bulb-count: 20;
-    height: 42px;
-    padding-top: 12px;
-    background-size: calc(100% / var(--xmas-bulb-count)) 20px;
-  }
-  .xmas-bulb {
-    width: 10px;
-    height: 14px;
-  }
-  .xmas-bulb:nth-child(n + 21) {
-    display: none;
-  }
+.xmas-lights-bar img {
+  height: 58px;
+  width: auto;
+  flex-shrink: 0;
+  object-fit: contain;
+  object-position: top center;
+  animation: xmas-lights-glow 2.4s ease-in-out infinite;
 }
 
 @media (max-width: 1023.98px) {
   .modo-navidad .mg-main {
-    padding-top: 2.75rem;
+    padding-top: 3rem;
   }
 }
 
@@ -95,28 +43,34 @@
     top: 0;
   }
   .modo-navidad .mg-shell-brand {
-    padding-top: 2.25rem;
+    padding-top: 2.75rem;
   }
   .modo-navidad .mg-shell-toggle {
-    top: 3rem;
+    top: 3.5rem;
   }
   .modo-navidad .mg-main {
-    padding-top: 2.25rem;
+    padding-top: 2.75rem;
   }
 }
 
 @keyframes xmas-hat-wobble {
   0%, 100% { transform: rotate(6deg); }
-  50% { transform: rotate(15deg); }
+  50% { transform: rotate(14deg); }
 }
 
 .xmas-santa-hat {
+  position: absolute;
   pointer-events: none;
   user-select: none;
+  z-index: 20;
+  height: auto;
+  transform: rotate(6deg);
   transform-origin: bottom center;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.2));
   transition: transform 0.25s ease;
 }
 
+.xmas-logo-wrap:hover .xmas-santa-hat,
 .logo-container:hover .xmas-santa-hat,
 .group:hover > .xmas-santa-hat {
   animation: xmas-hat-wobble 0.8s ease-in-out infinite;
@@ -124,53 +78,108 @@
 
 @keyframes xmas-santa-peek {
   0%, 100% { transform: translateY(0) rotate(0deg); }
-  50% { transform: translateY(-4px) rotate(3deg); }
+  50% { transform: translateY(-4px) rotate(2deg); }
 }
 
 .xmas-santa-card {
+  position: absolute;
+  top: -26px;
+  right: -8px;
+  width: 86px;
+  height: auto;
   pointer-events: none;
   user-select: none;
-  animation: xmas-santa-peek 4s ease-in-out infinite;
+  z-index: 20;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.22));
+  animation: xmas-santa-peek 3.8s ease-in-out infinite;
 }
 
-@keyframes xmas-empty-santa-in {
-  0% { opacity: 0; transform: translateY(8px) scale(0.95); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+@keyframes xmas-santa-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
 }
 
-.xmas-empty-santa {
+.xmas-santa-cart {
+  width: 120px;
+  height: auto;
+  margin: 0 auto 8px auto;
+  display: block;
   pointer-events: none;
   user-select: none;
-  animation: xmas-empty-santa-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.1));
+  animation: xmas-santa-float 3.5s ease-in-out infinite;
+}
+
+.xmas-snow-cap {
+  position: absolute;
+  top: -8px;
+  left: 8px;
+  width: calc(100% - 16px);
+  max-height: 22px;
+  object-fit: fill;
+  pointer-events: none;
+  user-select: none;
+  z-index: 15;
+  filter: drop-shadow(0 2px 3px rgba(14, 116, 144, 0.15));
+}
+
+.xmas-snow-cap--button {
+  top: -6px;
+  left: 4px;
+  width: calc(100% - 8px);
+  max-height: 14px;
 }
 
 @keyframes xmas-snowfall {
-  0% { transform: translateY(-10vh) translateX(0) rotate(0deg); opacity: 0; }
-  10% { opacity: var(--xmas-flake-opacity, 0.5); }
-  90% { opacity: var(--xmas-flake-opacity, 0.5); }
-  100% { transform: translateY(105vh) translateX(28px) rotate(360deg); opacity: 0; }
+  0% {
+    transform: translateY(-40px) translateX(0px) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--flake-opacity, 0.85);
+  }
+  50% {
+    transform: translateY(50vh) translateX(var(--flake-sway, 28px)) rotate(180deg);
+  }
+  90% {
+    opacity: var(--flake-opacity, 0.85);
+  }
+  100% {
+    transform: translateY(108vh) translateX(calc(var(--flake-sway, 28px) * -0.5)) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+.xmas-snow-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  z-index: 45;
+  overflow: hidden;
 }
 
 .xmas-snowflake {
-  position: fixed;
-  top: -24px;
+  position: absolute;
+  top: -36px;
   pointer-events: none;
   user-select: none;
-  z-index: 35;
-  animation: xmas-snowfall linear infinite;
+  filter: drop-shadow(0 1px 2px rgba(14, 165, 233, 0.45));
+  animation: xmas-snowfall var(--flake-duration, 10s) linear var(--flake-delay, 0s) infinite;
 }
 
-.xmas-snow-cap,
-.xmas-holly {
+.xmas-holly-accent {
   pointer-events: none;
   user-select: none;
+  height: auto;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.15));
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .xmas-bulb,
+  .xmas-lights-bar img,
   .xmas-santa-hat,
   .xmas-santa-card,
-  .xmas-empty-santa,
+  .xmas-santa-cart,
   .xmas-snowflake {
     animation: none !important;
   }

@@ -922,7 +922,7 @@ export default function Settings() {
             {visible('navidad') && (
               <div className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[76px] py-3.5 bg-[var(--mg-bg-elevated)]/25">
                 <span className="w-11 h-11 rounded-2xl bg-[var(--mg-danger-bg)] border border-[var(--mg-danger-border)] flex items-center justify-center shrink-0">
-                  <img src={CHRISTMAS_ASSETS.hollyBellSvg} alt="" aria-hidden="true" className="w-7 h-7 object-contain" />
+                  <img src={CHRISTMAS_ASSETS.hollyBellPng} alt="" aria-hidden="true" className="w-7 h-7 object-contain" />
                 </span>
                 <span className="flex-1 min-w-0">
                   <span className="flex items-center gap-2 flex-wrap">

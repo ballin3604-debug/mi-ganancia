@@ -54,9 +54,15 @@ describe('Modo Navideño', () => {
     const toggle = screen.getByRole('switch', { name: 'Modo Navideño' });
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     expect(document.documentElement.classList.contains('modo-navidad')).toBe(true);
-    expect(screen.getByTestId('xmas-lights-bar')).toBeInTheDocument();
-    expect(screen.getByTestId('xmas-lights-bar').children).toHaveLength(28);
-    expect(screen.getByTestId('xmas-snowfall')).toBeInTheDocument();
+    const lightsBar = screen.getByTestId('xmas-lights-bar');
+    expect(lightsBar).toBeInTheDocument();
+    expect(lightsBar.querySelectorAll('img')).toHaveLength(6);
+    const snowfall = screen.getByTestId('xmas-snowfall');
+    expect(snowfall).toBeInTheDocument();
+    expect(snowfall).toHaveClass('xmas-snow-layer');
+    const flakes = snowfall.querySelectorAll('img.xmas-snowflake');
+    expect(flakes.length).toBeGreaterThanOrEqual(28);
+    expect(flakes.length).toBeLessThanOrEqual(35);
 
     fireEvent.click(toggle);
 

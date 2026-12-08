@@ -77,7 +77,7 @@ export function DashboardHeader({
   return (
     <header className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
       <div className="flex min-w-0 items-center gap-3.5">
-        <div className="logo-container relative shrink-0">
+        <div className="xmas-logo-wrap logo-container relative overflow-visible shrink-0">
           <div
             className={`flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border shadow-[var(--mg-shadow-sm)] sm:h-12 sm:w-12 ${
               showLogo
@@ -155,7 +155,7 @@ export function DashboardHeader({
         <button
           type="button"
           onClick={() => onNavigate && onNavigate('/ventas?tab=venta')}
-          className="relative inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--mg-brand)] px-4 text-xs font-black text-[var(--mg-brand-contrast,#FFFFFF)] shadow-[var(--mg-shadow-sm)] transition-colors hover:bg-[var(--mg-brand-hover)] active:scale-[0.98]"
+          className="relative overflow-visible inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--mg-brand)] px-4 text-xs font-black text-[var(--mg-brand-contrast,#FFFFFF)] shadow-[var(--mg-shadow-sm)] transition-colors hover:bg-[var(--mg-brand-hover)] active:scale-[0.98]"
         >
           <ChristmasSnowCap variant="button" />
           <AppIcon name="agregar" size={15} />

@@ -3349,7 +3349,7 @@ export default function Sales() {
 
           {/* Acciones principales */}
           <div className="pt-2">
-            <div className="mg-checkout-panel relative rounded-2xl p-4 shadow-[var(--mg-shadow-md)]">
+            <div className="mg-checkout-panel relative overflow-visible rounded-2xl p-4 shadow-[var(--mg-shadow-md)]">
               <ChristmasSnowCap />
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -3410,7 +3410,7 @@ export default function Sales() {
             <div className="shrink-0 flex flex-col gap-2.5 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-3.5 py-2.5 sm:px-4 shadow-[var(--mg-shadow-sm)] xl:flex-row xl:items-end xl:gap-4">
               <div className="flex min-w-0 items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="logo-container relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]">
+                  <span className="xmas-logo-wrap logo-container relative overflow-visible flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]">
                     <AppIcon name="carrito" size={19} />
                     <ChristmasSantaHat size="sm" />
                   </span>

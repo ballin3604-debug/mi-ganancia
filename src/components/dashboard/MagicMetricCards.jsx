@@ -110,7 +110,7 @@ export function MagicMetricCards({
 
       <motion.div
         variants={itemVariants}
-        className="relative flex flex-col justify-between rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)]"
+        className="relative overflow-visible flex flex-col justify-between rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)]"
       >
         <ChristmasSnowCap />
         <div>
@@ -149,7 +149,7 @@ export function MagicMetricCards({
           tabIndex={0}
           onClick={() => onNavigate && onNavigate('/compras?tab=historial')}
           onKeyDown={(e) => handleCardKeyDown(e, () => onNavigate && onNavigate('/compras?tab=historial'))}
-          className="relative flex cursor-pointer flex-col justify-between rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)] transition-all hover:-translate-y-0.5 hover:border-[var(--mg-border-hover)]"
+          className="relative overflow-visible flex cursor-pointer flex-col justify-between rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)] transition-all hover:-translate-y-0.5 hover:border-[var(--mg-border-hover)]"
         >
           <ChristmasSnowCap />
           <div>
@@ -177,7 +177,7 @@ export function MagicMetricCards({
           tabIndex={0}
           onClick={() => onNavigate && onNavigate('/egresos')}
           onKeyDown={(e) => handleCardKeyDown(e, () => onNavigate && onNavigate('/egresos'))}
-          className="relative flex cursor-pointer flex-col justify-between rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)] transition-all hover:-translate-y-0.5 hover:border-[var(--mg-border-hover)]"
+          className="relative overflow-visible flex cursor-pointer flex-col justify-between rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)] transition-all hover:-translate-y-0.5 hover:border-[var(--mg-border-hover)]"
         >
           <ChristmasSnowCap />
           <div>

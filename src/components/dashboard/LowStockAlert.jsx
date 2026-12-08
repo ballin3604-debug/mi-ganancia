@@ -5,8 +5,8 @@ export function LowStockAlert({ items = [], onNavigate, reorderPath = '/compras?
   if (items.length === 0) return null;
 
   return (
-    <section className="relative rounded-3xl border border-[var(--mg-danger-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)]">
-      <ChristmasHollyBell size={28} className="absolute -top-2.5 -right-2 z-10" />
+    <section className="relative overflow-visible rounded-3xl border border-[var(--mg-danger-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)]">
+      <ChristmasHollyBell size={34} className="absolute -top-3 -right-2.5 z-10" />
       <div className="mb-1 flex items-start justify-between gap-3">
         <h3 className="flex items-center gap-2 text-sm font-black text-[var(--mg-brand-text)]">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-danger-bg)] text-[var(--mg-danger)]">

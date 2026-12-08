@@ -1,41 +1,48 @@
 import { useChristmasMode } from '../../context/ThemeContext';
-import santaHatSvg from '../../assets/christmas/02-chulo-navidad.svg';
-import santaPeekSvg from '../../assets/christmas/03-santa-asomandose.svg';
-import santaEmptyCartSvg from '../../assets/christmas/04-santa-carrito-vacio.svg';
-import snowBorderSvg from '../../assets/christmas/05-borde-nieve.svg';
-import snowflakeSvg from '../../assets/christmas/06-copo-nieve.svg';
-import hollyBellSvg from '../../assets/christmas/07-acebo-campana.svg';
+import lightsPng from '../../assets/christmas/01-luces-navidenas.png';
+import santaHatPng from '../../assets/christmas/02-chulo-navidad.png';
+import santaPeekLeftPng from '../../assets/christmas/03-santa-asomandose.png';
+import santaPeekRightPng from '../../assets/christmas/03b-santa-asomandose-derecha.png';
+import santaEmptyCartPng from '../../assets/christmas/04-santa-carrito-vacio.png';
+import snowBorderPng from '../../assets/christmas/05-borde-nieve.png';
+import snowflakePng from '../../assets/christmas/06-copo-nieve.png';
+import hollyBellPng from '../../assets/christmas/07-acebo-campana.png';
 
-const LIGHT_TONES = [
-  { color: '#ff3b3b', glow: 'rgba(255, 59, 59, 0.55)', delay: '0s' },
-  { color: '#ffc83d', glow: 'rgba(255, 200, 61, 0.55)', delay: '0.5s' },
-  { color: '#22e58b', glow: 'rgba(34, 229, 139, 0.55)', delay: '1s' },
-  { color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.55)', delay: '1.5s' },
-];
-
-const BULB_COUNT = 28;
-
-const LIGHT_BULBS = Array.from(
-  { length: BULB_COUNT },
-  (_, index) => LIGHT_TONES[index % LIGHT_TONES.length]
-);
+const LIGHT_TILE_COUNT = 6;
 
 const SNOWFLAKES = [
-  { left: '4%', size: 12, duration: '15s', delay: '-2s', opacity: 0.36 },
-  { left: '11%', size: 17, duration: '19s', delay: '-8s', opacity: 0.48 },
-  { left: '18%', size: 11, duration: '13s', delay: '-4s', opacity: 0.34 },
-  { left: '25%', size: 15, duration: '21s', delay: '-12s', opacity: 0.44 },
-  { left: '33%', size: 19, duration: '17s', delay: '-6s', opacity: 0.5 },
-  { left: '41%', size: 12, duration: '14s', delay: '-1s', opacity: 0.36 },
-  { left: '49%', size: 16, duration: '20s', delay: '-9s', opacity: 0.42 },
-  { left: '57%', size: 11, duration: '16s', delay: '-14s', opacity: 0.35 },
-  { left: '64%', size: 18, duration: '22s', delay: '-5s', opacity: 0.48 },
-  { left: '72%', size: 13, duration: '15s', delay: '-11s', opacity: 0.38 },
-  { left: '79%', size: 16, duration: '18s', delay: '-3s', opacity: 0.44 },
-  { left: '86%', size: 11, duration: '13s', delay: '-7s', opacity: 0.35 },
-  { left: '92%', size: 19, duration: '20s', delay: '-15s', opacity: 0.46 },
-  { left: '97%', size: 12, duration: '16s', delay: '-10s', opacity: 0.36 },
-  { left: '53%', size: 14, duration: '23s', delay: '-18s', opacity: 0.4 },
+  { left: '1%', size: 18, duration: '9.5s', delay: '-1.2s', opacity: 0.78, sway: '22px' },
+  { left: '4%', size: 24, duration: '11.5s', delay: '-6.4s', opacity: 0.9, sway: '-26px' },
+  { left: '7%', size: 15, duration: '8s', delay: '-3.1s', opacity: 0.72, sway: '18px' },
+  { left: '10%', size: 22, duration: '12.5s', delay: '-8.7s', opacity: 0.86, sway: '-20px' },
+  { left: '13%', size: 16, duration: '9s', delay: '-4.5s', opacity: 0.7, sway: '28px' },
+  { left: '16%', size: 27, duration: '13.5s', delay: '-10.2s', opacity: 0.94, sway: '-24px' },
+  { left: '19%', size: 14, duration: '7.5s', delay: '-2.3s', opacity: 0.68, sway: '20px' },
+  { left: '22%', size: 21, duration: '10.8s', delay: '-7.1s', opacity: 0.85, sway: '30px' },
+  { left: '25%', size: 26, duration: '12.8s', delay: '-5.6s', opacity: 0.92, sway: '-28px' },
+  { left: '28%', size: 16, duration: '8.5s', delay: '-0.9s', opacity: 0.74, sway: '24px' },
+  { left: '31%', size: 20, duration: '11s', delay: '-9.3s', opacity: 0.84, sway: '-18px' },
+  { left: '34%', size: 28, duration: '14s', delay: '-4.2s', opacity: 0.95, sway: '26px' },
+  { left: '37%', size: 15, duration: '7.8s', delay: '-6.8s', opacity: 0.66, sway: '-22px' },
+  { left: '40%', size: 23, duration: '12s', delay: '-2.7s', opacity: 0.88, sway: '32px' },
+  { left: '43%', size: 17, duration: '9.2s', delay: '-11.1s', opacity: 0.76, sway: '-25px' },
+  { left: '46%', size: 25, duration: '13s', delay: '-3.8s', opacity: 0.91, sway: '20px' },
+  { left: '49%', size: 14, duration: '7.2s', delay: '-5.1s', opacity: 0.65, sway: '-30px' },
+  { left: '52%', size: 22, duration: '11.2s', delay: '-8.4s', opacity: 0.87, sway: '25px' },
+  { left: '55%', size: 18, duration: '9.8s', delay: '-1.6s', opacity: 0.79, sway: '-19px' },
+  { left: '58%', size: 27, duration: '13.6s', delay: '-7.5s', opacity: 0.93, sway: '28px' },
+  { left: '61%', size: 16, duration: '8.3s', delay: '-10.5s', opacity: 0.73, sway: '-24px' },
+  { left: '64%', size: 21, duration: '10.6s', delay: '-3.4s', opacity: 0.85, sway: '22px' },
+  { left: '67%', size: 24, duration: '12.2s', delay: '-6.2s', opacity: 0.89, sway: '-27px' },
+  { left: '70%', size: 15, duration: '7.6s', delay: '-9.8s', opacity: 0.7, sway: '19px' },
+  { left: '73%', size: 26, duration: '13.2s', delay: '-2.1s', opacity: 0.92, sway: '-22px' },
+  { left: '76%', size: 19, duration: '10.1s', delay: '-5.9s', opacity: 0.82, sway: '29px' },
+  { left: '79%', size: 14, duration: '7.4s', delay: '-8.1s', opacity: 0.67, sway: '-21px' },
+  { left: '82%', size: 23, duration: '11.8s', delay: '-4.7s', opacity: 0.88, sway: '24px' },
+  { left: '85%', size: 28, duration: '13.8s', delay: '-11.6s', opacity: 0.95, sway: '-29px' },
+  { left: '88%', size: 17, duration: '8.8s', delay: '-1.9s', opacity: 0.75, sway: '21px' },
+  { left: '92%', size: 22, duration: '11.4s', delay: '-7.3s', opacity: 0.86, sway: '-25px' },
+  { left: '96%', size: 19, duration: '9.6s', delay: '-3.6s', opacity: 0.8, sway: '-18px' },
 ];
 
 export function ChristmasLightsBar({ className = '' }) {
@@ -48,15 +55,12 @@ export function ChristmasLightsBar({ className = '' }) {
       data-testid="xmas-lights-bar"
       className={`xmas-lights-bar pointer-events-none select-none ${className}`}
     >
-      {LIGHT_BULBS.map((tone, index) => (
-        <span
+      {Array.from({ length: LIGHT_TILE_COUNT }).map((_, index) => (
+        <img
           key={index}
-          className="xmas-bulb"
-          style={{
-            '--xmas-bulb-color': tone.color,
-            '--xmas-bulb-glow': tone.glow,
-            '--xmas-bulb-delay': tone.delay,
-          }}
+          src={lightsPng}
+          alt=""
+          draggable="false"
         />
       ))}
     </div>
@@ -68,33 +72,35 @@ export function ChristmasSantaHat({ className = '', size = 'md' }) {
   if (!christmasMode) return null;
 
   const sizeClass = size === 'sm'
-    ? 'w-6 -top-2.5 -right-1.5'
+    ? 'w-[26px] -top-2.5 -right-2'
     : size === 'lg'
-      ? 'w-9 -top-3.5 -right-2'
-      : 'w-7 -top-3 -right-1.5';
+      ? 'w-[38px] -top-4 -right-2.5'
+      : 'w-[30px] -top-3 -right-2';
 
   return (
     <img
-      src={santaHatSvg}
+      src={santaHatPng}
       alt=""
       aria-hidden="true"
       draggable="false"
-      className={`xmas-santa-hat pointer-events-none select-none absolute z-20 drop-shadow-sm ${sizeClass} ${className}`}
+      className={`xmas-santa-hat pointer-events-none select-none ${sizeClass} ${className}`}
     />
   );
 }
 
-export function ChristmasSantaPeek({ className = '' }) {
+export function ChristmasSantaPeek({ className = '', side = 'right' }) {
   const { christmasMode } = useChristmasMode();
   if (!christmasMode) return null;
 
+  const src = side === 'left' ? santaPeekLeftPng : santaPeekRightPng;
+
   return (
     <img
-      src={santaPeekSvg}
+      src={src}
       alt=""
       aria-hidden="true"
       draggable="false"
-      className={`xmas-santa-card pointer-events-none select-none absolute -top-7 -right-3 z-20 w-[76px] sm:w-[86px] drop-shadow-md ${className}`}
+      className={`xmas-santa-card pointer-events-none select-none ${className}`}
     />
   );
 }
@@ -105,11 +111,11 @@ export function ChristmasEmptyCartSanta({ className = '' }) {
 
   return (
     <img
-      src={santaEmptyCartSvg}
+      src={santaEmptyCartPng}
       alt=""
       aria-hidden="true"
       draggable="false"
-      className={`xmas-empty-santa pointer-events-none select-none mx-auto mb-2 h-28 w-28 drop-shadow-sm ${className}`}
+      className={`xmas-santa-cart pointer-events-none select-none ${className}`}
     />
   );
 }
@@ -118,33 +124,31 @@ export function ChristmasSnowCap({ className = '', variant = 'card' }) {
   const { christmasMode } = useChristmasMode();
   if (!christmasMode) return null;
 
-  const variantClass = variant === 'button'
-    ? 'h-3 -top-1.5 left-1 right-1 opacity-95'
-    : 'h-4 -top-2 left-2 right-2 opacity-90';
+  const variantClass = variant === 'button' ? 'xmas-snow-cap--button' : '';
 
   return (
     <img
-      src={snowBorderSvg}
+      src={snowBorderPng}
       alt=""
       aria-hidden="true"
       draggable="false"
-      className={`xmas-snow-cap pointer-events-none select-none absolute z-20 w-auto object-fill ${variantClass} ${className}`}
+      className={`xmas-snow-cap pointer-events-none select-none ${variantClass} ${className}`}
     />
   );
 }
 
-export function ChristmasHollyBell({ className = '', size = 28 }) {
+export function ChristmasHollyBell({ className = '', size = 34 }) {
   const { christmasMode } = useChristmasMode();
   if (!christmasMode) return null;
 
   return (
     <img
-      src={hollyBellSvg}
+      src={hollyBellPng}
       alt=""
       aria-hidden="true"
       draggable="false"
-      style={{ width: size, height: size }}
-      className={`xmas-holly pointer-events-none select-none drop-shadow-xs ${className}`}
+      style={{ width: size }}
+      className={`xmas-holly-accent pointer-events-none select-none ${className}`}
     />
   );
 }
@@ -157,12 +161,12 @@ export function ChristmasSnowfall() {
     <div
       aria-hidden="true"
       data-testid="xmas-snowfall"
-      className="pointer-events-none fixed inset-0 z-30 overflow-hidden select-none"
+      className="xmas-snow-layer pointer-events-none select-none"
     >
       {SNOWFLAKES.map((flake, idx) => (
         <img
           key={idx}
-          src={snowflakeSvg}
+          src={snowflakePng}
           alt=""
           draggable="false"
           className="xmas-snowflake"
@@ -170,9 +174,10 @@ export function ChristmasSnowfall() {
             left: flake.left,
             width: `${flake.size}px`,
             height: `${flake.size}px`,
-            animationDuration: flake.duration,
-            animationDelay: flake.delay,
-            '--xmas-flake-opacity': flake.opacity,
+            '--flake-duration': flake.duration,
+            '--flake-delay': flake.delay,
+            '--flake-opacity': flake.opacity,
+            '--flake-sway': flake.sway,
           }}
         />
       ))}
@@ -181,10 +186,13 @@ export function ChristmasSnowfall() {
 }
 
 export const CHRISTMAS_ASSETS = {
-  santaHatSvg,
-  santaPeekSvg,
-  santaEmptyCartSvg,
-  snowBorderSvg,
-  snowflakeSvg,
-  hollyBellSvg,
+  lightsPng,
+  santaHatPng,
+  santaPeekLeftPng,
+  santaPeekRightPng,
+  santaEmptyCartPng,
+  snowBorderPng,
+  snowflakePng,
+  hollyBellPng,
+  hollyBellSvg: hollyBellPng,
 };

@@ -435,7 +435,7 @@ export default function Layout() {
 
         <div className="mg-shell-brand px-3 py-4 border-b border-[var(--mg-separator)]">
           <div className={`flex items-center gap-2.5 ${sidebarOpen ? '' : 'justify-center'}`}>
-            <div className="logo-container relative shrink-0">
+            <div className="xmas-logo-wrap logo-container relative overflow-visible shrink-0">
               <img
                 src={businessLogo}
                 alt={businessLogoAlt}
@@ -590,8 +590,8 @@ export default function Layout() {
               {sidebarOpen ? <span className="truncate">Volver a Cajeros</span> : null}
             </button>
           ) : null}
-          <div className={`relative flex items-center gap-2.5 ${sidebarOpen ? '' : 'flex-col justify-center px-0'}`}>
-            <ChristmasHollyBell size={22} className="absolute -top-4 -right-1 z-10" />
+          <div className={`relative overflow-visible flex items-center gap-2.5 ${sidebarOpen ? '' : 'flex-col justify-center px-0'}`}>
+            <ChristmasHollyBell size={28} className="absolute -top-4 -right-1 z-10" />
             {!isLocalCashier && user?.photoURL ? (
               <img
                 src={user.photoURL}
@@ -656,7 +656,7 @@ export default function Layout() {
                   <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h10" />
                 </svg>
               </button>
-              <div className="logo-container relative shrink-0">
+              <div className="xmas-logo-wrap logo-container relative overflow-visible shrink-0">
                 <img
                   src={businessLogo}
                   alt={businessLogoAlt}
