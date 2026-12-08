@@ -35,11 +35,18 @@ function orderCode(saleNumber, saleId) {
   return '#—';
 }
 
+function isGenericPresentation(value) {
+  const normalized = String(value || '').trim().toLowerCase();
+  return normalized === 'plato' || normalized === 'unidad';
+}
+
 function itemDisplayName(item) {
-  const rawName = String(item.productName || item.name || 'Producto').trim();
-  const pres = String(item.presentation || item.presLabel || '').trim();
-  if (!pres) return rawName;
-  const suffix = ` · ${pres}`;
+  let rawName = String(item.productName || item.name || 'Producto').trim();
+  const rawPres = String(item.presentation || item.presLabel || '').trim();
+  if (!rawPres || isGenericPresentation(rawPres)) {
+    return rawName.replace(/\s*·\s*(plato|unidad)$/i, '').trim();
+  }
+  const suffix = ` · ${rawPres}`;
   return rawName.endsWith(suffix) ? rawName : `${rawName}${suffix}`;
 }
 

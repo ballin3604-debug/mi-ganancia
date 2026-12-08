@@ -192,4 +192,45 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
     expect(jobs[0].printer).toBe('COCINA-80');
     expect(jobs[0].mode).toBe('raw');
   });
+
+  it('omite Plato y Unidad en el ticket de caja y usa guion ASCII en la hora del ticket de cocina', () => {
+    const sale = {
+      id: 'sale-55',
+      total: 47,
+      clientName: 'Mesa · Sala Comedor — Luis',
+      clientNit: '0',
+      sellerName: 'Alan',
+      paymentMethod: 'cash',
+      restaurantMode: true,
+      date: new Date('2026-12-07T20:15:00'),
+    };
+    const items = [
+      { quantity: 1, productName: 'AMERICANA', presentation: 'Plato', price: 37, subtotal: 37 },
+      { quantity: 1, productName: 'COCA COLA MINI', presentation: 'Unidad', price: 10, subtotal: 10 },
+      { quantity: 1, productName: 'ALITAS', presentation: '12 PIEZAS', price: 70, subtotal: 70 },
+    ];
+
+    const customerLines = buildCustomerTicket({
+      business: { name: 'FOO BAR' },
+      settings: {},
+      sale,
+      items,
+      saleNumber: 55,
+    });
+    const customerTexts = customerLines.map((l) => l.text || `${l.left || ''}${l.right || ''}`);
+    expect(customerTexts.some((t) => t.includes('1 x AMERICANA') && !t.includes('Plato'))).toBe(true);
+    expect(customerTexts.some((t) => t.includes('1 x COCA COLA MINI') && !t.includes('Unidad'))).toBe(true);
+    expect(customerTexts.some((t) => t.includes('ALITAS - 12 PIEZAS'))).toBe(true);
+
+    const kitchenLines = buildKitchenTicket({
+      business: { name: 'FOO BAR' },
+      sale,
+      items,
+      saleNumber: 55,
+    });
+    const orderMetaLine = kitchenLines.find((l) => String(l.text || '').includes('Pedido #0055'));
+    expect(orderMetaLine).toBeTruthy();
+    expect(orderMetaLine.text).toContain('Pedido #0055 - ');
+    expect(orderMetaLine.text).not.toContain('·');
+  });
 });

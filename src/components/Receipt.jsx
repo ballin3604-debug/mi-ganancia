@@ -287,11 +287,12 @@ function buildThermalHtml(ctx) {
   ${items.map((item) => {
     const qty = Number(item.quantity || 0);
     const unitLabel = isPurchase ? 'C.U.' : 'P.U.';
+    const displayName = String(item.productName || 'Producto').replace(/\s*·\s*(plato|unidad)$/i, '').trim();
     return `
     <div class="table-row">
       <span class="col-qty">${escapeHtml(item.quantity)}</span>
       <span class="col-desc">
-        ${escapeHtml(item.productName)}
+        ${escapeHtml(displayName)}
         ${qty > 1 ? `<br/><span style="font-size:10px;color:#000;font-weight:600;">${escapeHtml(qty)} x ${Number(item.price).toFixed(2)} (${unitLabel})</span>` : ''}
       </span>
       <span class="col-subtotal">${Number(item.subtotal).toFixed(2)}</span>

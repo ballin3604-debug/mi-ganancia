@@ -24,15 +24,33 @@ function normalizeDate(value) {
   return Number.isNaN(date.getTime()) ? new Date() : date;
 }
 
+function isGenericPresentation(value) {
+  const normalized = String(value || '').trim().toLowerCase();
+  return normalized === 'plato' || normalized === 'unidad';
+}
+
+function cleanProductName(rawName, presentation) {
+  let name = String(rawName || 'Producto').trim();
+  const pres = String(presentation || '').trim();
+  if (isGenericPresentation(pres)) {
+    name = name.replace(/\s*·\s*(plato|unidad)$/i, '').trim();
+  } else if (!pres) {
+    name = name.replace(/\s*·\s*(plato|unidad)$/i, '').trim();
+  }
+  return name;
+}
+
 function normalizeItems(items) {
   return (Array.isArray(items) ? items : []).map((item) => {
     const quantity = Number(item.quantity ?? 0);
     const price = Number(item.price ?? 0);
+    const rawPres = String(item.presentation || item.presLabel || '').trim();
+    const presentation = isGenericPresentation(rawPres) ? '' : rawPres;
     return {
       quantity,
-      name: item.productName || item.name || 'Producto',
+      name: cleanProductName(item.productName || item.name || 'Producto', rawPres),
       brand: item.productBrand || item.brand || '',
-      presentation: item.presentation || item.presLabel || '',
+      presentation,
       price,
       subtotal: Number(item.subtotal ?? (price * quantity)),
     };
@@ -128,7 +146,8 @@ export function buildCustomerTicket({
   lines.push({ type: 'divider' });
 
   cleanItems.forEach((item) => {
-    const name = `${item.name}${item.presentation ? ` · ${item.presentation}` : ''}`;
+    const suffix = item.presentation && !item.name.endsWith(item.presentation) ? ` - ${item.presentation}` : '';
+    const name = `${item.name}${suffix}`;
     if (Number(item.quantity) > 1) {
       lines.push({ type: 'text', text: `${item.quantity} x ${name}`, bold: true });
       lines.push({
@@ -242,7 +261,7 @@ export function buildKitchenTicket({
   lines.push({ type: 'feed', lines: 1 });
   lines.push({
     type: 'text',
-    text: `Pedido ${order} · ${date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}`,
+    text: `Pedido ${order} - ${date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}`,
     align: 'center',
   });
 
