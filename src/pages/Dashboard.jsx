@@ -495,6 +495,7 @@ export default function Dashboard() {
         productName: it.presentation ? `${it.productName} · ${it.presentation}` : it.productName,
       }));
       const agentConfig = getPrintAgentConfig();
+      let skipKitchenInBrowser = false;
       if (agentConfig.enabled) {
         const result = await printSaleTickets({
           business,
@@ -518,7 +519,8 @@ export default function Dashboard() {
           items: printItems,
           saleNumber,
         });
-        if (result.ok) return;
+        if (result.ok && !result.printCustomerInBrowser) return;
+        if (result.printCustomerInBrowser) skipKitchenInBrowser = true;
       }
       printReceipt({
         business,
@@ -539,6 +541,7 @@ export default function Dashboard() {
         montoQR: sale.montoQR,
         restaurantMode: isRestaurantMode,
         isReprint: true,
+        includeKitchen: !skipKitchenInBrowser,
         defaultFormat: sectorConfig?.defaultReceiptFormat,
         formatCategory: tipoNegocio,
       });

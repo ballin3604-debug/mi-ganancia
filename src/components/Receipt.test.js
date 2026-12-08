@@ -152,5 +152,10 @@ describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
     expect(restaurantCaja).toContain('Descuento:');
     expect(restaurantCaja).toContain('- Bs 2.00');
     expect(restaurantCaja).toContain('Total: Bs 18.00 · Efectivo');
+
+    const onlyCashier = buildReceiptHtml({ ...base, restaurantMode: true, includeKitchen: false }).html;
+    expect(onlyCashier).toContain('Total: Bs 18.00 · Efectivo');
+    expect(onlyCashier).not.toContain('class="kitchen-sheet"');
+    expect(onlyCashier).not.toContain('<div class="cut-separator">');
   });
 });

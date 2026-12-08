@@ -53,7 +53,7 @@ function StatusBadge({ status, count }) {
   );
 }
 
-export function PrintAgentCard({ businessName }) {
+export function PrintAgentCard({ businessName, settings }) {
   const [config, setConfig] = useState(() => getPrintAgentConfig());
   const [status, setStatus] = useState('idle');
   const [printers, setPrinters] = useState([]);
@@ -95,7 +95,7 @@ export function PrintAgentCard({ businessName }) {
     setTesting(true);
     setTestState({ tone: 'info', text: 'Enviando ticket de prueba…' });
     try {
-      const result = await printTestTickets({ businessName: businessName || 'Mi Ganancia' });
+      const result = await printTestTickets({ businessName: businessName || 'Mi Ganancia', settings });
       if (result.ok) {
         setTestState({ tone: 'success', text: 'Ticket de prueba enviado. Revisá las impresoras.' });
       } else {
@@ -253,21 +253,57 @@ export function PrintAgentCard({ businessName }) {
             </button>
 
             {showAdvanced && (
-              <div className="space-y-2 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]/40 p-3">
-                <label className="block text-[11px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
-                  Modo de impresión
-                </label>
-                <select
-                  value={config.mode}
-                  onChange={(e) => update({ mode: e.target.value })}
-                  className={inputCls}
-                >
-                  <option value="raw">Raw ESC/POS (recomendado)</option>
-                  <option value="driver">Driver de Windows</option>
-                </select>
-                <p className="text-[11px] font-medium leading-snug text-[var(--mg-text-muted)]">
-                  Si el ticket sale en blanco, con basura o no corta, probá el modo Driver.
-                </p>
+              <div className="space-y-3 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]/40 p-3">
+                <div>
+                  <label className="mb-1 block text-[11px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
+                    Formato del ticket de caja / cliente
+                  </label>
+                  <select
+                    value={config.customerStyle}
+                    onChange={(e) => update({ customerStyle: e.target.value })}
+                    className={inputCls}
+                  >
+                    <option value="graphic">Diseño gráfico con logo y tabla (recomendado)</option>
+                    <option value="raw">Texto RAW ESC/POS clásico</option>
+                    <option value="browser">Impresión del navegador solo para caja</option>
+                  </select>
+                  <p className="mt-1 text-[11px] font-medium leading-snug text-[var(--mg-text-muted)]">
+                    Caja imprime con el diseño completo y logo; cocina se mantiene en RAW ESC/POS.
+                  </p>
+                </div>
+
+                {config.customerStyle !== 'browser' && (
+                  <div>
+                    <label className="mb-1 block text-[11px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
+                      Modo impresora de caja
+                    </label>
+                    <select
+                      value={config.customerMode}
+                      onChange={(e) => update({ customerMode: e.target.value })}
+                      className={inputCls}
+                    >
+                      <option value="raw">Raw ESC/POS (recomendado)</option>
+                      <option value="driver">Driver de Windows</option>
+                    </select>
+                  </div>
+                )}
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
+                    Modo impresora de cocina
+                  </label>
+                  <select
+                    value={config.kitchenMode}
+                    onChange={(e) => update({ kitchenMode: e.target.value })}
+                    className={inputCls}
+                  >
+                    <option value="raw">Raw ESC/POS (recomendado)</option>
+                    <option value="driver">Driver de Windows</option>
+                  </select>
+                  <p className="mt-1 text-[11px] font-medium leading-snug text-[var(--mg-text-muted)]">
+                    Si algún ticket sale en blanco, con basura o no corta, probá el modo Driver solo en esa impresora.
+                  </p>
+                </div>
               </div>
             )}
 

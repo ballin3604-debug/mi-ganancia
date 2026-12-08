@@ -115,4 +115,81 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
     expect(jobs[1].lines.some((l) => l.text === 'Lucía' && l.align === 'center' && l.big === true)).toBe(true);
     expect(customerTexts.some((t) => t.includes('CI/NIT:'))).toBe(false);
   });
+
+  it('usa imagen gráfica en caja cuando se provee override y mantiene cocina en RAW ESC/POS', () => {
+    const graphicLines = [{ type: 'image', data: 'data:image/png;base64,TICKET_CAJA', width: 576 }];
+    const jobs = buildSalePrintJobs({
+      business: { name: 'FOO BAR' },
+      settings: {},
+      sale: {
+        id: 'sale-40',
+        total: 155,
+        clientName: 'Mesa · Sala Comedor — german yuco chuviru',
+        clientNit: '8086606-1s',
+        sellerName: 'Alan Rodriguez',
+        paymentMethod: 'cash',
+        restaurantMode: true,
+        date: new Date('2026-12-07T19:45:00'),
+      },
+      items: [{ quantity: 1, productName: 'ALITAS CRSPY', presentation: '12 PIEZAS', price: 60, subtotal: 60 }],
+      saleNumber: 40,
+      config: {
+        printCustomer: true,
+        printKitchen: true,
+        customerPrinter: 'POS-80',
+        kitchenPrinter: 'COCINA-80',
+        paperWidth: 80,
+        customerStyle: 'graphic',
+        customerMode: 'driver',
+        kitchenMode: 'raw',
+      },
+      customerLinesOverride: graphicLines,
+    });
+
+    expect(jobs).toHaveLength(2);
+    expect(jobs[0]).toMatchObject({
+      printer: 'POS-80',
+      mode: 'driver',
+      paperWidth: 80,
+      lines: graphicLines,
+    });
+    expect(jobs[1]).toMatchObject({
+      printer: 'COCINA-80',
+      mode: 'raw',
+      paperWidth: 80,
+    });
+    expect(jobs[1].lines.some((l) => l.text === '1 x ALITAS CRSPY' && l.big === true)).toBe(true);
+  });
+
+  it('en modo navegador para caja envía solo cocina al agente en RAW', () => {
+    const jobs = buildSalePrintJobs({
+      business: { name: 'FOO BAR' },
+      settings: {},
+      sale: {
+        id: 'sale-41',
+        total: 40,
+        clientName: 'Mesa · Sala Comedor — Ana',
+        clientNit: '0',
+        sellerName: 'Alan',
+        paymentMethod: 'cash',
+        restaurantMode: true,
+        date: new Date('2026-12-07T19:50:00'),
+      },
+      items: [{ quantity: 1, productName: 'AMERICANA', price: 40, subtotal: 40 }],
+      saleNumber: 41,
+      config: {
+        printCustomer: true,
+        printKitchen: true,
+        customerPrinter: 'POS-80',
+        kitchenPrinter: 'COCINA-80',
+        paperWidth: 80,
+        customerStyle: 'browser',
+        kitchenMode: 'raw',
+      },
+    });
+
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].printer).toBe('COCINA-80');
+    expect(jobs[0].mode).toBe('raw');
+  });
 });

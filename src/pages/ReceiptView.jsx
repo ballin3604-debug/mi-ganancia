@@ -154,6 +154,7 @@ export default function ReceiptView() {
       productName: it.presentation ? `${it.productName} · ${it.presentation}` : it.productName,
     }));
     const agentConfig = getPrintAgentConfig();
+    let skipKitchenInBrowser = false;
     if (agentConfig.enabled) {
       const result = await printSaleTickets({
         business,
@@ -177,7 +178,8 @@ export default function ReceiptView() {
         items: printItems,
         saleNumber: resolvedNumber,
       });
-      if (result.ok) return;
+      if (result.ok && !result.printCustomerInBrowser) return;
+      if (result.printCustomerInBrowser) skipKitchenInBrowser = true;
     }
     printReceipt({
       business: { name: bizName },
@@ -208,6 +210,7 @@ export default function ReceiptView() {
       montoQR: sale.montoQR,
       restaurantMode: isRestaurantReceipt,
       isReprint: true,
+      includeKitchen: !skipKitchenInBrowser,
       defaultFormat: sectorConfig?.defaultReceiptFormat,
       formatCategory: tipoNegocio,
     });

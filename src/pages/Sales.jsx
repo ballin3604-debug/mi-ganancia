@@ -1888,6 +1888,7 @@ export default function Sales() {
       productName: it.presentation ? `${it.productName} · ${it.presentation}` : it.productName,
     }));
     const agentConfig = getPrintAgentConfig();
+    let skipKitchenInBrowser = false;
     if (agentConfig.enabled) {
       const result = await printSaleTickets({
         business,
@@ -1911,7 +1912,8 @@ export default function Sales() {
         items: printItems,
         saleNumber,
       });
-      if (result.ok) return;
+      if (result.ok && !result.printCustomerInBrowser) return;
+      if (result.printCustomerInBrowser) skipKitchenInBrowser = true;
     }
     printReceipt({
       business: { name: business?.name || settings?.businessName || 'Mi Negocio' },
@@ -1942,6 +1944,7 @@ export default function Sales() {
       montoQR: sale.montoQR,
       restaurantMode: isRestaurantMode,
       isReprint: true,
+      includeKitchen: !skipKitchenInBrowser,
       defaultFormat: sectorConfig?.defaultReceiptFormat,
       formatCategory: tipoNegocio,
     });
@@ -2478,6 +2481,39 @@ export default function Sales() {
           items: printItems,
           saleNumber,
         }).then((result) => {
+          if (result.printCustomerInBrowser) {
+            setPrintNotice({
+              tone: result.ok ? 'success' : 'error',
+              text: result.ok
+                ? 'Cocina enviada por agente. Abriendo recibo de caja…'
+                : (result.error || 'No se pudo enviar a cocina. Abriendo recibo de caja…'),
+            });
+            printReceipt({
+              business,
+              settings,
+              saleId,
+              saleNumber,
+              items: printItems.map((it) => ({
+                ...it,
+                productName: it.presentation ? `${it.productName} · ${it.presentation}` : it.productName,
+              })),
+              total,
+              discount: discountTotal,
+              date: new Date(),
+              clientName: finalClientName,
+              clientNit: finalClientNit,
+              sellerName: sellerName || user.displayName || '',
+              paymentMethod,
+              montoRecibido: saleDetails.montoRecibido,
+              cambio: saleDetails.cambio,
+              montoEfectivo: saleDetails.montoEfectivo,
+              montoQR: saleDetails.montoQR,
+              includeKitchen: false,
+              ...receiptDefaults,
+              ...(!isWholesaleSector ? { format: 'thermal' } : {}),
+            });
+            return;
+          }
           if (result.ok) {
             setPrintNotice({ tone: 'success', text: 'Tickets enviados a caja y cocina.' });
           } else {
@@ -2671,6 +2707,7 @@ export default function Sales() {
       subtotal: Number(it.netSubtotal ?? it.unitPrice * it.quantity),
     }));
     const agentConfig = getPrintAgentConfig();
+    let skipKitchenInBrowser = false;
     if (agentConfig.enabled) {
       setPrintNotice({ tone: 'info', text: 'Enviando tickets a caja y cocina…' });
       const result = await printSaleTickets({
@@ -2694,14 +2731,24 @@ export default function Sales() {
         items: printItems,
         saleNumber: showSuccessModal.saleNumber,
       });
-      if (result.ok) {
+      if (result.ok && !result.printCustomerInBrowser) {
         setPrintNotice({ tone: 'success', text: 'Tickets enviados a caja y cocina.' });
         return;
       }
-      setPrintNotice({
-        tone: 'error',
-        text: result.error || 'No se pudo imprimir con el agente. Abriendo la impresión del navegador…',
-      });
+      if (result.printCustomerInBrowser) {
+        skipKitchenInBrowser = true;
+        setPrintNotice({
+          tone: result.ok ? 'success' : 'error',
+          text: result.ok
+            ? 'Cocina enviada por agente. Abriendo recibo de caja…'
+            : (result.error || 'No se pudo enviar a cocina. Abriendo recibo de caja…'),
+        });
+      } else {
+        setPrintNotice({
+          tone: 'error',
+          text: result.error || 'No se pudo imprimir con el agente. Abriendo la impresión del navegador…',
+        });
+      }
     }
     printReceipt({
       business,
@@ -2723,6 +2770,7 @@ export default function Sales() {
       cambio: showSuccessModal.cambio,
       montoEfectivo: showSuccessModal.montoEfectivo,
       montoQR: showSuccessModal.montoQR,
+      includeKitchen: !skipKitchenInBrowser,
       ...receiptDefaults,
       ...(!isWholesaleSector ? { format: 'thermal' } : {}),
     });

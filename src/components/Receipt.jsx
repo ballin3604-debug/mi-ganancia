@@ -111,7 +111,7 @@ function buildThermalHtml(ctx) {
     business, settings, isPurchase, items, total, receiptNum, day, month, year, time,
     clientName, clientNit, sellerName, supplier, payLabel,
     montoRecibido, cambio, cleanExtraRows, productsSubtotal, orderNumber,
-    isRestaurant, montoEfectivo, montoQR, paymentMethod, isReprint, discount = 0,
+    isRestaurant, montoEfectivo, montoQR, paymentMethod, isReprint, discount = 0, includeKitchen = true,
   } = ctx;
   const legalName = settings?.legal_name || settings?.legalName || '';
   const bizNit = settings?.nit || '';
@@ -375,7 +375,7 @@ function buildThermalHtml(ctx) {
     <p class="thanks">${escapeHtml(footerMsg)}</p>
     <p>Desarrollado por Mi Ganancia</p>
   </div>
-  ${!isPurchase && isRestaurant ? buildKitchenHtmlSection({
+  ${!isPurchase && isRestaurant && includeKitchen ? buildKitchenHtmlSection({
     items, receiptNum, orderNumber, day, month, year, time,
     clientName,
   }) : ''}
@@ -795,6 +795,7 @@ export function buildReceiptHtml({
   montoQR,
   restaurantMode,
   isReprint = false,
+  includeKitchen = true,
   supplier,
   extraCostRows,
   discount = 0,
@@ -829,6 +830,7 @@ export function buildReceiptHtml({
     payLabel, isFiado: paymentMethod === 'fiado', orderNumber,
     montoRecibido, cambio, cleanExtraRows, productsSubtotal,
     isRestaurant, montoEfectivo, montoQR, paymentMethod, isReprint: !!isReprint,
+    includeKitchen: includeKitchen !== false,
     discount: Math.max(0, Number(discount) || 0),
   };
 

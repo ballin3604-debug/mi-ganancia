@@ -827,7 +827,7 @@ export default function Settings() {
             title="Impresión automática"
             description="Dos impresoras térmicas: caja y cocina con el mismo pedido."
           >
-            <PrintAgentCard businessName={business?.name || ''} />
+            <PrintAgentCard businessName={business?.name || ''} settings={settings} />
           </SectionCard>
         )}
 

@@ -1,6 +1,7 @@
 import { amountToWords } from './numberToWords';
 import { isRestaurantSettings, restaurantTotalLine } from './receiptTotals';
 import { parseOrderService } from './orderService';
+import { resolveReceiptHeaderBrand } from './receiptBranding';
 
 const PAY_LABELS = {
   qr: 'QR / Transferencia',
@@ -76,11 +77,19 @@ export function buildCustomerTicket({
   const sellerName = sale?.sellerName || '';
   const isRestaurant = !!sale?.restaurantMode || isRestaurantSettings(settings);
 
+  const brand = resolveReceiptHeaderBrand({ businessName: bizName, logoData: logo });
+
   const lines = [];
-  if (logo) {
-    lines.push({ type: 'image', data: logo, width: 120 });
+  if (brand.bannerData) {
+    lines.push({ type: 'image', data: brand.bannerData, width: 320 });
+  } else {
+    if (brand.logoData) {
+      lines.push({ type: 'image', data: brand.logoData, width: 120 });
+    }
+    if (!brand.hideBusinessName) {
+      lines.push({ type: 'text', text: bizName, align: 'center', bold: true, big: true });
+    }
   }
-  lines.push({ type: 'text', text: bizName, align: 'center', bold: true, big: true });
   if (slogan) lines.push({ type: 'text', text: `"${slogan}"`, align: 'center' });
   if (legalName) lines.push({ type: 'text', text: legalName, align: 'center' });
   if (nit) lines.push({ type: 'text', text: `NIT: ${nit}`, align: 'center' });
@@ -268,8 +277,15 @@ export function buildTestTicket({ role, businessName }) {
   return lines;
 }
 
-function jobFor({ printer, lines, config }) {
-  const mode = config?.mode === 'driver' ? 'driver' : 'raw';
+function resolveJobMode(config, role) {
+  const roleMode = role === 'kitchen'
+    ? (config?.kitchenMode || config?.mode)
+    : (config?.customerMode || config?.mode);
+  return roleMode === 'driver' ? 'driver' : 'raw';
+}
+
+function jobFor({ printer, lines, config, role = 'customer' }) {
+  const mode = resolveJobMode(config, role);
   const wide = config?.paperWidth === 80;
   return {
     printer,
@@ -280,11 +296,22 @@ function jobFor({ printer, lines, config }) {
   };
 }
 
-export function buildSalePrintJobs({ business, settings, sale, items, saleNumber, config }) {
-  const customerEnabled = !!(config?.printCustomer && config?.customerPrinter);
+export function buildSalePrintJobs({
+  business,
+  settings,
+  sale,
+  items,
+  saleNumber,
+  config,
+  customerLinesOverride,
+}) {
+  const customerViaBrowser = config?.customerStyle === 'browser';
+  const customerEnabled = !customerViaBrowser && !!(config?.printCustomer && config?.customerPrinter);
   const kitchenEnabled = !!(config?.printKitchen && config?.kitchenPrinter);
   const customerLines = customerEnabled
-    ? buildCustomerTicket({ business, settings, sale, items, saleNumber })
+    ? (Array.isArray(customerLinesOverride) && customerLinesOverride.length > 0
+      ? customerLinesOverride
+      : buildCustomerTicket({ business, settings, sale, items, saleNumber }))
     : [];
   const kitchenLines = kitchenEnabled
     ? buildKitchenTicket({ business, sale, items, saleNumber, paperWidth: config?.paperWidth })
@@ -292,21 +319,26 @@ export function buildSalePrintJobs({ business, settings, sale, items, saleNumber
 
   const jobs = [];
   if (customerEnabled) {
-    jobs.push(jobFor({ printer: config.customerPrinter, lines: customerLines, config }));
+    jobs.push(jobFor({ printer: config.customerPrinter, lines: customerLines, config, role: 'customer' }));
   }
   if (kitchenEnabled) {
-    jobs.push(jobFor({ printer: config.kitchenPrinter, lines: kitchenLines, config }));
+    jobs.push(jobFor({ printer: config.kitchenPrinter, lines: kitchenLines, config, role: 'kitchen' }));
   }
   return jobs;
 }
 
-export function buildTestPrintJobs({ businessName, config }) {
+export function buildTestPrintJobs({ businessName, config, customerLinesOverride }) {
   const jobs = [];
-  if (config?.customerPrinter) {
+  const customerViaBrowser = config?.customerStyle === 'browser';
+  if (!customerViaBrowser && config?.customerPrinter) {
+    const lines = Array.isArray(customerLinesOverride) && customerLinesOverride.length > 0
+      ? customerLinesOverride
+      : buildTestTicket({ role: 'customer', businessName });
     jobs.push(jobFor({
       printer: config.customerPrinter,
-      lines: buildTestTicket({ role: 'customer', businessName }),
+      lines,
       config,
+      role: 'customer',
     }));
   }
   if (config?.printKitchen && config?.kitchenPrinter) {
@@ -314,6 +346,7 @@ export function buildTestPrintJobs({ businessName, config }) {
       printer: config.kitchenPrinter,
       lines: buildTestTicket({ role: 'kitchen', businessName }),
       config,
+      role: 'kitchen',
     }));
   }
   return jobs;

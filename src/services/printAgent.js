@@ -1,4 +1,5 @@
 import { buildSalePrintJobs, buildTestPrintJobs } from '../utils/printTickets';
+import { renderCustomerTicketImageLines } from '../utils/customerTicketImage';
 import { resolveImageDataUrlForPrint } from './mediaStorage';
 
 const AGENT_URL = 'http://127.0.0.1:17800';
@@ -13,12 +14,25 @@ export const PRINT_AGENT_DEFAULTS = {
   printKitchen: true,
   paperWidth: 58,
   mode: 'raw',
+  customerStyle: 'graphic',
+  customerMode: 'raw',
+  kitchenMode: 'raw',
 };
 
 function normalizeConfig(value) {
-  const config = { ...PRINT_AGENT_DEFAULTS, ...(value && typeof value === 'object' ? value : {}) };
+  const raw = value && typeof value === 'object' ? value : {};
+  const config = { ...PRINT_AGENT_DEFAULTS, ...raw };
   config.paperWidth = config.paperWidth === 80 ? 80 : 58;
   config.mode = config.mode === 'driver' ? 'driver' : 'raw';
+  config.customerStyle = ['graphic', 'raw', 'browser'].includes(config.customerStyle)
+    ? config.customerStyle
+    : 'graphic';
+  config.customerMode = raw.customerMode === 'driver'
+    ? 'driver'
+    : (raw.customerMode === 'raw' ? 'raw' : config.mode);
+  config.kitchenMode = raw.kitchenMode === 'driver'
+    ? 'driver'
+    : (raw.kitchenMode === 'raw' ? 'raw' : config.mode);
   config.enabled = !!config.enabled;
   config.autoPrint = !!config.autoPrint;
   config.printCustomer = !!config.printCustomer;
@@ -147,7 +161,41 @@ export async function printSaleTickets({ business, settings, sale, items, saleNu
   if (!config.enabled) {
     return { ok: false, skipped: true, error: 'La impresión automática está desactivada.' };
   }
-  const jobs = buildSalePrintJobs({ business, settings, sale, items, saleNumber, config });
+
+  let customerLinesOverride = null;
+  if (config.customerStyle === 'graphic' && config.printCustomer && config.customerPrinter) {
+    try {
+      customerLinesOverride = await renderCustomerTicketImageLines({
+        business,
+        settings,
+        sale,
+        items,
+        saleNumber,
+        paperWidth: config.paperWidth,
+      });
+    } catch {
+      customerLinesOverride = null;
+    }
+  }
+
+  const jobs = buildSalePrintJobs({
+    business,
+    settings,
+    sale,
+    items,
+    saleNumber,
+    config,
+    customerLinesOverride,
+  });
+
+  if (config.customerStyle === 'browser') {
+    if (jobs.length === 0) {
+      return { ok: true, jobs: 0, printCustomerInBrowser: true };
+    }
+    const result = await sendPrintJobs(jobs);
+    return { ...result, jobs: jobs.length, printCustomerInBrowser: true };
+  }
+
   if (jobs.length === 0) {
     return { ok: false, skipped: true, error: 'No hay impresoras configuradas.' };
   }
@@ -155,9 +203,36 @@ export async function printSaleTickets({ business, settings, sale, items, saleNu
   return { ...result, jobs: jobs.length };
 }
 
-export async function printTestTickets({ businessName }) {
+export async function printTestTickets({ businessName, settings }) {
   const config = getPrintAgentConfig();
-  const jobs = buildTestPrintJobs({ businessName, config });
+  let customerLinesOverride = null;
+  if (config.customerStyle === 'graphic' && config.customerPrinter) {
+    try {
+      customerLinesOverride = await renderCustomerTicketImageLines({
+        business: { name: businessName || 'Mi Ganancia' },
+        settings: settings || {},
+        sale: {
+          id: 'TEST-0001',
+          total: 60,
+          date: new Date(),
+          clientName: 'Mesa · Sala Comedor — Cliente Prueba',
+          clientNit: '0',
+          sellerName: 'Caja',
+          paymentMethod: 'cash',
+          restaurantMode: true,
+          isReprint: true,
+        },
+        items: [
+          { quantity: 1, productName: 'PEDIDO DE PRUEBA', presentation: 'Plato', price: 60, subtotal: 60 },
+        ],
+        saleNumber: 1,
+        paperWidth: config.paperWidth,
+      });
+    } catch {
+      customerLinesOverride = null;
+    }
+  }
+  const jobs = buildTestPrintJobs({ businessName, config, customerLinesOverride });
   if (jobs.length === 0) {
     return { ok: false, skipped: true, error: 'Configurá al menos una impresora.' };
   }
