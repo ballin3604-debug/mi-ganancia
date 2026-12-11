@@ -36,11 +36,15 @@
         background: #FAFAFA;
         color-scheme: light;
       }
+      html[data-theme="navidad"], html[data-theme="navidad"] body, html[data-theme="navidad"] #root {
+        background: #0B1A14;
+        color-scheme: dark;
+      }
     </style>
     <script>
       (function () {
         try {
-          var themeColors = { blackgold: '#0A0908', gourmet: '#0E0E0E', yuzen: '#070B19', pastel: '#FAFAFA' };
+          var themeColors = { blackgold: '#0A0908', gourmet: '#0E0E0E', yuzen: '#070B19', pastel: '#FAFAFA', navidad: '#0B1A14' };
           var stored = localStorage.getItem('mg-theme');
           if (stored && themeColors[stored]) {
             document.documentElement.setAttribute('data-theme', stored);

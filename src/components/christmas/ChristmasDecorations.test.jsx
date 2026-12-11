@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { ThemeProvider, useChristmasMode } from '../../context/ThemeContext';
@@ -39,9 +39,15 @@ function ChristmasHarness() {
 
 describe('Modo Navideño', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 15, 12, 0, 0));
     window.localStorage.clear();
     document.documentElement.classList.remove('modo-navidad');
     document.body.classList.remove('modo-navidad');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('se activa por defecto, aplica la clase .modo-navidad y permite apagarlo persistiendo en localStorage', () => {

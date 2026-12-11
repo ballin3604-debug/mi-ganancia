@@ -1,13 +1,19 @@
 export const CHRISTMAS_STORAGE_KEY = 'mg_christmas_mode';
-export const DEFAULT_CHRISTMAS_MODE = true;
+export const DEFAULT_CHRISTMAS_MODE = isChristmasSeason();
+
+export function isChristmasSeason(date = new Date()) {
+  const month = date.getMonth();
+  const day = date.getDate();
+  return month === 11 || (month === 0 && day <= 6);
+}
 
 export function readStoredChristmasMode() {
   try {
     const raw = window.localStorage.getItem(CHRISTMAS_STORAGE_KEY);
-    if (raw === null) return DEFAULT_CHRISTMAS_MODE;
+    if (raw === null) return isChristmasSeason();
     return raw === '1' || raw === 'true';
   } catch {
-    return DEFAULT_CHRISTMAS_MODE;
+    return isChristmasSeason();
   }
 }
 

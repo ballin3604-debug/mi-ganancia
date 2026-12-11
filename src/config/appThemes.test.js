@@ -3,9 +3,11 @@ import {
   APP_THEMES,
   BLACKGOLD_THEME_ID,
   DEFAULT_THEME_ID,
+  NAVIDAD_THEME_ID,
   getThemeMeta,
   applyThemeToDocument,
 } from './appThemes';
+import { isChristmasSeason } from './christmasMode';
 
 // jsdom no carga index.html: replicamos la etiqueta meta del navegador.
 function ensureThemeColorMeta() {
@@ -46,5 +48,27 @@ describe('appThemes', () => {
 
   it('vuelve al tema clásico si el id guardado no es válido', () => {
     expect(getThemeMeta('no-existe').id).toBe(DEFAULT_THEME_ID);
+  });
+
+  it('define el tema Navidad como tema oscuro de temporada', () => {
+    const theme = getThemeMeta(NAVIDAD_THEME_ID);
+
+    expect(theme.id).toBe('navidad');
+    expect(theme.dark).toBe(true);
+    expect(theme.seasonal).toBe(true);
+    expect(theme.themeColor).toBe('#0B1A14');
+
+    applyThemeToDocument('navidad');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('navidad');
+    expect(document.documentElement.style.colorScheme).toBe('dark');
+  });
+});
+
+describe('isChristmasSeason', () => {
+  it('solo es temporada entre el 1 de diciembre y el 6 de enero', () => {
+    expect(isChristmasSeason(new Date(2026, 11, 1))).toBe(true);
+    expect(isChristmasSeason(new Date(2027, 0, 6))).toBe(true);
+    expect(isChristmasSeason(new Date(2027, 0, 7))).toBe(false);
+    expect(isChristmasSeason(new Date(2026, 10, 30))).toBe(false);
   });
 });

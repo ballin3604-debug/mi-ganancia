@@ -1,8 +1,17 @@
 :root {
   /* Color de texto/íconos sobre fondos --mg-brand (se sobreescribe por tema) */
   --mg-brand-contrast: #FFFFFF;
+  --mg-accent-contrast: #FFFFFF;
   /* Barra superior móvil */
   --mg-topbar: #F4F6FA;
+}
+
+[data-theme] .text-white[class*="bg-[var(--mg-accent)]"] {
+  color: var(--mg-accent-contrast);
+}
+
+[data-theme] .text-white[class*="bg-[var(--mg-brand)]"] {
+  color: var(--mg-brand-contrast);
 }
 
 [data-theme="gourmet"] {
@@ -47,13 +56,13 @@
   --mg-danger: #EF5350;
   --mg-danger-bg: rgba(239, 83, 80, 0.14);
   --mg-danger-border: rgba(239, 83, 80, 0.38);
-  --mg-warning: #FF9800;
-  --mg-warning-hover: #FB8C00;
-  --mg-warning-bg: rgba(255, 152, 0, 0.14);
-  --mg-warning-border: rgba(255, 152, 0, 0.38);
-  --mg-warning-text: #FFB74D;
-  --mg-info: #FF9800;
-  --mg-info-bg: rgba(255, 152, 0, 0.14);
+  --mg-warning: #FACC15;
+  --mg-warning-hover: #EAB308;
+  --mg-warning-bg: rgba(250, 204, 21, 0.12);
+  --mg-warning-border: rgba(250, 204, 21, 0.36);
+  --mg-warning-text: #FDE047;
+  --mg-info: #60A5FA;
+  --mg-info-bg: rgba(96, 165, 250, 0.14);
   --mg-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
   --mg-shadow-md: 0 6px 18px rgba(0, 0, 0, 0.55);
   --mg-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.65);
@@ -125,6 +134,7 @@
   --mg-brand-border: rgba(212, 175, 55, 0.50);
   --mg-brand-text: #F0D878;
   --mg-brand-contrast: #211803;
+  --mg-accent-contrast: #211803;
   --mg-gold: #D4AF37;
   --mg-gold-hover: #B8952E;
   --mg-gold-bg: rgba(212, 175, 55, 0.16);
@@ -137,13 +147,13 @@
   --mg-danger: #EF5350;
   --mg-danger-bg: rgba(239, 83, 80, 0.14);
   --mg-danger-border: rgba(239, 83, 80, 0.38);
-  --mg-warning: #D4AF37;
-  --mg-warning-hover: #B8952E;
-  --mg-warning-bg: rgba(212, 175, 55, 0.16);
-  --mg-warning-border: rgba(212, 175, 55, 0.50);
-  --mg-warning-text: #F0D878;
-  --mg-info: #D4AF37;
-  --mg-info-bg: rgba(212, 175, 55, 0.14);
+  --mg-warning: #F2994A;
+  --mg-warning-hover: #E07F2C;
+  --mg-warning-bg: rgba(242, 153, 74, 0.14);
+  --mg-warning-border: rgba(242, 153, 74, 0.40);
+  --mg-warning-text: #F8B87A;
+  --mg-info: #7FB2E5;
+  --mg-info-bg: rgba(127, 178, 229, 0.14);
   --mg-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
   --mg-shadow-md: 0 6px 18px rgba(0, 0, 0, 0.55);
   --mg-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.65);
@@ -219,8 +229,8 @@
   --mg-border-focus: #0077FF;
   --mg-separator: #17223C;
   --mg-text-primary: #FFFFFF;
-  --mg-text-secondary: #8A99AD;
-  --mg-text-muted: #76869C;
+  --mg-text-secondary: #B4C0D3;
+  --mg-text-muted: #7F8DA3;
   --mg-text-faint: #3C4A66;
   --mg-accent: #0077FF;
   --mg-accent-hover: #0062D6;
@@ -398,4 +408,134 @@
 [data-theme="pastel"] .mg-splash__progress-fill {
   background: linear-gradient(90deg, #FFC0CB 0%, #FF69B4 55%, #E91E63 100%);
   box-shadow: none;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   NAVIDAD · Noche de pino, rojo cereza y oro
+   ───────────────────────────────────────────────────────────────────────── */
+
+[data-theme="navidad"] {
+  color-scheme: dark;
+  --mg-bg-base: #0B1A14;
+  --mg-topbar: #0B1A14;
+  --mg-bg-surface: #12241C;
+  --mg-bg-elevated: #172D23;
+  --mg-bg-input: #0E1F18;
+  --mg-bg-section: #1C3529;
+  --mg-border: #24402F;
+  --mg-border-hover: #33573F;
+  --mg-border-focus: #E6B84F;
+  --mg-separator: #1A3226;
+  --mg-text-primary: #F7F3EA;
+  --mg-text-secondary: #C5D1C8;
+  --mg-text-muted: #8FA597;
+  --mg-text-faint: #4A6355;
+  --mg-accent: #E6B84F;
+  --mg-accent-hover: #CFA03A;
+  --mg-accent-deep: #9C7424;
+  --mg-accent-mid: #F5D27A;
+  --mg-accent-bg: rgba(230, 184, 79, 0.14);
+  --mg-accent-bg-soft: rgba(230, 184, 79, 0.07);
+  --mg-accent-border: rgba(230, 184, 79, 0.45);
+  --mg-accent-text: #F2CB6B;
+  --mg-accent-contrast: #2A1C04;
+  --mg-brand: #C8102E;
+  --mg-brand-hover: #A50D25;
+  --mg-brand-deep: #7F0A1C;
+  --mg-brand-bg: rgba(200, 16, 46, 0.18);
+  --mg-brand-border: rgba(232, 72, 96, 0.45);
+  --mg-brand-text: #FF8A9A;
+  --mg-brand-contrast: #FFFFFF;
+  --mg-gold: #E6B84F;
+  --mg-gold-hover: #CFA03A;
+  --mg-gold-bg: rgba(230, 184, 79, 0.14);
+  --mg-gold-border: rgba(230, 184, 79, 0.42);
+  --mg-gold-text: #F2CB6B;
+  --mg-success: #34C77B;
+  --mg-success-bg: rgba(52, 199, 123, 0.14);
+  --mg-success-border: rgba(52, 199, 123, 0.38);
+  --mg-success-text: #6EE0A3;
+  --mg-danger: #FF6F61;
+  --mg-danger-bg: rgba(255, 111, 97, 0.14);
+  --mg-danger-border: rgba(255, 111, 97, 0.40);
+  --mg-warning: #FB923C;
+  --mg-warning-hover: #EA7A22;
+  --mg-warning-bg: rgba(251, 146, 60, 0.14);
+  --mg-warning-border: rgba(251, 146, 60, 0.40);
+  --mg-warning-text: #FDBA74;
+  --mg-info: #7DD3C0;
+  --mg-info-bg: rgba(125, 211, 192, 0.14);
+  --mg-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --mg-shadow-md: 0 6px 18px rgba(0, 0, 0, 0.5);
+  --mg-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.6);
+  --mg-checkout-bg: #12241C;
+  --mg-checkout-border: rgba(230, 184, 79, 0.45);
+  --mg-checkout-text: #F7F3EA;
+  --mg-checkout-muted: rgba(247, 243, 234, 0.58);
+  --mg-checkout-ghost-bg: #1C3529;
+  --mg-checkout-ghost-border: rgba(230, 184, 79, 0.45);
+  --mg-checkout-ghost-text: #F2CB6B;
+  --mg-checkout-cta-bg: linear-gradient(180deg, #E0263F 0%, #C8102E 55%, #A50D25 100%);
+  --mg-checkout-cta-text: #FFFFFF;
+}
+
+[data-theme="navidad"] body {
+  background:
+    radial-gradient(70% 45% at 100% 0%, rgba(200, 16, 46, 0.10) 0%, rgba(11, 26, 20, 0) 70%),
+    radial-gradient(60% 40% at 0% 100%, rgba(230, 184, 79, 0.06) 0%, rgba(11, 26, 20, 0) 70%),
+    var(--mg-bg-base);
+  background-attachment: fixed;
+}
+
+[data-theme="navidad"] #root {
+  background: transparent;
+}
+
+[data-theme="navidad"] [class*="bg-[var(--mg-brand)]"] {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.02) 50%,
+    rgba(60, 0, 10, 0.22) 100%
+  );
+}
+
+[data-theme="navidad"] .mg-orders-panel-edge::before {
+  background-image: repeating-linear-gradient(
+    135deg,
+    #C8102E 0 10px,
+    #F7F3EA 10px 20px
+  );
+  opacity: 0.9;
+}
+
+[data-theme="navidad"] ::-webkit-scrollbar-thumb {
+  background: rgba(230, 184, 79, 0.22);
+}
+
+[data-theme="navidad"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(230, 184, 79, 0.38);
+}
+
+[data-theme="navidad"] .mg-splash {
+  background:
+    radial-gradient(58% 46% at 50% 43%, rgba(200, 16, 46, 0.24) 0%, rgba(11, 26, 20, 0) 72%),
+    #0B1A14;
+}
+
+[data-theme="navidad"] .mg-splash__wordmark {
+  color: #F7F3EA;
+}
+
+[data-theme="navidad"] .mg-splash__status {
+  color: #8FA597;
+}
+
+[data-theme="navidad"] .mg-splash__progress {
+  background: rgba(230, 184, 79, 0.18);
+}
+
+[data-theme="navidad"] .mg-splash__progress-fill {
+  background: linear-gradient(90deg, #A50D25 0%, #C8102E 45%, #E6B84F 100%);
+  box-shadow: 0 0 10px rgba(230, 184, 79, 0.4);
 }

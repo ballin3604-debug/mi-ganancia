@@ -41,7 +41,13 @@ function ThemePreview({ theme }) {
 }
 
 export function ThemePicker({ bare = false }) {
-  const { themeId, setThemeId, themes } = useAppTheme();
+  const { themeId, setThemeId, themes, christmasMode, setChristmasMode } = useAppTheme();
+  const ordered = [...themes].sort((a, b) => Number(Boolean(b.seasonal)) - Number(Boolean(a.seasonal)));
+
+  const choose = (theme) => {
+    setThemeId(theme.id);
+    if (theme.seasonal && !christmasMode) setChristmasMode(true);
+  };
 
   return (
     <div
@@ -50,7 +56,7 @@ export function ThemePicker({ bare = false }) {
       aria-label="Tema del negocio"
     >
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {themes.map((theme) => {
+        {ordered.map((theme) => {
           const active = theme.id === themeId;
           return (
             <button
@@ -58,13 +64,18 @@ export function ThemePicker({ bare = false }) {
               type="button"
               role="radio"
               aria-checked={active}
-              onClick={() => setThemeId(theme.id)}
+              onClick={() => choose(theme)}
               className={`relative rounded-2xl border-2 p-3 text-left transition-all active:scale-[0.99] ${
                 active
                   ? 'border-[var(--mg-accent)] bg-[var(--mg-accent-bg)]'
                   : 'border-[var(--mg-border)] bg-[var(--mg-bg-surface)] hover:border-[var(--mg-border-hover)]'
               }`}
             >
+              {theme.seasonal && (
+                <span className="absolute -top-2.5 left-4 z-10 rounded-full border border-[#E6B84F]/60 bg-[#C8102E] px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white shadow-sm">
+                  🎄 Temporada
+                </span>
+              )}
               <ThemePreview theme={theme} />
               <span className="mt-2.5 flex items-start justify-between gap-2">
                 <span className="min-w-0">
@@ -77,7 +88,7 @@ export function ThemePicker({ bare = false }) {
                 </span>
                 <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-black ${
                   active
-                    ? 'border-[var(--mg-accent)] bg-[var(--mg-accent)] text-white'
+                    ? 'border-[var(--mg-accent)] bg-[var(--mg-accent)] text-[var(--mg-accent-contrast)]'
                     : 'border-[var(--mg-border-hover)] text-transparent'
                 }`}>
                   ✓
