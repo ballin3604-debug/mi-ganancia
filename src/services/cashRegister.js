@@ -4,7 +4,7 @@ import { buildOutboxOp, getLivePendingRecordIds, refreshOutboxState } from './sy
 import { formatShiftMoment, getShiftStatus, isShiftConfigured, normalizeShift } from '../utils/shifts';
 import { withTimeout } from '../utils/withTimeout';
 
-export const CASH_DENOMINATIONS = [200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1];
+export const CASH_DENOMINATIONS = [200, 100, 50, 20, 10, 5, 2, 1, 0.5];
 export const DEFAULT_MOBILE_OPENING_CASH = 0;
 
 const mobileCheckInLocks = new Map();
