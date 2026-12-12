@@ -82,6 +82,23 @@ const EMPTY_FORM = {
   licorExtraPresentations: [],
 };
 
+// Si "Otros" no existe en las categorías del negocio, el formulario mostraba
+// igual la primera opción del desplegable (ej. Bebidas) pero guardaba "Otros".
+// Elegimos una categoría real desde el inicio para que lo mostrado y lo
+// guardado sean siempre lo mismo.
+function pickDefaultCategory(categories) {
+  const list = (categories || []).filter((category) => String(category || '').trim());
+  if (list.length === 0) return 'Otros';
+  const byName = (name) => list.find((category) => String(category).toLowerCase() === name);
+  const otros = byName('otros');
+  if (otros) return otros;
+  const bebidas = byName('bebidas');
+  if (bebidas) return bebidas;
+  return list.find((category) => category !== 'Platos' && !isLicorPricingCategory(category))
+    || list.find((category) => category !== 'Platos')
+    || list[0];
+}
+
 const RECENT_PURCHASE_DAYS = 14;
 
 const DISH_SUBCATEGORIES = [
@@ -460,6 +477,19 @@ export default function Inventory() {
     });
   }, [showForm, usesLicorPricing, form.category]);
 
+  // Si las categorías todavía no habían cargado al abrir el formulario,
+  // corregimos el "Otros" genérico apenas llegan (solo producto nuevo: al
+  // editar se respeta la categoría guardada, aunque ya no esté en la lista).
+  useEffect(() => {
+    if (!showForm || editingProductId || form.isDish || !categories.length) return;
+    if (categories.includes(form.category) || form.category !== 'Otros') return;
+    setForm((current) => (
+      current.category === 'Otros'
+        ? { ...current, category: pickDefaultCategory(categories) }
+        : current
+    ));
+  }, [showForm, editingProductId, form.isDish, form.category, categories]);
+
   // Category Manager modal state
   const [showCatManager, setShowCatManager] = useState(() => searchParams.get('action') === 'categorias');
   const [newCatName, setNewCatName] = useState('');
@@ -749,6 +779,7 @@ export default function Inventory() {
     const nextForm = {
       ...EMPTY_FORM,
       ...prefill,
+      category: prefill.category || pickDefaultCategory(categories),
       sellPack: useLicor || isRestaurantMode ? false : !prefill.isDish,
       packLabel: prefill.packLabel || 'Paquete',
       unitLabel: prefill.unitLabel || (isRestaurantMode ? 'Unidad' : sectorConfig?.defaultUnit) || 'Unidad',
@@ -1272,6 +1303,15 @@ export default function Inventory() {
     const extras = categories.filter((cat) => String(cat || '').trim() && !LICOR_CATEGORIES.includes(cat));
     return [...LICOR_CATEGORIES, ...extras];
   }, [categories]);
+
+  // El desplegable siempre incluye la categoría actual del formulario. Si el
+  // producto trae una categoría que ya no existe en la lista, se muestra tal
+  // cual en vez de simular que está seleccionada otra.
+  const categoryOptions = useMemo(() => {
+    const current = String(form.category || '').trim();
+    if (!current || categories.includes(current)) return categories;
+    return [...categories, current];
+  }, [categories, form.category]);
 
   const categorySuggestions = useMemo(() => {
     const existing = new Set(categories.map((c) => String(c || '').toLowerCase()).filter(Boolean));
@@ -2063,7 +2103,7 @@ export default function Inventory() {
                         onChange={(e) => handleCategoryChange(e.target.value)}
                         className="mg-input text-xs font-bold"
                       >
-                        {categories.map((cat) => (
+                        {categoryOptions.map((cat) => (
                           <option key={cat} value={cat}>
                             {cat}
                           </option>

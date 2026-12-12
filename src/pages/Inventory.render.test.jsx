@@ -138,6 +138,79 @@ describe('Inventario', () => {
     }));
   });
 
+  it('restaurante: guarda la categoría real cuando "Otros" no está en la lista', async () => {
+    state.tipoNegocio = 'restaurante';
+    state.sectorConfig = {
+      defaultUnit: 'Plato',
+      unitLabels: ['Plato', 'Porción', 'Unidad'],
+      features: { dishes: true, stock: true, configurablePresentations: false },
+    };
+    state.categories = ['Bebidas', 'DRINKS'];
+    state.products = [{
+      id: 'p-existente',
+      name: 'Producto existente',
+      category: 'Bebidas',
+      price: 10,
+      stock: 5,
+      minStock: 1,
+      brand: '',
+      barcode: null,
+      isDish: false,
+      unit: 'Unidad',
+      unitLabel: 'Unidad',
+      presentations: [],
+    }];
+
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Nuevo Producto' }))[0]);
+
+    // Lo que muestra el desplegable debe ser lo que se guarda.
+    expect(screen.getByDisplayValue('Bebidas')).toBeTruthy();
+
+    fireEvent.change(screen.getByPlaceholderText('Ej: Coca-Cola 2L'), { target: { value: 'Agua Vital 2L' } });
+    fireEvent.change(screen.getByText('Precio Venta (Bs) *').parentElement.querySelector('input'), { target: { value: '10' } });
+    fireEvent.change(screen.getByText('Stock Actual *').parentElement.querySelector('input'), { target: { value: '8' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar producto' }));
+    await waitFor(() => expect(addProduct).toHaveBeenCalled());
+    expect(addProduct).toHaveBeenCalledWith('b1', expect.objectContaining({
+      name: 'Agua Vital 2L',
+      category: 'Bebidas',
+      stock: 8,
+    }));
+  });
+
+  it('restaurante: al editar muestra la categoría guardada aunque no esté en la lista', async () => {
+    state.tipoNegocio = 'restaurante';
+    state.sectorConfig = {
+      defaultUnit: 'Plato',
+      unitLabels: ['Plato', 'Porción', 'Unidad'],
+      features: { dishes: true, stock: true, configurablePresentations: false },
+    };
+    state.categories = ['Bebidas', 'DRINKS'];
+    state.products = [{
+      id: 'p-agua',
+      name: 'Agua Vital 2L',
+      category: 'Otros',
+      price: 10,
+      stock: 8,
+      minStock: 1,
+      brand: '',
+      barcode: null,
+      isDish: false,
+      unit: 'Unidad',
+      unitLabel: 'Unidad',
+      presentations: [],
+    }];
+
+    renderPage();
+    await waitFor(() => expect(screen.getAllByText('Agua Vital 2L').length).toBeGreaterThan(0));
+    fireEvent.click(screen.getAllByText('Agua Vital 2L')[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar Producto' }));
+
+    expect(screen.getByDisplayValue('Otros')).toBeTruthy();
+  });
+
   it('restaurante: guarda un plato con precios por porción', async () => {
     state.tipoNegocio = 'restaurante';
     state.sectorConfig = {
