@@ -62,8 +62,8 @@ describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
     expect(cocinaHtml).toContain('1 x AMERICANA');
     expect(cocinaHtml).toContain('2 x ALITAS CRSPY');
     expect(cocinaHtml).not.toContain('· Plato');
-    expect(cocinaHtml).not.toContain('12 PIEZAS');
-    expect(cocinaHtml).not.toContain('kitchen-item-sub');
+    expect(cocinaHtml).toContain('12 PIEZAS');
+    expect(cocinaHtml).toContain('class="kitchen-item-pres"');
 
     const mesaPos = cocinaHtml.indexOf('<p class="kitchen-head-line">MESA</p>');
     const zonePos = cocinaHtml.indexOf('<p class="kitchen-head-line">PATIO BAR</p>');
@@ -75,6 +75,34 @@ describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
     expect(orderPos).toBeGreaterThan(clientPos);
 
     expect(cocinaHtml).not.toMatch(/Total:|Subtotal|Descuento|Efectivo|GRACIAS|Mi Ganancia|40\.00|24\.00|QR_COBRO_TEST/i);
+  });
+
+  it('muestra la presentación en cocina: vaso/jarra y piezas de alitas', () => {
+    const { html } = buildReceiptHtml({
+      business: { name: 'FOO BAR' },
+      settings: {},
+      saleId: 'sale-22',
+      saleNumber: 22,
+      items: [
+        { quantity: 1, productName: 'DURAZNO', presentation: 'Vaso', price: 10, subtotal: 10 },
+        { quantity: 2, productName: 'DURAZNO', presentation: 'Jarra', price: 28, subtotal: 56 },
+        { quantity: 1, productName: 'ALITAS CRSPY', presentation: '8 PIEZAS', price: 37, subtotal: 37 },
+      ],
+      total: 103,
+      date: new Date('2026-12-02T23:30:00'),
+      clientName: 'Mesa · Patio Bar — Luis',
+      clientNit: '0',
+      sellerName: 'Ana',
+      paymentMethod: 'cash',
+      restaurantMode: true,
+    });
+
+    const [, cocina] = html.split('<div class="cut-separator">');
+    expect(cocina).toContain('1 x DURAZNO');
+    expect(cocina).toContain('Vaso');
+    expect(cocina).toContain('2 x DURAZNO');
+    expect(cocina).toContain('Jarra');
+    expect(cocina).toContain('8 PIEZAS');
   });
 
   it('muestra QR solo en primera impresión si está activado y mantiene Sala Comedor / retail', () => {

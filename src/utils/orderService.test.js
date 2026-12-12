@@ -208,6 +208,7 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
       { quantity: 1, productName: 'AMERICANA', presentation: 'Plato', price: 37, subtotal: 37 },
       { quantity: 1, productName: 'COCA COLA MINI', presentation: 'Unidad', price: 10, subtotal: 10 },
       { quantity: 1, productName: 'ALITAS', presentation: '12 PIEZAS', price: 70, subtotal: 70 },
+      { quantity: 1, productName: 'DURAZNO', presentation: 'Jarra', price: 28, subtotal: 28 },
     ];
 
     const customerLines = buildCustomerTicket({
@@ -228,6 +229,12 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
       items,
       saleNumber: 55,
     });
+    const kitchenTexts = kitchenLines.map((l) => l.text || `${l.left || ''}${l.right || ''}`);
+    expect(kitchenTexts.some((t) => t.includes('1 x ALITAS'))).toBe(true);
+    expect(kitchenTexts.some((t) => t.includes('12 PIEZAS'))).toBe(true);
+    expect(kitchenTexts.some((t) => t.includes('1 x DURAZNO'))).toBe(true);
+    expect(kitchenTexts.some((t) => t.includes('JARRA'))).toBe(true);
+    expect(kitchenTexts.some((t) => /plato|unidad/i.test(t))).toBe(false);
     const orderMetaLine = kitchenLines.find((l) => String(l.text || '').includes('Pedido #0055'));
     expect(orderMetaLine).toBeTruthy();
     expect(orderMetaLine.text).toContain('Pedido #0055 - ');

@@ -32,9 +32,14 @@ function isGenericPresentation(value) {
 function cleanProductName(rawName, presentation) {
   let name = String(rawName || 'Producto').trim();
   const pres = String(presentation || '').trim();
-  if (isGenericPresentation(pres)) {
-    name = name.replace(/\s*·\s*(plato|unidad)$/i, '').trim();
-  } else if (!pres) {
+  if (pres && !isGenericPresentation(pres)) {
+    const lowerName = name.toLowerCase();
+    [` · ${pres}`, ` - ${pres}`].forEach((suffix) => {
+      if (lowerName.endsWith(suffix.toLowerCase())) {
+        name = name.slice(0, -suffix.length).trim();
+      }
+    });
+  } else {
     name = name.replace(/\s*·\s*(plato|unidad)$/i, '').trim();
   }
   return name;
@@ -269,6 +274,9 @@ export function buildKitchenTicket({
 
   cleanItems.forEach((item) => {
     lines.push({ type: 'text', text: `${item.quantity} x ${item.name}`, align: 'left', bold: true, big: true });
+    if (item.presentation) {
+      lines.push({ type: 'text', text: item.presentation.toUpperCase(), align: 'left', bold: true, big: true });
+    }
     lines.push({ type: 'feed', lines: 1 });
   });
 

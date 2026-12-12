@@ -39,6 +39,31 @@ function formatKitchenZoneLabel(parsedService) {
   return String(parsedService.serviceLabel || '').toUpperCase();
 }
 
+function isGenericPresentation(value) {
+  const normalized = String(value || '').trim().toLowerCase();
+  return normalized === 'plato' || normalized === 'unidad';
+}
+
+function splitKitchenItemName(item) {
+  let name = String(item.productName || 'Producto').trim();
+  let presentation = String(item.presentation || '').trim();
+  if (isGenericPresentation(presentation)) presentation = '';
+  if (presentation) {
+    const suffix = ` · ${presentation}`;
+    if (name.toLowerCase().endsWith(suffix.toLowerCase())) {
+      name = name.slice(0, -suffix.length).trim();
+    }
+    return { name, presentation };
+  }
+  const separator = Math.max(name.lastIndexOf(' · '), name.lastIndexOf(' - '));
+  if (separator > 0) {
+    const suffix = name.slice(separator + 3).trim();
+    if (suffix && !isGenericPresentation(suffix)) presentation = suffix;
+    name = name.slice(0, separator).trim();
+  }
+  return { name, presentation };
+}
+
 function buildKitchenHtmlSection({
   items, receiptNum, orderNumber, day, month, year, time,
   clientName,
@@ -85,18 +110,11 @@ function buildKitchenHtmlSection({
     <div class="separator"></div>
     <div class="kitchen-items">
       ${items.map((item) => {
-        const pres = String(item.presentation || '').trim();
-        let name = String(item.productName || 'Producto').trim();
-        if (pres) {
-          const suffix = ` · ${pres}`;
-          if (name.endsWith(suffix)) name = name.slice(0, -suffix.length).trim();
-        } else {
-          const sep = name.lastIndexOf(' · ');
-          if (sep > 0) name = name.slice(0, sep).trim();
-        }
+        const { name, presentation } = splitKitchenItemName(item);
         return `
       <div class="kitchen-item">
         <p class="kitchen-item-main">${escapeHtml(item.quantity)} x ${escapeHtml(name)}</p>
+        ${presentation ? `<p class="kitchen-item-pres">${escapeHtml(presentation)}</p>` : ''}
       </div>`;
       }).join('')}
     </div>
@@ -199,6 +217,15 @@ function buildThermalHtml(ctx) {
       font-size: 17px;
       font-weight: 900;
       line-height: 1.35;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      letter-spacing: 0.2px;
+    }
+    .kitchen-item-pres {
+      font-size: 15px;
+      font-weight: 900;
+      line-height: 1.3;
+      text-transform: uppercase;
       word-break: break-word;
       overflow-wrap: anywhere;
       letter-spacing: 0.2px;

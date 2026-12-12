@@ -2751,8 +2751,8 @@ export default function Sales() {
     }
     const printItems = showSuccessModal.printItems || showSuccessModal.items.map((it) => ({
       quantity: it.quantity,
-      productName: it.factor > 1 ? `${it.product.name} · ${it.presLabel}` : it.product.name,
-      presentation: it.factor > 1 ? it.presLabel : '',
+      productName: it.product.name,
+      presentation: it.presLabel || '',
       productBrand: it.product.brand || '',
       price: Number(it.netUnitPrice ?? it.unitPrice ?? 0),
       subtotal: Number(it.netSubtotal ?? it.unitPrice * it.quantity),
