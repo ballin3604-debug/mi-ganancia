@@ -281,9 +281,9 @@ export function AddExpenseModal({ businessId, isOpen, onClose, onSaved, editingE
                   onChange={(e) => setAmount(clampNumberInput(e.target.value, { max: 999999 }))}
                   onKeyDown={blockInvalidNumberKeys}
                   className="w-44 text-3xl font-black text-[var(--mg-text-primary)] text-center bg-transparent border-b-2 border-[var(--mg-accent)] focus:outline-none min-h-[48px]"
-                  min="0.01"
+                  min="0"
                   max="999999"
-                  step="0.01"
+                  step="any"
                   required
                 />
               </div>

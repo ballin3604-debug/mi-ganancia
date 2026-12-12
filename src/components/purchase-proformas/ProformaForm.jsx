@@ -21,6 +21,7 @@ import {
 import { toLocalISODate } from '../../utils/dateRanges';
 import { isLicorSector } from '../../config/sectorConfig';
 import { clampIntegerInput, clampNumberInput, blockInvalidNumberKeys } from '../../utils/numberInput';
+import { formatBsFlexible } from '../../utils/currency';
 import { AppIcon } from '../icons';
 import BarcodeScanner from '../BarcodeScanner';
 import EmptyState from '../ui/EmptyState';
@@ -40,7 +41,7 @@ import {
 } from './proformaUi';
 
 function formatBs(amount) {
-  return `Bs ${Number(amount || 0).toFixed(2)}`;
+  return formatBsFlexible(amount);
 }
 
 function formatBsInteger(amount) {
@@ -1227,7 +1228,7 @@ export default function ProformaForm({
                 inputMode="decimal"
                 min="0"
                 max="9999999"
-                step="0.01"
+                step="any"
                 value={discount}
                 onChange={(event) => setDiscount(clampNumberInput(event.target.value, { max: 9999999 }))}
                 onKeyDown={blockInvalidNumberKeys}

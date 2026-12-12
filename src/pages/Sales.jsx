@@ -33,6 +33,7 @@ import { toLocalISODate } from '../utils/dateRanges';
 import { exportReportToPDF } from '../utils/pdfExport';
 import { getCartDraft, saveCartDraft, clearCartDraft } from '../services/cartDraft';
 import { clampNumberInput, blockInvalidNumberKeys } from '../utils/numberInput';
+import { formatBsFlexible } from '../utils/currency';
 import { getBranchStocks, toStockMap } from '../services/branchStock';
 import { useBranchStocks } from '../hooks/useBranchStocks';
 import BarcodeScanner from '../components/BarcodeScanner';
@@ -77,7 +78,8 @@ import {
   summarizeSalePackages,
 } from '../utils/customerSales';
 
-function formatBs(amount) {
+function formatBs(amount, flexible = false) {
+  if (flexible) return formatBsFlexible(amount);
   return `Bs ${Number(amount || 0).toFixed(2)}`;
 }
 
@@ -2898,6 +2900,7 @@ export default function Sales() {
               product={item.product}
               siblingBaseUsed={siblingBaseUsed}
               discount={item.lineDiscount}
+              flexiblePrice={isProformaCart}
               onUpdate={(newQty) => {
                 setCart((prev) => {
                   if (newQty <= 0) {
@@ -3240,7 +3243,7 @@ export default function Sales() {
               <div className="flex items-start gap-2">
                 <AppIcon name="fiado" size={16} color="var(--mg-warning-text)" />
                 <p className="text-[11px] font-semibold text-[var(--mg-text-secondary)]">
-                  Se registrará una cuenta por cobrar de {formatBs(total)} a nombre del cliente.
+                  Se registrará una cuenta por cobrar de {formatBs(total, isProformaCart)} a nombre del cliente.
                 </p>
               </div>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -3380,7 +3383,7 @@ export default function Sales() {
                   <AppIcon name="etiqueta" size={13} color="var(--mg-success-text)" />
                   Promociones aplicadas
                 </p>
-                <span className="text-sm font-black tabular-nums text-[var(--mg-success-text)]">− {formatBs(discountTotal)}</span>
+                <span className="text-sm font-black tabular-nums text-[var(--mg-success-text)]">− {formatBs(discountTotal, isProformaCart)}</span>
               </div>
               <ul className="mt-1.5 space-y-1">
                 {promoResult.applied.map((entry, idx) => (
@@ -3389,7 +3392,7 @@ export default function Sales() {
                     className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--mg-text-secondary)]"
                   >
                     <span className="truncate">{entry.name}{entry.detail ? ` · ${entry.detail}` : ''}</span>
-                    <span className="shrink-0 tabular-nums text-[var(--mg-success-text)]">− {formatBs(entry.amount)}</span>
+                    <span className="shrink-0 tabular-nums text-[var(--mg-success-text)]">− {formatBs(entry.amount, isProformaCart)}</span>
                   </li>
                 ))}
               </ul>
@@ -3403,12 +3406,12 @@ export default function Sales() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-[0.14em] opacity-60">Total a cobrar</p>
-                  <p className="mt-1 text-3xl font-black tracking-tight tabular-nums">{formatBs(total)}</p>
+                  <p className="mt-1 text-3xl font-black tracking-tight tabular-nums">{formatBs(total, isProformaCart)}</p>
                   {discountTotal > 0 && (
                     <div className="mt-1 flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-semibold opacity-60 line-through">{formatBs(grossTotal)}</span>
+                      <span className="text-xs font-semibold opacity-60 line-through">{formatBs(grossTotal, isProformaCart)}</span>
                       <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-black">
-                        Ahorro {formatBs(discountTotal)}
+                        Ahorro {formatBs(discountTotal, isProformaCart)}
                       </span>
                     </div>
                   )}

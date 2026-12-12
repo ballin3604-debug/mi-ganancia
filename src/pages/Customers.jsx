@@ -15,7 +15,7 @@ import {
   subscribeToSaleItems,
   isSaleCancelled,
 } from '../services/sales';
-import { formatBs } from '../utils/currency';
+import { formatBs, formatBsFlexible } from '../utils/currency';
 import { isLicorSector } from '../config/sectorConfig';
 import { parseOrderService } from '../utils/orderService';
 import {
@@ -553,7 +553,7 @@ export default function Customers() {
                 Volumen en proformas
               </p>
               <p className="mt-1 text-2xl font-black tabular-nums text-[var(--mg-brand-text)]">
-                {formatBs(kpis.proformaRevenue)}
+                {formatBsFlexible(kpis.proformaRevenue)}
               </p>
               <p className="mt-0.5 text-[11px] font-medium text-[var(--mg-text-muted)]">
                 Ventas por mayor registradas
@@ -1159,7 +1159,7 @@ export default function Customers() {
                         )}
                       </div>
                       <span className="shrink-0 text-sm font-black tabular-nums text-[var(--mg-brand-text)]">
-                        {formatBs(sale.total)}
+                        {formatBsFlexible(sale.total)}
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1">
@@ -1292,7 +1292,7 @@ export default function Customers() {
                           </span>
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-right font-black tabular-nums text-sm text-[var(--mg-brand-text)]">
-                          {formatBs(sale.total)}
+                          {formatBsFlexible(sale.total)}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-right">
                           <div className="inline-flex items-center gap-1.5">
@@ -1416,8 +1416,12 @@ export default function Customers() {
                         </td>
                         <td className="px-3 py-2.5 font-bold text-[var(--mg-text-primary)]">{line.productName}</td>
                         <td className="px-3 py-2.5 text-center font-semibold tabular-nums">{line.baseUnits}</td>
-                        <td className="px-3 py-2.5 text-right tabular-nums">{formatBs(line.unitPrice)}</td>
-                        <td className="px-3 py-2.5 text-right font-black tabular-nums">{formatBs(line.subtotal)}</td>
+                        <td className="px-3 py-2.5 text-right tabular-nums">
+                          {previewDoc.isProforma ? formatBsFlexible(line.unitPrice) : formatBs(line.unitPrice)}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-black tabular-nums">
+                          {previewDoc.isProforma ? formatBsFlexible(line.subtotal) : formatBs(line.subtotal)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -1426,7 +1430,9 @@ export default function Customers() {
 
               <div className="flex items-center justify-between rounded-2xl bg-[var(--mg-brand)] px-4 py-3 text-[var(--mg-brand-contrast)]">
                 <span className="text-xs font-extrabold uppercase tracking-wider">Total del documento</span>
-                <span className="text-xl font-black tabular-nums">{formatBs(previewDoc.sale.total)}</span>
+                <span className="text-xl font-black tabular-nums">
+                  {previewDoc.isProforma ? formatBsFlexible(previewDoc.sale.total) : formatBs(previewDoc.sale.total)}
+                </span>
               </div>
             </div>
 

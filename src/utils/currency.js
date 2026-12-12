@@ -28,3 +28,13 @@ export function formatBsShort(amount) {
 export function formatBsInteger(amount) {
   return `Bs ${formatBsShort(amount)}`;
 }
+
+/**
+ * Monto en bolivianos que respeta enteros y decimales.
+ * Ej: 35 → "Bs 35"; 35.5 → "Bs 35.50"
+ */
+export function formatBsFlexible(amount) {
+  const value = Number(amount || 0);
+  const safe = Number.isFinite(value) ? value : 0;
+  return `Bs ${Number.isInteger(safe) ? safe : safe.toFixed(2)}`;
+}

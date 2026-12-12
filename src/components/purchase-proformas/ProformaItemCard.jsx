@@ -6,11 +6,12 @@ import {
   roundMoney,
 } from '../../services/purchaseProformas';
 import { clampIntegerInput, clampNumberInput, blockInvalidNumberKeys } from '../../utils/numberInput';
+import { formatBsFlexible } from '../../utils/currency';
 import { AppIcon } from '../icons';
 import { buildPresentationOptions, getProformaPresentationLabel } from './proformaUi';
 
 function formatBs(amount) {
-  return `Bs ${Number(amount || 0).toFixed(2)}`;
+  return formatBsFlexible(amount);
 }
 
 function expiryTone(dateValue, warningDays) {
@@ -245,7 +246,7 @@ export default function ProformaItemCard({
             inputMode="decimal"
             min="0"
             max="999999"
-            step="0.01"
+            step="any"
             value={item.costInput}
             onChange={(event) => onChange({ costInput: clampNumberInput(event.target.value, { max: 999999 }) })}
             onKeyDown={blockInvalidNumberKeys}
@@ -268,7 +269,7 @@ export default function ProformaItemCard({
             inputMode="decimal"
             min="0"
             max="999999"
-            step="0.01"
+            step="any"
             value={item.salePrice}
             onChange={(event) => onChange({ salePrice: clampNumberInput(event.target.value, { max: 999999 }) })}
             onKeyDown={blockInvalidNumberKeys}

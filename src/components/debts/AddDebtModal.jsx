@@ -138,8 +138,8 @@ export function AddDebtModal({ businessId, isOpen, onClose, onSaved }) {
                     onChange={(e) => setForm((f) => ({ ...f, amount: clampNumberInput(e.target.value, { max: 999999 }) }))}
                     onKeyDown={blockInvalidNumberKeys}
                     placeholder="0.00"
-                    min="0.01"
-                    step="0.01"
+                    min="0"
+                    step="any"
                     className="flex-1 px-3.5 py-3 focus:outline-none text-lg font-black text-[var(--mg-text-primary)] bg-transparent min-h-[46px]"
                     required
                   />

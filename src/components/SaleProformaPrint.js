@@ -1,6 +1,11 @@
 import { amountToWords } from '../utils/numberToWords';
 import { resolveReceiptHeaderBrand } from '../utils/receiptBranding';
 import { formatProformaCode, summarizeSalePackages } from '../utils/customerSales';
+import { formatBsFlexible } from '../utils/currency';
+
+function formatMoney(value) {
+  return formatBsFlexible(value).replace(/^Bs /, '');
+}
 
 function escapeHtml(str) {
   return String(str ?? '').replace(/[&<>"']/g, (c) => ({
@@ -545,8 +550,8 @@ export function buildSaleProformaHtml({
               ${line.productBrand ? `<span class="prod-brand">· ${escapeHtml(line.productBrand)}</span>` : ''}
             </td>
             <td class="c-center"><strong>${escapeHtml(line.baseUnits)}</strong> und.</td>
-            <td class="c-right">${line.unitPrice.toFixed(2)}</td>
-            <td class="c-right"><strong>${line.subtotal.toFixed(2)}</strong></td>
+            <td class="c-right">${formatMoney(line.unitPrice)}</td>
+            <td class="c-right"><strong>${formatMoney(line.subtotal)}</strong></td>
           </tr>
         `).join('')}
         ${fillerHtml}
@@ -576,12 +581,12 @@ export function buildSaleProformaHtml({
         </div>
         ${isFiado ? `
           <div class="notes-box" style="border-color:#F59E0B;background:#FFFBEB;color:#92400E;font-weight:700;">
-            Venta al crédito (Fiado) · Saldo pendiente: Bs ${netTotal.toFixed(2)}${dueDate ? ` · Vence: ${escapeHtml(dueDate)}` : ''}
+            Venta al crédito (Fiado) · Saldo pendiente: ${formatBsFlexible(netTotal)}${dueDate ? ` · Vence: ${escapeHtml(dueDate)}` : ''}
           </div>
         ` : ''}
         ${paymentMethod === 'mixto' && (montoEfectivo !== null || montoQR !== null) ? `
           <div class="notes-box">
-            Desglose pago mixto: Efectivo Bs ${Number(montoEfectivo || 0).toFixed(2)} · QR Bs ${Number(montoQR || 0).toFixed(2)}
+            Desglose pago mixto: Efectivo ${formatBsFlexible(montoEfectivo)} · QR ${formatBsFlexible(montoQR)}
           </div>
         ` : ''}
         ${notes ? `
@@ -601,21 +606,21 @@ export function buildSaleProformaHtml({
         ${discountAmount > 0 ? `
           <div class="t-row">
             <span>Subtotal</span>
-            <strong>Bs ${grossSubtotal.toFixed(2)}</strong>
+            <strong>${formatBsFlexible(grossSubtotal)}</strong>
           </div>
           <div class="t-row" style="color:#047857;">
             <span>Descuento aplicado</span>
-            <strong>− Bs ${discountAmount.toFixed(2)}</strong>
+            <strong>− ${formatBsFlexible(discountAmount)}</strong>
           </div>
         ` : `
           <div class="t-row">
             <span>Subtotal productos</span>
-            <strong>Bs ${netTotal.toFixed(2)}</strong>
+            <strong>${formatBsFlexible(netTotal)}</strong>
           </div>
         `}
         <div class="t-grand">
           <span class="lbl">Total Bs</span>
-          <span class="val">Bs ${netTotal.toFixed(2)}</span>
+          <span class="val">${formatBsFlexible(netTotal)}</span>
         </div>
       </div>
     </div>

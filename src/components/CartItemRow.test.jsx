@@ -26,6 +26,20 @@ describe('CartItemRow', () => {
     expect(onUpdate).toHaveBeenCalledWith(0);
   });
 
+  it('en proforma muestra el precio entero sin decimales forzados', () => {
+    render(
+      <CartItemRow
+        line={{ key: 'p3|unit|unico', quantity: 1, unitPrice: 35, factor: 1 }}
+        product={{ id: 'p3', name: 'PRODUCTO MAYORISTA', stock: 10 }}
+        onUpdate={vi.fn()}
+        flexiblePrice
+      />
+    );
+
+    expect(screen.getByText('Bs 35')).toBeInTheDocument();
+    expect(screen.queryByText('Bs 35.00')).not.toBeInTheDocument();
+  });
+
   it('omite subtítulo en productos simples y respeta el límite de stock al escribir', () => {
     const onUpdate = vi.fn();
     render(

@@ -205,7 +205,7 @@ export default function NewProformaProductModal({
                   inputMode="decimal"
                   min="0"
                   max="999999"
-                  step="0.01"
+                  step="any"
                   aria-label="Precio de venta de la unidad"
                   value={form.price}
                   onChange={(event) => setField('price', clampNumberInput(event.target.value, { max: 999999 }))}
@@ -308,7 +308,7 @@ export default function NewProformaProductModal({
                               inputMode="decimal"
                               min="0"
                               max="999999"
-                              step="0.01"
+                              step="any"
                               aria-label={`Precio de ${preset.name}`}
                               value={row.price ?? ''}
                               onChange={(event) => setPresetValue(preset.key, 'price', clampNumberInput(event.target.value, { max: 999999 }))}

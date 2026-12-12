@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { formatBsFlexible } from '../../utils/currency';
 import { AppIcon } from '../icons';
 import { createProformaItemFromProduct, getProductCurrentPackagePrice } from './proformaUi';
 
@@ -342,7 +343,7 @@ export default function PhysicalImportModal({ products = [], onClose, onImport }
                 <div className="mt-1.5 space-y-0.5">
                   {preview.items.slice(0, 5).map((item) => (
                     <p key={item.key} className="truncate text-[10px] font-semibold text-[var(--mg-text-secondary)]">
-                      {item.productName} · {item.packageQty} × {Number(item.packagePrice || 0).toFixed(2)} Bs
+                      {item.productName} · {item.packageQty} × {formatBsFlexible(item.packagePrice)}
                     </p>
                   ))}
                   {preview.count > 5 && <p className="text-[10px] font-bold text-[var(--mg-text-muted)]">Y {preview.count - 5} más.</p>}

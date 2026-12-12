@@ -41,5 +41,33 @@ describe('SaleProformaPrint', () => {
     expect(html).toContain('Crédito / Fiado');
     expect(html).toContain('Entregado Conforme');
     expect(html).toContain('Recibí Conforme');
+    expect(html).toContain('<td class="c-right">145</td>');
+    expect(html).toContain('<strong>1450</strong>');
+    expect(html).not.toContain('145.00');
+    expect(html).not.toContain('1450.00');
+  });
+
+  it('mantiene dos decimales solo cuando el precio no es entero', () => {
+    const html = buildSaleProformaHtml({
+      business: { name: 'Agencia El Cóndor' },
+      proformaNumber: 'PF-0013',
+      clientName: 'Roberto Suárez',
+      items: [
+        {
+          productName: 'Paceña Centenario',
+          presentation: 'Unidad',
+          presentationFactor: 1,
+          quantity: 2,
+          price: 35.5,
+          subtotal: 71,
+        },
+      ],
+      total: 71,
+      autoPrint: false,
+    });
+
+    expect(html).toContain('<td class="c-right">35.50</td>');
+    expect(html).toContain('<strong>71</strong>');
+    expect(html).not.toContain('71.00');
   });
 });

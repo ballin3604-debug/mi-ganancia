@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { updatePurchaseProformaLine } from '../../services/purchaseProformas';
 import { clampIntegerInput, clampNumberInput, blockInvalidNumberKeys } from '../../utils/numberInput';
+import { formatBsFlexible } from '../../utils/currency';
 import { AppIcon } from '../icons';
 import {
   buildLinePresentationOptions,
@@ -11,7 +12,7 @@ import {
 } from './proformaUi';
 
 function formatBs(amount) {
-  return `Bs ${Number(amount || 0).toFixed(2)}`;
+  return formatBsFlexible(amount);
 }
 
 function formatQty(value) {

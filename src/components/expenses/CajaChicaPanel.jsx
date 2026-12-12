@@ -164,9 +164,9 @@ export default function CajaChicaPanel() {
             <input
               type="number"
               inputMode="decimal"
-              min="0.01"
+              min="0"
               max="999999"
-              step="0.01"
+              step="any"
               value={form.amount}
               onChange={(e) => setForm((prev) => ({ ...prev, amount: clampNumberInput(e.target.value, { min: 0, max: 999999 }) }))}
               onKeyDown={blockInvalidNumberKeys}

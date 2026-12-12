@@ -4,16 +4,13 @@ import { useBranches } from '../context/BranchContext';
 import { groupReplenishmentsByProforma, roundMoney } from '../services/purchaseProformas';
 import { toLocalISODate } from '../utils/dateRanges';
 import { getExpiryWarningDays } from '../utils/expiry';
+import { formatBsFlexible as formatBs } from '../utils/currency';
 import { AppIcon } from '../components/icons';
 import EmptyState from '../components/ui/EmptyState';
 import MetricCard from '../components/ui/MetricCard';
 import PageHeader from '../components/ui/PageHeader';
 import ProformaForm from '../components/purchase-proformas/ProformaForm';
 import ProformaLineEditModal from '../components/purchase-proformas/ProformaLineEditModal';
-
-function formatBs(amount) {
-  return `Bs ${Number(amount || 0).toFixed(2)}`;
-}
 
 function formatQty(value) {
   const number = Number(value || 0);

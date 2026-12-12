@@ -2,9 +2,11 @@ import { useEffect } from 'react';
 import { motion, MotionConfig } from 'motion/react';
 import { AppIcon } from './icons';
 import { isOrderServiceLabel, parseOrderService } from '../utils/orderService';
+import { formatBsFlexible } from '../utils/currency';
 import { ChristmasHollyBell } from './christmas/ChristmasDecorations';
 
-function formatBs(amount) {
+function formatBs(amount, flexible = false) {
+  if (flexible) return formatBsFlexible(amount);
   return `Bs ${Number(amount || 0).toFixed(2)}`;
 }
 
@@ -132,7 +134,7 @@ export default function CheckoutSuccessModal({
             <p className={`mt-1.5 text-3xl sm:text-[34px] font-black tracking-tight tabular-nums ${
               isFiado ? 'text-[var(--mg-warning-text)]' : 'text-[var(--mg-success-text)]'
             }`}>
-              {formatBs(sale.total)}
+              {formatBs(sale.total, isProforma)}
             </p>
           </motion.div>
 
@@ -184,18 +186,18 @@ export default function CheckoutSuccessModal({
             {isFiado && (
               <div className="flex justify-between gap-3">
                 <span className="font-medium text-[var(--mg-text-muted)]">Saldo pendiente:</span>
-                <span className="font-black tabular-nums text-[var(--mg-warning-text)]">{formatBs(sale.total)}</span>
+                <span className="font-black tabular-nums text-[var(--mg-warning-text)]">{formatBs(sale.total, isProforma)}</span>
               </div>
             )}
             {hasCashChange && (
               <>
                 <div className="flex justify-between gap-3">
                   <span className="font-medium text-[var(--mg-text-muted)]">Recibido:</span>
-                  <span className="font-semibold tabular-nums text-[var(--mg-text-primary)]">{formatBs(sale.montoRecibido)}</span>
+                  <span className="font-semibold tabular-nums text-[var(--mg-text-primary)]">{formatBs(sale.montoRecibido, isProforma)}</span>
                 </div>
                 <div className="flex justify-between gap-3">
                   <span className="font-medium text-[var(--mg-text-muted)]">Cambio:</span>
-                  <span className="font-bold tabular-nums text-[var(--mg-success-text)]">{formatBs(sale.cambio)}</span>
+                  <span className="font-bold tabular-nums text-[var(--mg-success-text)]">{formatBs(sale.cambio, isProforma)}</span>
                 </div>
               </>
             )}
@@ -203,15 +205,15 @@ export default function CheckoutSuccessModal({
               <>
                 <div className="flex justify-between gap-3">
                   <span className="font-medium text-[var(--mg-text-muted)]">Monto Efectivo:</span>
-                  <span className="font-semibold tabular-nums text-[var(--mg-text-primary)]">{formatBs(sale.montoEfectivo)}</span>
+                  <span className="font-semibold tabular-nums text-[var(--mg-text-primary)]">{formatBs(sale.montoEfectivo, isProforma)}</span>
                 </div>
                 <div className="flex justify-between gap-3">
                   <span className="font-medium text-[var(--mg-text-muted)]">Monto QR:</span>
-                  <span className="font-semibold tabular-nums text-[var(--mg-text-primary)]">{formatBs(sale.montoQR)}</span>
+                  <span className="font-semibold tabular-nums text-[var(--mg-text-primary)]">{formatBs(sale.montoQR, isProforma)}</span>
                 </div>
                 <div className="flex justify-between gap-3">
                   <span className="font-medium text-[var(--mg-text-muted)]">Cambio:</span>
-                  <span className="font-bold tabular-nums text-[var(--mg-success-text)]">{formatBs(sale.cambio)}</span>
+                  <span className="font-bold tabular-nums text-[var(--mg-success-text)]">{formatBs(sale.cambio, isProforma)}</span>
                 </div>
               </>
             )}

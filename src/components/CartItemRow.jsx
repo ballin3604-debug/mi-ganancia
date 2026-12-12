@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
+import { formatBsFlexible } from '../utils/currency';
 import { AppIcon } from './icons';
 
-function formatBs(amount) {
+function formatBs(amount, flexible = false) {
+  if (flexible) return formatBsFlexible(amount);
   return `Bs ${Number(amount || 0).toFixed(2)}`;
 }
 
-export default function CartItemRow({ line, product, onUpdate, siblingBaseUsed = 0, discount = 0 }) {
+export default function CartItemRow({ line, product, onUpdate, siblingBaseUsed = 0, discount = 0, flexiblePrice = false }) {
   const quantity = line.quantity ?? 0;
   const unitPrice = line.unitPrice;
   const grossSubtotal = unitPrice * quantity;
@@ -109,12 +111,12 @@ export default function CartItemRow({ line, product, onUpdate, siblingBaseUsed =
         <div className="flex shrink-0 flex-col items-end gap-0.5">
           {hasDiscount && (
             <span className="whitespace-nowrap text-[10px] font-semibold text-[var(--mg-text-muted)] line-through">
-              {formatBs(grossSubtotal)}
+              {formatBs(grossSubtotal, flexiblePrice)}
             </span>
           )}
           <div className="flex items-center gap-1.5">
             <span className={`whitespace-nowrap text-sm font-black tabular-nums ${hasDiscount ? 'text-[var(--mg-success-text)]' : 'text-[var(--mg-accent-text)]'}`}>
-              {formatBs(netSubtotal)}
+              {formatBs(netSubtotal, flexiblePrice)}
             </span>
             <button
               type="button"
@@ -128,7 +130,7 @@ export default function CartItemRow({ line, product, onUpdate, siblingBaseUsed =
           </div>
           {hasDiscount && (
             <span className="whitespace-nowrap text-[10px] font-bold text-[var(--mg-success-text)]">
-              Ahorro {formatBs(discount)}
+              Ahorro {formatBs(discount, flexiblePrice)}
             </span>
           )}
         </div>
