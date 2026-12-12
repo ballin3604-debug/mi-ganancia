@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { db, generateUUID } from './localDb';
 import {
   registerSale, getSaleById, getSaleItems,
-  updateSale, cancelSale, updateSalePaymentMethod, getSaleChangesAll, syncSalesForDate,
+  updateSale, cancelSale, updateSalePaymentMethod, getSaleChangesAll, syncSalesForDate, syncSalesForDateRange,
 } from './sales';
 import { getPendingOperations } from './syncEngine';
 
@@ -414,5 +414,12 @@ describe('sales offline flow', () => {
   it('syncSalesForDate retorna false de forma segura sin Supabase configurado', async () => {
     await expect(syncSalesForDate('biz-1', '2026-11-25')).resolves.toBe(false);
     await expect(syncSalesForDate('', '2026-11-25')).resolves.toBe(false);
+  });
+
+  it('syncSalesForDateRange valida el rango y falla de forma segura sin Supabase', async () => {
+    await expect(syncSalesForDateRange('biz-1', '2026-11-01', '2026-11-25')).resolves.toBe(false);
+    await expect(syncSalesForDateRange('', '2026-11-01', '2026-11-25')).resolves.toBe(false);
+    await expect(syncSalesForDateRange('biz-1', '2026-11-25', '2026-11-01')).resolves.toBe(false);
+    await expect(syncSalesForDateRange('biz-1', '', '2026-11-25')).resolves.toBe(false);
   });
 });

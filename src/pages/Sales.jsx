@@ -17,7 +17,7 @@ import { AuditSalesList } from '../components/AuditSalesList';
 import {
   registerSale, subscribeToSales, subscribeToSaleItems,
   subscribeToSaleChanges, getSaleItems, getSaleNumber, updateSale, cancelSale,
-  updateSalePaymentMethod,
+  updateSalePaymentMethod, syncSalesForDateRange,
 } from '../services/sales';
 import { getBusinessMembers } from '../services/cashier';
 import { getCustomers, addCustomer } from '../services/customers';
@@ -479,6 +479,21 @@ export default function Sales() {
     const unsub = subscribeToSales(businessId, setSalesList);
     return unsub;
   }, [businessId]);
+
+  // Los reportes de fechas pasadas no pueden depender solo de la caché local:
+  // una venta hecha en otro dispositivo (o antes de reinstalar la app) nunca
+  // se descargaba y el reporte aparecía vacío aunque la venta sí existiera en
+  // el servidor. Al abrir el reporte se sincroniza el rango elegido.
+  useEffect(() => {
+    if (activeTab !== 'reporte' || !businessId) return undefined;
+    if (!isValidISODate(reportStartDate) || !isValidISODate(reportEndDate)) return undefined;
+    if (reportStartDate > reportEndDate) return undefined;
+    const timer = window.setTimeout(() => {
+      syncSalesForDateRange(businessId, reportStartDate, reportEndDate)
+        .catch((err) => console.error('Error al sincronizar ventas del reporte:', err));
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [activeTab, businessId, reportStartDate, reportEndDate]);
 
   // Promociones vigentes: se recargan solas cuando el dueño las edita en
   // otro dispositivo (o al volver la conexión) sin refrescar la caja.

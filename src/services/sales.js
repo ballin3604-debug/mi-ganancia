@@ -940,12 +940,12 @@ async function fetchPaginated(buildQuery, pageSize = 1000) {
   return rows;
 }
 
-export async function syncSalesForDate(businessId, isoDate) {
-  if (!businessId || !isoDate || !isSupabaseConfigured || !supabase) return false;
+export async function syncSalesForDateRange(businessId, startISO, endISO) {
+  if (!businessId || !startISO || !endISO || !isSupabaseConfigured || !supabase) return false;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
-  const start = new Date(`${isoDate}T00:00:00`);
-  const end = new Date(`${isoDate}T23:59:59.999`);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return false;
+  const start = new Date(`${startISO}T00:00:00`);
+  const end = new Date(`${endISO}T23:59:59.999`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) return false;
 
   const sales = await fetchPaginated((from, to) => supabase
     .from('sales')
@@ -958,12 +958,12 @@ export async function syncSalesForDate(businessId, isoDate) {
     .range(from, to));
 
   const livePendingIds = await getLivePendingRecordIds();
-  const isDaySale = (item) => {
+  const isRangeSale = (item) => {
     if (item.business_id !== businessId) return false;
     const d = item.created_at ? new Date(item.created_at) : null;
     return !!d && d >= start && d <= end;
   };
-  await safeSyncTable(db.sales, sales, (item) => livePendingIds.has(item.id), isDaySale);
+  await safeSyncTable(db.sales, sales, (item) => livePendingIds.has(item.id), isRangeSale);
 
   const saleIds = sales.map((s) => s.id).filter(Boolean);
   if (saleIds.length > 0) {
@@ -990,6 +990,11 @@ export async function syncSalesForDate(businessId, isoDate) {
 
   notifySaleChanges(businessId);
   return true;
+}
+
+export async function syncSalesForDate(businessId, isoDate) {
+  if (!isoDate) return false;
+  return syncSalesForDateRange(businessId, isoDate, isoDate);
 }
 
 export async function getSaleItemsAll(businessId) {
