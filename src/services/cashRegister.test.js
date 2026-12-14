@@ -23,7 +23,7 @@ describe('cash register arqueos', () => {
     await db.open();
   });
 
-  it('calcula el esperado solo con efectivo y egresos de la sucursal en el período', () => {
+  it('calcula el esperado solo con ventas en efectivo y QR de la sucursal sin restar egresos', () => {
     const branchId = generateUUID();
     const otherBranchId = generateUUID();
     const periodStart = new Date('2026-11-01T10:00:00.000Z');
@@ -43,11 +43,11 @@ describe('cash register arqueos', () => {
     ];
 
     expect(calculateCashMovements({
-      sales, expenses, branchId, periodStart, periodEnd, openingCash: 50,
-    })).toEqual({ cashSales: 120, qrSales: 90, cashExpenses: 15, expectedCash: 155 });
+      sales, expenses, branchId, periodStart, periodEnd, openingCash: 0,
+    })).toEqual({ cashSales: 120, qrSales: 90, cashExpenses: 0, expectedCash: 120 });
   });
 
-  it('incluye ventas y egresos antiguos sin sede en la sucursal principal', () => {
+  it('incluye ventas antiguas sin sede en la sucursal principal sin restar egresos', () => {
     const branchId = generateUUID();
     const periodStart = new Date('2026-11-01T10:00:00.000Z');
     const periodEnd = new Date('2026-11-01T12:00:00.000Z');
@@ -56,11 +56,11 @@ describe('cash register arqueos', () => {
       isMainBranch: true,
       periodStart,
       periodEnd,
-      openingCash: 20,
+      openingCash: 0,
       sales: [{ created_at: '2026-11-01T11:00:00.000Z', payment_method: 'cash', total: 30 }],
       expenses: [{ created_at: '2026-11-01T11:15:00.000Z', payment_method: 'efectivo', amount: 5 }],
     });
-    expect(result.expectedCash).toBe(45);
+    expect(result.expectedCash).toBe(30);
   });
 
   it('guarda el arqueo localmente y encola su sincronización offline', async () => {

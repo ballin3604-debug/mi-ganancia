@@ -116,7 +116,7 @@ export default function CashArqueoModal({
         openingCash: 0,
         cashSales: movements.cashSales,
         qrSales: movements.qrSales,
-        cashExpenses: movements.cashExpenses,
+        cashExpenses: 0,
         expectedCash: movements.expectedCash,
         countedCash,
         difference,
@@ -206,12 +206,11 @@ export default function CashArqueoModal({
           <div className="rounded-2xl border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] p-3.5">
             <p className="text-[10px] font-black uppercase tracking-wider text-[var(--mg-brand-text)]">Cómo se calcula</p>
             <p className="mt-1 text-[11px] font-semibold leading-relaxed text-[var(--mg-text-secondary)]">
-              Efectivo esperado = ventas en efectivo − egresos pagados en efectivo. Los pagos QR se controlan aparte en QR esperado y el cambio o gastos menores se manejan en Caja chica.
+              Efectivo esperado = ventas en efectivo del turno. Los pagos QR se controlan aparte en QR esperado; los egresos no se restan aquí.
             </p>
             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-bold text-[var(--mg-text-primary)] tabular-nums">
               <span>Efectivo vendido: {formatBs(movements.cashSales)}</span>
               <span>QR esperado: {formatBs(movements.qrSales)}</span>
-              <span>Egresos efectivo: {formatBs(movements.cashExpenses)}</span>
               <span>Total ventas: {formatBs(totalSales)}</span>
             </div>
           </div>

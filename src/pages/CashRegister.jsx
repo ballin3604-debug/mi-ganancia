@@ -278,11 +278,10 @@ export default function CashRegister() {
           </div>
         </div>
 
-        <div className="grid gap-3 px-4 py-4 sm:grid-cols-2 xl:grid-cols-4 sm:px-6">
-          <StatCard label="Efectivo esperado" value={formatBs(movements.expectedCash)} hint="Ventas efectivo − egresos" icon="cash" tone="brand" />
+        <div className="grid gap-3 px-4 py-4 sm:grid-cols-3 sm:px-6">
+          <StatCard label="Efectivo esperado" value={formatBs(movements.expectedCash)} hint="Ventas en efectivo" icon="cash" tone="brand" />
           <StatCard label="QR esperado" value={formatBs(movements.qrSales)} hint="Total esperado en QR" icon="qr" tone="gold" />
-          <StatCard label="Ventas efectivo" value={formatBs(movements.cashSales)} hint={`${branchSalesCount} ventas en el período`} icon="recibo" tone="success" />
-          <StatCard label="Egresos efectivo" value={formatBs(movements.cashExpenses)} hint="Pagados desde caja" icon="gastos" tone="danger" />
+          <StatCard label="Total ventas" value={formatBs(movements.cashSales + movements.qrSales)} hint={`${branchSalesCount} ventas en el período`} icon="recibo" tone="success" />
         </div>
       </section>
 
@@ -404,7 +403,6 @@ export default function CashRegister() {
             </div>
             <div className="mt-4 space-y-2.5">
               <BreakdownRow label="Ventas en efectivo" value={`+ ${formatBs(movements.cashSales)}`} tone="success" />
-              <BreakdownRow label="Egresos en efectivo" value={`− ${formatBs(movements.cashExpenses)}`} tone="danger" />
               <div className="border-t border-[var(--mg-separator)] pt-2.5">
                 <BreakdownRow label="Efectivo esperado en caja" value={formatBs(movements.expectedCash)} tone="brand" strong />
               </div>
@@ -418,7 +416,7 @@ export default function CashRegister() {
               </div>
             </div>
             <p className="mt-3 text-[10px] font-semibold text-[var(--mg-text-muted)]">
-              Sin fondo inicial: el cambio y los gastos menores se controlan en Caja chica.
+              Solo ventas en efectivo y QR del turno; los egresos se controlan aparte en Caja chica.
             </p>
           </section>
 

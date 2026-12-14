@@ -603,7 +603,10 @@ export default function CashHistory() {
                   actionHint={`${selectedSalesBreakdown.counts.cash} ${selectedSalesBreakdown.counts.cash === 1 ? 'ticket' : 'tickets'}`}
                   onClick={() => focusSalesBreakdown('cash')}
                 />
-                <DetailValue label="Egresos en efectivo" value={formatBs(selectedArqueo.cash_expenses)} tone="danger" />
+                <DetailValue
+                  label="Total ventas"
+                  value={formatBs(Number(selectedArqueo.cash_sales || 0) + Number(selectedArqueo.qr_sales || 0))}
+                />
               </div>
 
               <button

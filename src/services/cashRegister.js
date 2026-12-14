@@ -160,7 +160,6 @@ export function getArqueoSalesBreakdown({
 
 export function calculateCashMovements({
   sales = [],
-  expenses = [],
   branchId,
   isMainBranch = false,
   periodStart,
@@ -183,23 +182,13 @@ export function calculateCashMovements({
     qrSales += qrAmount;
   }
 
-  let cashExpenses = 0;
-  for (const expense of expenses) {
-    const method = expense.payment_method || expense.paymentMethod || 'efectivo';
-    if (method !== 'efectivo' && method !== 'cash') continue;
-    if (!belongsToBranch(expense, branchId, isMainBranch)) continue;
-    if (!inPeriod(expense.created_at || expense.createdAt, start, end)) continue;
-    cashExpenses += Number(expense.amount || 0);
-  }
-
   cashSales = roundMoney(cashSales);
   qrSales = roundMoney(qrSales);
-  cashExpenses = roundMoney(cashExpenses);
   return {
     cashSales,
     qrSales,
-    cashExpenses,
-    expectedCash: roundMoney(Number(openingCash || 0) + cashSales - cashExpenses),
+    cashExpenses: 0,
+    expectedCash: roundMoney(Number(openingCash || 0) + cashSales),
   };
 }
 

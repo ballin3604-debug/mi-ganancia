@@ -1329,7 +1329,6 @@ function addCashSheets(workbook, ctx) {
     { header: 'Cajero', type: 'text', width: 20, wrapText: true },
     { header: 'Ventas efectivo (Bs)', type: 'money', width: 14, total: true },
     { header: 'QR esperado (Bs)', type: 'money', width: 13, total: true },
-    { header: 'Gastos efectivo (Bs)', type: 'money', width: 14, total: true },
     { header: 'Esperado (Bs)', type: 'money', width: 13, total: true },
     { header: 'Contado (Bs)', type: 'money', width: 13, total: true },
     { header: 'Diferencia (Bs)', type: 'money', width: 13, total: true },
@@ -1353,7 +1352,6 @@ function addCashSheets(workbook, ctx) {
         row.cashier_name || row.cashierName || '',
         Number(row.cash_sales ?? row.cashSales ?? 0),
         Number(row.qr_sales ?? row.qrSales ?? 0),
-        Number(row.cash_expenses ?? row.cashExpenses ?? 0),
         Number(row.expected_cash ?? row.expectedCash ?? 0),
         Number(row.counted_cash ?? row.countedCash ?? 0),
         Number(row.difference || 0),
@@ -1373,10 +1371,10 @@ function addCashSheets(workbook, ctx) {
     totals: buildTotals(columns, rows),
     tabColor: COLORS.gold,
     cellStyle: (row, columnIndex) => {
-      if (columnIndex === 9 && Number(row[9] || 0) !== 0) {
+      if (columnIndex === 8 && Number(row[8] || 0) !== 0) {
         return { fillColor: COLORS.dangerSoft, color: COLORS.danger, bold: true };
       }
-      if (columnIndex === 9) return { fillColor: COLORS.successSoft, color: COLORS.success, bold: true };
+      if (columnIndex === 8) return { fillColor: COLORS.successSoft, color: COLORS.success, bold: true };
       return null;
     },
     notes: [
