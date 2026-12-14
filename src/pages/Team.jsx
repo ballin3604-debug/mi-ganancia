@@ -236,7 +236,7 @@ export default function Team() {
         payload.password = form.password;
         await createLocalCashier(businessId, payload, user?.uid);
         setMessage(form.isOwner
-          ? 'Perfil del dueño creado. Ya puede entrar en Modo Terminal y abrir caja.'
+          ? 'Perfil del dueño creado. Ya puede entrar con acceso completo desde Acceso de Cajeros.'
           : 'Cajero creado. Ya puede entrar en Modo Terminal desde una PC.');
         setForm(emptyForm());
       }
@@ -869,7 +869,7 @@ export default function Team() {
               </h2>
               <p className="mt-1 text-[11px] font-semibold text-[var(--mg-text-muted)]">
                 {form.isOwner
-                  ? 'Este perfil aparecerá en el Acceso de Cajeros para vender y abrir caja como dueño. No da acceso al panel de administración.'
+                  ? 'Este perfil aparecerá en el Acceso de Cajeros para entrar al panel completo como dueño (productos, inventario, reportes y ventas) sin interrumpir la caja abierta.'
                   : editingId
                     ? 'Deja la contraseña vacía si no quieres cambiarla.'
                     : 'El cajero usará este usuario y contraseña en la PC.'}

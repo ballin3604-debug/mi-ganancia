@@ -199,6 +199,41 @@ describe('Terminal (Paso 2: Acceso de Cajeros)', () => {
     expect(state.activateTerminalSession).not.toHaveBeenCalled();
   });
 
+  it('permite entrar al perfil de dueño con acceso completo aunque otro cajero tenga caja abierta', async () => {
+    const ownerProfile = {
+      id: 'c-owner',
+      businessId: 'b1',
+      displayName: 'Vania',
+      roleLabel: 'Dueño',
+      username: 'vania',
+      active: true,
+      isOwner: true,
+      branchIds: null,
+    };
+    const prevCashiers = state.cashiers;
+    state.cashiers = [ownerProfile, ...prevCashiers];
+    state.sessions = [{ id: 'cs-other', branch_id: 'br-1', status: 'open', local_cashier_id: 'c-2', cashier_name: 'Adriana' }];
+    vi.mocked(authenticateLocalCashierById).mockResolvedValueOnce(ownerProfile);
+
+    try {
+      renderTerminal();
+      expect(screen.queryByText(/Caja abierta por Adriana/i)).toBeNull();
+      expect(screen.getByText(/Acceso completo de dueño/i)).toBeTruthy();
+
+      fireEvent.change(screen.getByPlaceholderText('Contraseña'), { target: { value: '1234' } });
+      fireEvent.click(screen.getByText('Ingresar al sistema'));
+
+      await waitFor(() => {
+        expect(screen.getByText('Panel Dueño Home')).toBeTruthy();
+      });
+      expect(state.unlockOwnerMode).toHaveBeenCalledWith('b1');
+      expect(openCashSession).not.toHaveBeenCalled();
+      expect(state.activateTerminalSession).not.toHaveBeenCalled();
+    } finally {
+      state.cashiers = prevCashiers;
+    }
+  });
+
   it('en PC autorizada obliga contraseña al dueño (y acepta la maestra 7266005800) sin mostrar Desautorizar PC al cajero', async () => {
     renderTerminal();
     expect(screen.queryByRole('button', { name: 'Desautorizar PC' })).toBeNull();

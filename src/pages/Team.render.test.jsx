@@ -174,7 +174,7 @@ describe('Team (Cajeros solo PC y Cajeros en Móvil Google)', () => {
     const title = screen.getByText('Nuevo perfil del dueño');
     const section = title.closest('section');
     expect(section).toBeTruthy();
-    expect(within(section).getByText('Este perfil aparecerá en el Acceso de Cajeros para vender y abrir caja como dueño. No da acceso al panel de administración.')).toBeTruthy();
+    expect(within(section).getByText('Este perfil aparecerá en el Acceso de Cajeros para entrar al panel completo como dueño (productos, inventario, reportes y ventas) sin interrumpir la caja abierta.')).toBeTruthy();
 
     fireEvent.change(within(section).getByDisplayValue('Dueño'), { target: { value: 'Germán Yuco' } });
     fireEvent.change(section.querySelector('input[type="password"]'), { target: { value: '1234' } });

@@ -178,13 +178,16 @@ export default function Terminal() {
     () => cashSessions.find((session) => session?.status === 'open' && session.branch_id === effectiveTargetBranchId) || null,
     [cashSessions, effectiveTargetBranchId]
   );
+  const isSelectedOwnerProfile = !!(selectedCashier?.isOwner && isAccountOwner);
   const selectedCashierHasOpenSession = !!(
-    selectedCashier
+    !isSelectedOwnerProfile
+    && selectedCashier
     && openSessionInTargetBranch
     && openSessionInTargetBranch.local_cashier_id === selectedCashier.id
   );
   const otherCashierOpenSession = !!(
-    selectedCashier
+    !isSelectedOwnerProfile
+    && selectedCashier
     && openSessionInTargetBranch
     && openSessionInTargetBranch.local_cashier_id !== selectedCashier.id
   )
@@ -217,8 +220,9 @@ export default function Terminal() {
       setError('Ingresa tu contraseña para continuar.');
       return;
     }
+    const isOwnerProfile = !!(selectedCashier.isOwner && isAccountOwner);
     const targetBranchId = selectedBranchId || availableBranchesForCashier[0]?.id || activeBranchId || branches[0]?.id;
-    if (!targetBranchId) {
+    if (!isOwnerProfile && !targetBranchId) {
       setError('No hay una sucursal disponible para abrir la caja.');
       return;
     }
@@ -227,6 +231,14 @@ export default function Terminal() {
     try {
       const cashier = await authenticateLocalCashierById(businessId, selectedCashier.id, password);
       await recordLocalCashierLogin(businessId, cashier.id).catch(() => {});
+
+      if (cashier.isOwner && isAccountOwner) {
+        if (selectBranch && targetBranchId) selectBranch(targetBranchId);
+        unlockOwnerMode?.(businessId);
+        setPassword('');
+        navigate('/', { replace: true });
+        return;
+      }
 
       const freshSessions = await getCashSessions(businessId, { fresh: true });
       const existingOpen = freshSessions.find(
@@ -394,8 +406,13 @@ export default function Terminal() {
                     >
                       <ProfileAvatar name={cashier.displayName} index={idx} />
                       <span className="min-w-0 flex-1 truncate text-[15px] font-bold">
-                        {cashier.displayName}{subtitle}
+                        {cashier.displayName}{!cashier.isOwner ? subtitle : ''}
                       </span>
+                      {cashier.isOwner ? (
+                        <span className="shrink-0 rounded-full border border-[#d6b267]/50 bg-[#fdf3dc] px-2 py-0.5 text-[10px] font-black text-[#8a5a00]">
+                          Dueño
+                        </span>
+                      ) : null}
                       {hasOpen ? (
                         <span className="shrink-0 rounded-full border border-[#1b7a58]/30 bg-[#e2f3ea] px-2 py-0.5 text-[10px] font-black text-[#125a41]">
                           En caja
@@ -490,7 +507,12 @@ export default function Terminal() {
                   iconSize={19}
                 />
 
-                {otherCashierOpenSession ? (
+                {isSelectedOwnerProfile ? (
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-[#587065]">
+                    <AppIcon name="seguro" size={14} color="#17664f" />
+                    Acceso completo de dueño (productos, inventario, reportes y ventas). La caja activa no se interrumpe.
+                  </p>
+                ) : otherCashierOpenSession ? (
                   <div className="rounded-xl border border-[#e7c589] bg-[#fff8eb] px-3.5 py-2.5 text-xs font-semibold text-[#7a4b00]">
                     <p className="font-bold">
                       Caja abierta por {otherCashierOpenSession.cashier_name || 'otro cajero'}.
