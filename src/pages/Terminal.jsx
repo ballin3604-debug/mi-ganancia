@@ -368,7 +368,7 @@ export default function Terminal() {
             {deviceAuthorized && isAccountOwner ? (
               <div className="mt-5 border-t border-[#dde7e1] pt-4">
                 <p className="mb-2 text-[10px] font-black uppercase tracking-[0.14em] text-[#5e7369]">
-                  Administración
+                  Administración del negocio
                 </p>
                 <button
                   type="button"
@@ -379,8 +379,8 @@ export default function Terminal() {
                     <AppIcon name="seguro" size={16} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-bold text-[#0e3026]">Dueño</span>
-                    <span className="block truncate text-[11px] font-semibold text-[#5f7268]">Entrar con contraseña</span>
+                    <span className="block truncate text-[15px] font-bold text-[#0e3026]">Panel del dueño</span>
+                    <span className="block truncate text-[11px] font-semibold text-[#5f7268]">Administrar con contraseña de dueño</span>
                   </span>
                 </button>
               </div>

@@ -87,6 +87,7 @@ function mapLocalCashier(row) {
     usernameNormalized: row.username_normalized,
     displayName: row.display_name,
     roleLabel: row.role_label || '',
+    isOwner: row.is_owner === true,
     passwordHash: row.password_hash,
     passwordSalt: row.password_salt,
     active: row.active !== false,
@@ -146,7 +147,8 @@ export async function createLocalCashier(businessId, data, userId = null) {
     username: String(data.username || '').trim().slice(0, 40),
     username_normalized: usernameNormalized,
     display_name: displayName,
-    role_label: cleanRoleLabel(data.roleLabel),
+    role_label: data.isOwner ? 'Dueño' : cleanRoleLabel(data.roleLabel),
+    is_owner: data.isOwner === true,
     password_hash,
     password_salt,
     active: true,
@@ -186,6 +188,7 @@ export async function updateLocalCashier(businessId, cashierId, data, userId = n
     username_normalized: usernameNormalized,
     display_name: displayName,
     role_label: data.roleLabel === undefined ? (existing.role_label || null) : cleanRoleLabel(data.roleLabel),
+    is_owner: data.isOwner === undefined ? existing.is_owner === true : data.isOwner === true,
     active: data.active === undefined ? existing.active !== false : !!data.active,
     branch_ids: data.branchIds === undefined
       ? (Array.isArray(existing.branch_ids) ? existing.branch_ids : null)

@@ -50,6 +50,24 @@ describe('localCashiers', () => {
     await expect(authenticateLocalCashierById(businessId, created.id, '1234')).rejects.toThrow(/desactivado/);
   });
 
+  it('crea el perfil del dueño como cajero local para vender sin privilegios extra', async () => {
+    const businessId = generateUUID();
+    const userId = generateUUID();
+
+    const created = await createLocalCashier(businessId, {
+      displayName: 'Germán Yuco',
+      username: 'dueno',
+      password: '1234',
+      isOwner: true,
+    }, userId);
+
+    expect(created.isOwner).toBe(true);
+    expect(created.roleLabel).toBe('Dueño');
+
+    const authed = await authenticateLocalCashierById(businessId, created.id, '1234');
+    expect(authed.isOwner).toBe(true);
+  });
+
   it('cifra y verifica secretos locales para el PIN del dueño', async () => {
     const { password_hash, password_salt } = await hashLocalSecret('4321');
     expect(await verifyLocalSecret('4321', password_hash, password_salt)).toBe(true);

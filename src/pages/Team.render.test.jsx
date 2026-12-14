@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { updateBusinessSectorConfig } from '../services/businessSettings';
+import { createLocalCashier } from '../services/localCashiers';
 
 const state = vi.hoisted(() => ({
   sectorConfig: {},
@@ -159,6 +160,39 @@ describe('Team (Cajeros solo PC y Cajeros en Móvil Google)', () => {
       expect(updateBusinessSectorConfig).toHaveBeenCalledTimes(1);
     });
     expect(state.sectorConfig.mobileCashierAccess).toBe('shift_only');
+  });
+
+  it('permite crear el perfil del dueño desde Cajeros locales', async () => {
+    renderTeam();
+
+    await waitFor(() => {
+      expect(screen.getByText('Carlos (Cajero Principal)')).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Crear perfil del dueño' }));
+
+    const title = screen.getByText('Nuevo perfil del dueño');
+    const section = title.closest('section');
+    expect(section).toBeTruthy();
+    expect(within(section).getByText('Este perfil aparecerá en el Acceso de Cajeros para vender y abrir caja como dueño. No da acceso al panel de administración.')).toBeTruthy();
+
+    fireEvent.change(within(section).getByDisplayValue('Dueño'), { target: { value: 'Germán Yuco' } });
+    fireEvent.change(section.querySelector('input[type="password"]'), { target: { value: '1234' } });
+    fireEvent.click(within(section).getByRole('button', { name: 'Guardar perfil del dueño' }));
+
+    await waitFor(() => {
+      expect(createLocalCashier).toHaveBeenCalledWith(
+        'b1',
+        expect.objectContaining({
+          displayName: 'Germán Yuco',
+          username: 'dueno',
+          roleLabel: 'Dueño',
+          isOwner: true,
+          password: '1234',
+        }),
+        'u-owner'
+      );
+    });
   });
 
   it('solo el dueño puede desautorizar PC desde Equipo confirmando su contraseña (sin recordar contraseñas)', async () => {

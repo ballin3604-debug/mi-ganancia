@@ -58,7 +58,7 @@ function formatSessionStamp(value) {
 }
 
 function emptyForm() {
-  return { displayName: '', roleLabel: '', username: '', password: '', branchId: '' };
+  return { displayName: '', roleLabel: '', username: '', password: '', branchId: '', isOwner: false };
 }
 
 export default function Team() {
@@ -174,6 +174,25 @@ export default function Team() {
     setMessage('');
   }
 
+  function startCreateOwner() {
+    const existingOwner = cashiers.find((cashier) => cashier.isOwner);
+    if (existingOwner) {
+      startEdit(existingOwner);
+      return;
+    }
+    const accountName = String(user?.displayName || '').trim();
+    setEditingId(null);
+    setForm({
+      ...emptyForm(),
+      isOwner: true,
+      displayName: accountName && !accountName.includes('@') ? accountName : 'Dueño',
+      roleLabel: 'Dueño',
+      username: 'dueno',
+    });
+    setError('');
+    setMessage('');
+  }
+
   function startEdit(cashier) {
     setEditingId(cashier.id);
     setForm({
@@ -182,6 +201,7 @@ export default function Team() {
       username: cashier.username || '',
       password: '',
       branchId: Array.isArray(cashier.branchIds) && cashier.branchIds[0] ? cashier.branchIds[0] : '',
+      isOwner: cashier.isOwner === true,
     });
     setError('');
     setMessage('');
@@ -196,18 +216,21 @@ export default function Team() {
     try {
       const payload = {
         displayName: form.displayName,
-        roleLabel: form.roleLabel,
+        roleLabel: form.isOwner ? 'Dueño' : form.roleLabel,
+        isOwner: !!form.isOwner,
         username: form.username,
         branchIds: form.branchId ? [form.branchId] : null,
       };
       if (editingId) {
         if (form.password) payload.password = form.password;
         await updateLocalCashier(businessId, editingId, payload, user?.uid);
-        setMessage('Cajero actualizado.');
+        setMessage(form.isOwner ? 'Perfil del dueño actualizado.' : 'Cajero actualizado.');
       } else {
         payload.password = form.password;
         await createLocalCashier(businessId, payload, user?.uid);
-        setMessage('Cajero creado. Ya puede entrar en Modo Terminal desde una PC.');
+        setMessage(form.isOwner
+          ? 'Perfil del dueño creado. Ya puede entrar en Modo Terminal y abrir caja.'
+          : 'Cajero creado. Ya puede entrar en Modo Terminal desde una PC.');
         setForm(emptyForm());
       }
       setEditingId(null);
@@ -240,6 +263,7 @@ export default function Team() {
   const mobileOpeningCash = Number.isFinite(Number(sectorCfg?.mobileOpeningCash)) && Number(sectorCfg?.mobileOpeningCash) >= 0
     ? Number(sectorCfg.mobileOpeningCash)
     : 0;
+  const ownerProfile = cashiers.find((cashier) => cashier.isOwner) || null;
 
   async function handleOpeningCashPreset(key, amount) {
     if (openingPresetSaving || !Number.isFinite(amount) || amount < 0) return;
@@ -759,7 +783,12 @@ export default function Team() {
                   <h2 className="text-sm font-black text-[var(--mg-text-primary)]">Cajeros locales</h2>
                   <p className="text-[11px] font-medium text-[var(--mg-text-muted)]">{cashiers.length} registrado{cashiers.length === 1 ? '' : 's'}</p>
                 </div>
-                <button type="button" onClick={startCreate} className="min-h-[36px] rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-3 text-[11px] font-black text-[var(--mg-text-secondary)]">Nuevo cajero</button>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button type="button" onClick={startCreateOwner} className="min-h-[36px] rounded-xl border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] px-3 text-[11px] font-black text-[var(--mg-brand-text)]">
+                    {ownerProfile ? 'Editar perfil del dueño' : 'Crear perfil del dueño'}
+                  </button>
+                  <button type="button" onClick={startCreate} className="min-h-[36px] rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-3 text-[11px] font-black text-[var(--mg-text-secondary)]">Nuevo cajero</button>
+                </div>
               </div>
 
               {loading ? (
@@ -781,8 +810,13 @@ export default function Team() {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-sm font-black text-[var(--mg-text-primary)] truncate">
-                            {c.displayName}{c.roleLabel ? ` (${c.roleLabel})` : ''}
+                            {c.displayName}{!c.isOwner && c.roleLabel ? ` (${c.roleLabel})` : ''}
                           </p>
+                          {c.isOwner ? (
+                            <span className="rounded-full bg-[var(--mg-gold-bg)] px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-[var(--mg-gold-text)]">
+                              Dueño
+                            </span>
+                          ) : null}
                           <span className={`rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wide ${c.active ? 'bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]' : 'bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]'}`}>
                             {c.active ? 'Activo' : 'Inactivo'}
                           </span>
@@ -815,19 +849,34 @@ export default function Team() {
             </section>
 
             <section className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 sm:p-5 shadow-[var(--mg-shadow-sm)]">
-              <h2 className="text-sm font-black text-[var(--mg-text-primary)]">{editingId ? 'Editar cajero' : 'Nuevo cajero local'}</h2>
+              <h2 className="text-sm font-black text-[var(--mg-text-primary)]">
+                {editingId
+                  ? (form.isOwner ? 'Editar perfil del dueño' : 'Editar cajero')
+                  : (form.isOwner ? 'Nuevo perfil del dueño' : 'Nuevo cajero local')}
+              </h2>
               <p className="mt-1 text-[11px] font-semibold text-[var(--mg-text-muted)]">
-                {editingId ? 'Deja la contraseña vacía si no quieres cambiarla.' : 'El cajero usará este usuario y contraseña en la PC.'}
+                {form.isOwner
+                  ? 'Este perfil aparecerá en el Acceso de Cajeros para vender y abrir caja como dueño. No da acceso al panel de administración.'
+                  : editingId
+                    ? 'Deja la contraseña vacía si no quieres cambiarla.'
+                    : 'El cajero usará este usuario y contraseña en la PC.'}
               </p>
               <form onSubmit={handleSubmit} autoComplete="off" className="mt-4 space-y-3">
                 <label className="block">
                   <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Nombre</span>
-                  <input value={form.displayName} onChange={(e) => setForm((p) => ({ ...p, displayName: e.target.value }))} className="mg-input min-h-[42px] !rounded-xl text-sm font-bold" placeholder="Ej. Carlos Pérez" />
+                  <input value={form.displayName} onChange={(e) => setForm((p) => ({ ...p, displayName: e.target.value }))} className="mg-input min-h-[42px] !rounded-xl text-sm font-bold" placeholder={form.isOwner ? 'Ej. Germán Yuco' : 'Ej. Carlos Pérez'} />
                 </label>
-                <label className="block">
-                  <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Cargo / Turno (opcional)</span>
-                  <input value={form.roleLabel} onChange={(e) => setForm((p) => ({ ...p, roleLabel: e.target.value }))} className="mg-input min-h-[42px] !rounded-xl text-sm font-bold" placeholder="Ej. Cajero Principal, Turno Tarde" />
-                </label>
+                {form.isOwner ? (
+                  <div className="rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-3 py-2">
+                    <span className="block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Cargo / Turno</span>
+                    <span className="text-sm font-bold text-[var(--mg-text-primary)]">Dueño</span>
+                  </div>
+                ) : (
+                  <label className="block">
+                    <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Cargo / Turno (opcional)</span>
+                    <input value={form.roleLabel} onChange={(e) => setForm((p) => ({ ...p, roleLabel: e.target.value }))} className="mg-input min-h-[42px] !rounded-xl text-sm font-bold" placeholder="Ej. Cajero Principal, Turno Tarde" />
+                  </label>
+                )}
                 <label className="block">
                   <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Usuario</span>
                   <input value={form.username} onChange={(e) => setForm((p) => ({ ...p, username: e.target.value }))} className="mg-input min-h-[42px] !rounded-xl text-sm font-bold" placeholder="ej. ana.caja" autoComplete="off" />
@@ -854,7 +903,7 @@ export default function Team() {
                     <button type="button" onClick={startCreate} className="min-h-[42px] flex-1 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-xs font-black text-[var(--mg-text-secondary)]">Cancelar</button>
                   ) : null}
                   <button type="submit" disabled={saving} className="min-h-[42px] flex-1 rounded-xl bg-[var(--mg-brand)] text-xs font-black text-[var(--mg-brand-contrast)] disabled:opacity-50">
-                    {saving ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Crear cajero'}
+                    {saving ? 'Guardando…' : editingId ? 'Guardar cambios' : form.isOwner ? 'Guardar perfil del dueño' : 'Crear cajero'}
                   </button>
                 </div>
               </form>

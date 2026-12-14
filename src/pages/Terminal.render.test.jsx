@@ -248,7 +248,7 @@ describe('Terminal (Paso 2: Acceso de Cajeros)', () => {
     renderTerminal();
 
     expect(screen.getByText('Negocio: La Esquina (Autorizado)')).toBeTruthy();
-    fireEvent.click(screen.getByText('Entrar con contraseña'));
+    fireEvent.click(screen.getByText('Panel del dueño'));
 
     const dialog = screen.getByRole('dialog', { name: 'Contraseña de dueño' });
     fireEvent.change(within(dialog).getByPlaceholderText('Contraseña de dueño'), { target: { value: '7266005800' } });
