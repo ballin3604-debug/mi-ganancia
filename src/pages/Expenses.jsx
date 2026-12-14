@@ -193,11 +193,11 @@ export default function Expenses() {
               <h1 className="text-xl font-black tracking-tight text-[var(--mg-text-primary)] sm:text-2xl">
                 {activeTab === 'caja-chica' ? 'Caja chica' : 'Egresos'}
               </h1>
-              <p className="mt-0.5 text-xs font-medium leading-snug text-[var(--mg-text-muted)] sm:text-sm">
-                {activeTab === 'caja-chica'
-                  ? 'Gastos menores con concepto y monto, para compras de proforma o gastos varios.'
-                  : 'Gastos operativos, compras de caja y costos fijos del negocio.'}
-              </p>
+              {activeTab !== 'caja-chica' && (
+                <p className="mt-0.5 text-xs font-medium leading-snug text-[var(--mg-text-muted)] sm:text-sm">
+                  Gastos operativos, compras de caja y costos fijos del negocio.
+                </p>
+              )}
             </div>
           </div>
           {activeTab === 'gastos' && (

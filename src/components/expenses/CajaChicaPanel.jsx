@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { AppIcon } from '../icons';
 import MetricCard from '../ui/MetricCard';
-import EmptyState from '../ui/EmptyState';
 import SectionCard from '../ui/SectionCard';
 import { ConfirmModal } from '../settings/ConfirmModal';
 import NoticeModal from '../NoticeModal';
@@ -15,10 +14,26 @@ import {
   subscribeCajaChica,
 } from '../../services/cajaChica';
 
-function formatDate(value) {
+function toDate(value) {
   const date = value?.toDate ? value.toDate() : new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' });
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function formatDateTime(value) {
+  const date = toDate(value);
+  if (!date) return '—';
+  return date.toLocaleString('es-BO', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function isSameLocalDay(date, ref) {
+  return date.getFullYear() === ref.getFullYear()
+    && date.getMonth() === ref.getMonth()
+    && date.getDate() === ref.getDate();
 }
 
 const EMPTY_FORM = {
@@ -26,11 +41,22 @@ const EMPTY_FORM = {
   amount: '',
   type: 'varios',
   reference: '',
-  notes: '',
 };
 
+const PERIOD_FILTERS = [
+  { id: 'today', label: 'Hoy' },
+  { id: '7d', label: '7 días' },
+  { id: 'all', label: 'Todo' },
+];
+
+const TYPE_FILTERS = [
+  { id: 'all', label: 'Todos' },
+  { id: 'varios', label: 'Gasto vario' },
+  { id: 'proforma', label: 'Proforma' },
+];
+
 export default function CajaChicaPanel() {
-  const { businessId } = useAuth();
+  const { businessId, sellerName, user } = useAuth();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -39,6 +65,8 @@ export default function CajaChicaPanel() {
   const [deletingBusy, setDeletingBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   const [search, setSearch] = useState('');
+  const [periodFilter, setPeriodFilter] = useState('today');
+  const [typeFilter, setTypeFilter] = useState('all');
 
   useEffect(() => {
     if (!businessId) return undefined;
@@ -49,22 +77,44 @@ export default function CajaChicaPanel() {
     });
   }, [businessId]);
 
+  const periodItems = useMemo(() => {
+    if (periodFilter === 'all') return items;
+    const now = new Date();
+    const cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime();
+    return items.filter((item) => {
+      const date = toDate(item.createdAt || item.created_at);
+      if (!date) return false;
+      if (periodFilter === 'today') return isSameLocalDay(date, now);
+      return date.getTime() >= cutoff;
+    });
+  }, [items, periodFilter]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter((item) => (
-      String(item.concept || '').toLowerCase().includes(q)
-      || String(item.reference || '').toLowerCase().includes(q)
-      || String(item.notes || '').toLowerCase().includes(q)
-      || (item.type === 'proforma' ? 'proforma compra' : 'varios gasto').includes(q)
-    ));
-  }, [items, search]);
+    return periodItems.filter((item) => {
+      if (typeFilter !== 'all' && item.type !== typeFilter) return false;
+      if (!q) return true;
+      return (
+        String(item.concept || '').toLowerCase().includes(q)
+        || String(item.reference || '').toLowerCase().includes(q)
+        || (item.type === 'proforma' ? 'proforma compra' : 'varios gasto').includes(q)
+      );
+    });
+  }, [periodItems, typeFilter, search]);
 
-  const total = useMemo(() => items.reduce((sum, item) => sum + Number(item.amount || 0), 0), [items]);
-  const totalProforma = useMemo(
-    () => items.filter((i) => i.type === 'proforma').reduce((sum, i) => sum + Number(i.amount || 0), 0),
-    [items],
+  const total = useMemo(
+    () => periodItems.reduce((sum, item) => sum + Number(item.amount || 0), 0),
+    [periodItems],
   );
+  const proformaItems = useMemo(
+    () => periodItems.filter((i) => i.type === 'proforma'),
+    [periodItems],
+  );
+  const totalProforma = useMemo(
+    () => proformaItems.reduce((sum, i) => sum + Number(i.amount || 0), 0),
+    [proformaItems],
+  );
+  const variosCount = periodItems.length - proformaItems.length;
   const totalVarios = total - totalProforma;
 
   async function handleSubmit(event) {
@@ -72,7 +122,7 @@ export default function CajaChicaPanel() {
     const concept = String(form.concept || '').trim();
     const amount = Number(form.amount || 0);
     if (!concept) {
-      setNotice({ tone: 'danger', icon: 'alerta', title: 'Falta el concepto', message: 'Escribí para qué se usó la caja chica.' });
+      setNotice({ tone: 'danger', icon: 'alerta', title: 'Falta el concepto', message: 'Escribe el concepto.' });
       return;
     }
     if (!(amount > 0)) {
@@ -87,13 +137,12 @@ export default function CajaChicaPanel() {
         amount,
         type: form.type,
         reference: form.reference,
-        notes: form.notes,
+        createdBy: sellerName || user?.displayName || user?.email || '',
       });
-      setForm(EMPTY_FORM);
-      setNotice({ tone: 'success', icon: 'ok', title: 'Gasto registrado', message: `${concept} se registró en caja chica.` });
+      setForm((prev) => ({ ...EMPTY_FORM, type: prev.type }));
     } catch (err) {
       console.error(err);
-      setNotice({ tone: 'danger', icon: 'alerta', title: 'No se pudo registrar', message: err.message || 'Intentá de nuevo.' });
+      setNotice({ tone: 'danger', icon: 'alerta', title: 'Error', message: err.message || 'No se pudo guardar.' });
     } finally {
       setSaving(false);
     }
@@ -104,11 +153,10 @@ export default function CajaChicaPanel() {
     setDeletingBusy(true);
     try {
       await deleteCajaChica(deleting.id);
-      setNotice({ tone: 'success', icon: 'ok', title: 'Registro eliminado', message: 'El gasto de caja chica fue eliminado.' });
       setDeleting(null);
     } catch (err) {
       console.error(err);
-      setNotice({ tone: 'danger', icon: 'alerta', title: 'No se pudo eliminar', message: err.message || 'Intentá de nuevo.' });
+      setNotice({ tone: 'danger', icon: 'alerta', title: 'Error', message: err.message || 'No se pudo eliminar.' });
     } finally {
       setDeletingBusy(false);
     }
@@ -120,126 +168,154 @@ export default function CajaChicaPanel() {
         <MetricCard
           label="Total caja chica"
           value={formatBs(total)}
-          hint={`${items.length} ${items.length === 1 ? 'movimiento' : 'movimientos'}`}
+          hint={`${periodItems.length} ${periodItems.length === 1 ? 'registro' : 'registros'}`}
           icon="cash"
           tone="action"
         />
         <MetricCard
           label="Compras proforma"
           value={formatBs(totalProforma)}
-          hint="Gastos para compras/proformas"
+          hint={`${proformaItems.length} ${proformaItems.length === 1 ? 'registro' : 'registros'}`}
           icon="paquete"
           tone="brand"
         />
         <MetricCard
           label="Gastos varios"
           value={formatBs(totalVarios)}
-          hint="Gastos menores y varios"
+          hint={`${variosCount} ${variosCount === 1 ? 'registro' : 'registros'}`}
           icon="gastos"
           tone="warning"
         />
       </div>
 
-      <SectionCard
-        title="Registrar gasto de caja chica"
-        subtitle="Registra gastos menores con concepto y monto. Puedes marcar si fue para una compra de proforma o un gasto vario."
-        bodyClassName="p-4"
-      >
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
-          <div className="sm:col-span-2 xl:col-span-2">
-            <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">Concepto *</label>
-            <input
-              type="text"
-              value={form.concept}
-              onChange={(e) => setForm((prev) => ({ ...prev, concept: e.target.value }))}
-              className="mg-input text-sm font-semibold"
-              placeholder="Ej: Pasaje para recoger mercadería"
-              maxLength={120}
-              required
-            />
+      <SectionCard title="Nuevo gasto" bodyClassName="p-4">
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {CAJA_CHICA_TYPES.map((type) => {
+              const active = form.type === type.value;
+              return (
+                <button
+                  key={type.value}
+                  type="button"
+                  onClick={() => setForm((prev) => ({ ...prev, type: type.value }))}
+                  className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-black transition-colors ${
+                    active
+                      ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]'
+                      : 'border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)] hover:text-[var(--mg-text-primary)]'
+                  }`}
+                >
+                  <AppIcon name={type.value === 'proforma' ? 'paquete' : 'gastos'} size={14} />
+                  {type.label}
+                </button>
+              );
+            })}
           </div>
 
-          <div>
-            <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">Monto (Bs) *</label>
-            <input
-              type="number"
-              inputMode="decimal"
-              min="0"
-              max="999999"
-              step="any"
-              value={form.amount}
-              onChange={(e) => setForm((prev) => ({ ...prev, amount: clampNumberInput(e.target.value, { min: 0, max: 999999 }) }))}
-              onKeyDown={blockInvalidNumberKeys}
-              className="mg-input text-sm font-black"
-              placeholder="0.00"
-              required
-            />
-          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+            <div className="sm:col-span-2 lg:col-span-5">
+              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">Concepto *</label>
+              <input
+                type="text"
+                value={form.concept}
+                onChange={(e) => setForm((prev) => ({ ...prev, concept: e.target.value }))}
+                className="mg-input text-sm font-semibold"
+                placeholder="Pasaje, hielo, bolsa, compra..."
+                maxLength={120}
+                required
+              />
+            </div>
 
-          <div>
-            <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">Tipo</label>
-            <select
-              value={form.type}
-              onChange={(e) => setForm((prev) => ({ ...prev, type: e.target.value }))}
-              className="mg-input text-sm font-bold"
-            >
-              {CAJA_CHICA_TYPES.map((type) => (
-                <option key={type.value} value={type.value}>{type.label}</option>
-              ))}
-            </select>
-          </div>
+            <div className="lg:col-span-2">
+              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">Monto (Bs) *</label>
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                max="999999"
+                step="any"
+                value={form.amount}
+                onChange={(e) => setForm((prev) => ({ ...prev, amount: clampNumberInput(e.target.value, { min: 0, max: 999999 }) }))}
+                onKeyDown={blockInvalidNumberKeys}
+                className="mg-input text-sm font-black tabular-nums"
+                placeholder="0.00"
+                required
+              />
+            </div>
 
-          <div>
-            <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">Referencia</label>
-            <input
-              type="text"
-              value={form.reference}
-              onChange={(e) => setForm((prev) => ({ ...prev, reference: e.target.value }))}
-              className="mg-input text-sm font-semibold"
-              placeholder="Proforma, recibo..."
-              maxLength={60}
-            />
-          </div>
+            <div className="lg:col-span-3">
+              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">N° Recibo / Proforma</label>
+              <input
+                type="text"
+                value={form.reference}
+                onChange={(e) => setForm((prev) => ({ ...prev, reference: e.target.value }))}
+                className="mg-input text-sm font-semibold"
+                placeholder="Opcional"
+                maxLength={60}
+              />
+            </div>
 
-          <div className="sm:col-span-2 xl:col-span-1 flex items-end">
-            <button
-              type="submit"
-              disabled={saving}
-              className="mg-btn-primary w-full min-h-[42px] text-xs disabled:opacity-60"
-            >
-              {saving ? 'Guardando...' : 'Agregar gasto'}
-            </button>
-          </div>
-
-          <div className="sm:col-span-2 xl:col-span-6">
-            <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">Nota (opcional)</label>
-            <input
-              type="text"
-              value={form.notes}
-              onChange={(e) => setForm((prev) => ({ ...prev, notes: e.target.value }))}
-              className="mg-input text-sm font-semibold"
-              placeholder="Detalle adicional"
-              maxLength={140}
-            />
+            <div className="flex items-end sm:col-span-2 lg:col-span-2">
+              <button
+                type="submit"
+                disabled={saving}
+                className="mg-btn-primary flex min-h-[42px] w-full items-center justify-center gap-1.5 text-xs disabled:opacity-60"
+              >
+                <AppIcon name="agregar" size={15} color="#fff" />
+                {saving ? 'Guardando...' : 'Registrar'}
+              </button>
+            </div>
           </div>
         </form>
       </SectionCard>
 
       <SectionCard
-        title={`Movimientos de caja chica (${filtered.length})`}
-        subtitle="Gastos menores registrados desde esta caja."
+        title={`Movimientos (${filtered.length})`}
         action={(
-          <div className="relative w-full sm:w-64">
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--mg-text-muted)]">
-              <AppIcon name="search" size={14} />
-            </span>
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar concepto..."
-              className="mg-input min-h-[36px] pl-8 text-xs"
-            />
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <div className="inline-flex rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-0.5">
+              {PERIOD_FILTERS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setPeriodFilter(opt.id)}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-black transition-colors ${
+                    periodFilter === opt.id
+                      ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]'
+                      : 'text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <div className="inline-flex rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-0.5">
+              {TYPE_FILTERS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setTypeFilter(opt.id)}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-black transition-colors ${
+                    typeFilter === opt.id
+                      ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]'
+                      : 'text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <div className="relative w-full sm:w-48">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--mg-text-muted)]">
+                <AppIcon name="search" size={14} />
+              </span>
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar..."
+                className="mg-input min-h-[34px] pl-8 text-xs"
+              />
+            </div>
           </div>
         )}
         bodyClassName="divide-y divide-[var(--mg-separator)]"
@@ -249,14 +325,11 @@ export default function CajaChicaPanel() {
             <div className="h-7 w-7 animate-spin rounded-full border-4 border-[var(--mg-brand-border)] border-t-transparent" />
           </div>
         ) : filtered.length === 0 ? (
-          <div className="p-4">
-            <EmptyState
-              icon="cash"
-              title={items.length === 0 ? 'Sin gastos de caja chica' : 'Sin resultados'}
-              description={items.length === 0
-                ? 'Registra gastos menores, compras pequeñas de proforma o gastos varios de caja chica.'
-                : 'Prueba con otro concepto o referencia.'}
-            />
+          <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]">
+              <AppIcon name="cash" size={20} />
+            </span>
+            <p className="text-sm font-black text-[var(--mg-text-primary)]">Sin movimientos</p>
           </div>
         ) : (
           filtered.map((item) => {
@@ -283,9 +356,9 @@ export default function CajaChicaPanel() {
                     </span>
                   </div>
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] font-medium text-[var(--mg-text-muted)]">
-                    <span>{formatDate(item.createdAt)}</span>
+                    <span>{formatDateTime(item.createdAt || item.created_at)}</span>
                     {item.reference ? <><span>·</span><span className="truncate">{item.reference}</span></> : null}
-                    {item.notes ? <><span>·</span><span className="truncate">{item.notes}</span></> : null}
+                    {item.createdBy ? <><span>·</span><span className="truncate">{item.createdBy}</span></> : null}
                   </p>
                 </div>
 
@@ -313,7 +386,7 @@ export default function CajaChicaPanel() {
         isOpen={!!deleting}
         onClose={() => { if (!deletingBusy) setDeleting(null); }}
         onConfirm={handleDelete}
-        title="Eliminar gasto de caja chica"
+        title="Eliminar registro"
         message={deleting ? `"${deleting.concept}" · ${formatBs(deleting.amount)}` : ''}
         danger={true}
         loading={deletingBusy}
