@@ -1,5 +1,6 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
+import { ChevronDown } from 'lucide-react';
 import { formatBs, formatBsShort } from '../../utils/currency';
 
 function buildMonotonePath(points, baselineY, minY) {
@@ -61,7 +62,8 @@ function getOperationalSlice(data = []) {
   return data.slice(start, end + 1);
 }
 
-export function DonutChart({ data = [], size = 148, isToday = true }) {
+export function DonutChart({ data = [], size = 148, isToday = true, showCategoryHint = false }) {
+  const [collapsed, setCollapsed] = useState({});
   const total = data.reduce((sum, item) => sum + Number(item.value || 0), 0);
 
   if (total === 0) {
@@ -98,7 +100,7 @@ export function DonutChart({ data = [], size = 148, isToday = true }) {
             offset += segLen;
             return (
               <motion.circle
-                key={item.label || idx}
+                key={`${item.category || ''}-${item.label || idx}`}
                 cx={size / 2}
                 cy={size / 2}
                 r={radius}
@@ -130,29 +132,85 @@ export function DonutChart({ data = [], size = 148, isToday = true }) {
         {data.map((item, idx) => {
           const val = Number(item.value || 0);
           const pct = ((val / total) * 100).toFixed(1);
+          const subs = Array.isArray(item.subcategories) ? item.subcategories : [];
+          const hasSubs = subs.length > 0;
+          const rowKey = `${item.category || ''}-${item.label || idx}`;
+          const isExpanded = !collapsed[rowKey];
+          const showParent = showCategoryHint && item.category && item.category !== item.label;
+
           return (
             <div
-              key={item.label || idx}
-              className="flex items-center justify-between gap-3 rounded-xl border border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] px-3.5 py-2 text-xs"
+              key={rowKey}
+              className="rounded-xl border border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] px-3.5 py-2 text-xs"
             >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: item.color }}
-                />
-                <span className="truncate font-bold text-[var(--mg-text-primary)]">
-                  {item.label}
-                </span>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: item.color }}
+                  />
+                  <span className="truncate font-bold text-[var(--mg-text-primary)]">
+                    {item.label}
+                  </span>
+                  {showParent && (
+                    <span className="shrink-0 rounded-md bg-[var(--mg-bg-section)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--mg-text-muted)]">
+                      {item.category}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex shrink-0 items-center gap-2 tabular-nums">
+                  <span className="rounded-md bg-[var(--mg-bg-section)] px-2 py-0.5 text-[10px] font-bold text-[var(--mg-text-muted)]">
+                    {pct}%
+                  </span>
+                  <span className="font-black text-[var(--mg-text-primary)]">
+                    {formatBs(val)}
+                  </span>
+                  {hasSubs && (
+                    <button
+                      type="button"
+                      onClick={() => setCollapsed((prev) => ({ ...prev, [rowKey]: !prev[rowKey] }))}
+                      aria-label={isExpanded ? `Ocultar subcategorías de ${item.label}` : `Ver subcategorías de ${item.label}`}
+                      className="flex h-5 w-5 items-center justify-center rounded-md text-[var(--mg-text-muted)] transition-colors hover:bg-[var(--mg-bg-section)] hover:text-[var(--mg-text-primary)]"
+                    >
+                      <ChevronDown className={`h-3.5 w-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                    </button>
+                  )}
+                </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-2 tabular-nums">
-                <span className="rounded-md bg-[var(--mg-bg-section)] px-2 py-0.5 text-[10px] font-bold text-[var(--mg-text-muted)]">
-                  {pct}%
-                </span>
-                <span className="font-black text-[var(--mg-text-primary)]">
-                  {formatBs(val)}
-                </span>
-              </div>
+              {hasSubs && isExpanded && (
+                <div className="mt-2 space-y-1.5 border-t border-[var(--mg-separator)] pt-2 pl-3">
+                  {subs.map((sub, subIdx) => {
+                    const subVal = Number(sub.value || 0);
+                    const subPct = ((subVal / total) * 100).toFixed(1);
+                    return (
+                      <div
+                        key={`${rowKey}-sub-${sub.label || subIdx}`}
+                        className="flex items-center justify-between gap-2 text-[11px]"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ backgroundColor: sub.color || item.color }}
+                          />
+                          <span className="truncate font-semibold text-[var(--mg-text-secondary)]">
+                            {sub.label}
+                          </span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2 tabular-nums">
+                          <span className="rounded bg-[var(--mg-bg-section)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--mg-text-muted)]">
+                            {subPct}%
+                          </span>
+                          <span className="font-bold text-[var(--mg-text-primary)]">
+                            {formatBs(subVal)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           );
         })}
@@ -385,19 +443,87 @@ export function LineChart({ data = [], isToday = true }) {
 
 export function DashboardCharts({
   categorySalesChartData = [],
+  subcategorySalesChartData = [],
   hourlyTrendData = [],
   isToday = true,
 }) {
+  const [categoryView, setCategoryView] = useState('categories');
+
+  const resolvedSubcategoryData = useMemo(() => {
+    if (subcategorySalesChartData.length > 0) return subcategorySalesChartData;
+    const hasNested = categorySalesChartData.some(
+      (cat) => Array.isArray(cat.subcategories) && cat.subcategories.length > 0
+    );
+    if (!hasNested) return [];
+    const flattened = [];
+    categorySalesChartData.forEach((cat) => {
+      if (Array.isArray(cat.subcategories) && cat.subcategories.length > 0) {
+        cat.subcategories.forEach((sub) => {
+          flattened.push({
+            label: sub.label,
+            category: sub.category || cat.label,
+            value: sub.value,
+            color: sub.color || cat.color,
+          });
+        });
+      } else {
+        flattened.push({
+          label: cat.label,
+          category: cat.label,
+          value: cat.value,
+          color: cat.color,
+        });
+      }
+    });
+    return flattened.sort((a, b) => Number(b.value || 0) - Number(a.value || 0));
+  }, [categorySalesChartData, subcategorySalesChartData]);
+
+  const hasSubcategories = resolvedSubcategoryData.length > 0;
+  const activeView = hasSubcategories ? categoryView : 'categories';
+  const activeDonutData = activeView === 'subcategories' ? resolvedSubcategoryData : categorySalesChartData;
+
   return (
     <div className="grid grid-cols-1 gap-4 lg:col-span-2 lg:grid-cols-2">
       <div className="flex h-full flex-col rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)]">
-        <div className="mb-3 flex items-center gap-2">
-          <span className="h-3.5 w-1 rounded-full bg-[var(--mg-brand)]" aria-hidden="true" />
-          <h4 className="flex items-center gap-1.5 text-sm font-black tracking-tight text-[var(--mg-text-primary)]">
-            <span>Ventas por categoría</span>
-          </h4>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="h-3.5 w-1 rounded-full bg-[var(--mg-brand)]" aria-hidden="true" />
+            <h4 className="flex items-center gap-1.5 text-sm font-black tracking-tight text-[var(--mg-text-primary)]">
+              <span>Ventas por categoría</span>
+            </h4>
+          </div>
+          {hasSubcategories && (
+            <div className="inline-flex rounded-lg border border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] p-0.5 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => setCategoryView('categories')}
+                className={`rounded-md px-2 py-1 transition-colors ${
+                  activeView === 'categories'
+                    ? 'bg-[var(--mg-brand)] text-white'
+                    : 'text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)]'
+                }`}
+              >
+                Categorías
+              </button>
+              <button
+                type="button"
+                onClick={() => setCategoryView('subcategories')}
+                className={`rounded-md px-2 py-1 transition-colors ${
+                  activeView === 'subcategories'
+                    ? 'bg-[var(--mg-brand)] text-white'
+                    : 'text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)]'
+                }`}
+              >
+                Subcategorías
+              </button>
+            </div>
+          )}
         </div>
-        <DonutChart data={categorySalesChartData} isToday={isToday} />
+        <DonutChart
+          data={activeDonutData}
+          isToday={isToday}
+          showCategoryHint={activeView === 'subcategories'}
+        />
       </div>
 
       <div className="flex h-full flex-col rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)]">

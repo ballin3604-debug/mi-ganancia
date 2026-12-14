@@ -269,4 +269,51 @@ describe('Rediseño del Inicio', () => {
     expect(screen.getByText('Sin datos de categorías en esta fecha.')).toBeInTheDocument();
     expect(screen.getByText('No hay ventas en esta fecha para mostrar la curva.')).toBeInTheDocument();
   });
+
+  it('muestra ventas por categorías con sus subcategorías y permite alternar a vista Subcategorías', () => {
+    render(
+      <DashboardCharts
+        categorySalesChartData={[
+          {
+            label: 'Platos',
+            value: 900,
+            color: '#0F9675',
+            subcategories: [
+              { label: 'Hamburguesas', value: 600, category: 'Platos', color: '#0F9675' },
+              { label: 'Alitas', value: 300, category: 'Platos', color: '#1E523C' },
+            ],
+          },
+          {
+            label: 'Bebidas',
+            value: 100,
+            color: '#F59E0B',
+            subcategories: [],
+          },
+        ]}
+        hourlyTrendData={[]}
+      />
+    );
+
+    expect(screen.getByText('Ventas por categoría')).toBeInTheDocument();
+    expect(screen.getByText('Bs 1,000')).toBeInTheDocument();
+    expect(screen.getByText('Platos')).toBeInTheDocument();
+    expect(screen.getByText('90.0%')).toBeInTheDocument();
+    expect(screen.getByText('Hamburguesas')).toBeInTheDocument();
+    expect(screen.getByText('60.0%')).toBeInTheDocument();
+    expect(screen.getByText('Bs 600.00')).toBeInTheDocument();
+    expect(screen.getByText('Alitas')).toBeInTheDocument();
+    expect(screen.getByText('30.0%')).toBeInTheDocument();
+    expect(screen.getByText('Bs 300.00')).toBeInTheDocument();
+    expect(screen.getByText('Bebidas')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar subcategorías de Platos' }));
+    expect(screen.queryByText('Hamburguesas')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Subcategorías' }));
+    expect(screen.getByText('Hamburguesas')).toBeInTheDocument();
+    expect(screen.getByText('Alitas')).toBeInTheDocument();
+    expect(screen.getAllByText('Platos')).toHaveLength(2);
+    expect(screen.getByText('Bebidas')).toBeInTheDocument();
+    expect(screen.getByText('Bs 1,000')).toBeInTheDocument();
+  });
 });

@@ -305,17 +305,14 @@ export default function Dashboard() {
     return top.map((item, i) => ({ ...item, color: colors[i % colors.length] }));
   }, [scopedItemsMap]);
 
-  // Datos del gráfico de ventas por categoría
-  const categorySalesChartData = useMemo(() => {
-    const categoryTotals = {};
-    Object.values(scopedItemsMap).flat().forEach((item) => {
-      const cat = item.category || 'Otros';
-      categoryTotals[cat] = (categoryTotals[cat] || 0) + (item.subtotal || 0);
+  const { categorySalesChartData, subcategorySalesChartData } = useMemo(() => {
+    const productsById = new Map();
+    const productsByName = new Map();
+    products.forEach((p) => {
+      if (p?.id) productsById.set(p.id, p);
+      const normName = String(p?.name || '').trim().toLowerCase();
+      if (normName && !productsByName.has(normName)) productsByName.set(normName, p);
     });
-
-    const sorted = Object.entries(categoryTotals)
-      .map(([label, value]) => ({ label, value }))
-      .sort((a, b) => b.value - a.value);
 
     const colors = [
       palette.action[600],
@@ -327,8 +324,95 @@ export default function Dashboard() {
       palette.action[400],
       palette.brand[400],
     ];
-    return sorted.map((item, i) => ({ ...item, color: colors[i % colors.length] }));
-  }, [scopedItemsMap]);
+
+    const categoryMap = {};
+    let hasAnySubcategory = false;
+
+    Object.values(scopedItemsMap).flat().forEach((item) => {
+      const product =
+        productsById.get(item.productId || item.product_id)
+        || productsByName.get(String(item.productName || item.product_name || '').trim().toLowerCase())
+        || null;
+      const cat = String(item.category || product?.category || 'Otros').trim() || 'Otros';
+      const rawSub = String(item.subcategory || product?.subcategory || '').trim();
+      const val = Number(item.subtotal || 0);
+
+      if (rawSub) hasAnySubcategory = true;
+      if (!categoryMap[cat]) {
+        categoryMap[cat] = { value: 0, subs: {} };
+      }
+      categoryMap[cat].value += val;
+      categoryMap[cat].subs[rawSub] = (categoryMap[cat].subs[rawSub] || 0) + val;
+    });
+
+    const sortedCategories = Object.entries(categoryMap)
+      .map(([label, data]) => {
+        const subEntries = Object.entries(data.subs);
+        const hasNamedSub = subEntries.some(([k]) => k !== '');
+        const subcategories = hasNamedSub
+          ? subEntries
+            .map(([subKey, subVal]) => ({
+              label: subKey || 'Sin subcategoría',
+              value: subVal,
+              category: label,
+            }))
+            .sort((a, b) => b.value - a.value)
+          : [];
+        return { label, value: data.value, subcategories };
+      })
+      .sort((a, b) => b.value - a.value);
+
+    const subRows = [];
+    if (hasAnySubcategory) {
+      sortedCategories.forEach((catEntry) => {
+        if (catEntry.subcategories.length > 0) {
+          catEntry.subcategories.forEach((sub) => {
+            subRows.push({
+              key: `${catEntry.label}::${sub.label}`,
+              label: sub.label,
+              category: catEntry.label,
+              value: sub.value,
+            });
+          });
+        } else {
+          subRows.push({
+            key: `${catEntry.label}::${catEntry.label}`,
+            label: catEntry.label,
+            category: catEntry.label,
+            value: catEntry.value,
+          });
+        }
+      });
+      subRows.sort((a, b) => b.value - a.value);
+    }
+
+    const subColorByKey = new Map();
+    const subcategoryData = subRows.map((row, idx) => {
+      const color = colors[idx % colors.length];
+      subColorByKey.set(row.key, color);
+      return {
+        label: row.label,
+        category: row.category,
+        value: row.value,
+        color,
+      };
+    });
+
+    const categoryData = sortedCategories.map((catEntry, idx) => ({
+      label: catEntry.label,
+      value: catEntry.value,
+      color: colors[idx % colors.length],
+      subcategories: catEntry.subcategories.map((sub, subIdx) => ({
+        ...sub,
+        color: subColorByKey.get(`${catEntry.label}::${sub.label}`) || colors[subIdx % colors.length],
+      })),
+    }));
+
+    return {
+      categorySalesChartData: categoryData,
+      subcategorySalesChartData: subcategoryData,
+    };
+  }, [scopedItemsMap, products]);
 
   // Tendencia por media hora (48 franjas)
   const hourlyTrendData = useMemo(() => {
@@ -734,6 +818,7 @@ export default function Dashboard() {
           <TopProductsCard data={topProductsChartData} isToday={isSelectedToday} />
           <DashboardCharts
             categorySalesChartData={categorySalesChartData}
+            subcategorySalesChartData={subcategorySalesChartData}
             hourlyTrendData={hourlyTrendData}
             isToday={isSelectedToday}
           />
