@@ -19,6 +19,8 @@ const state = vi.hoisted(() => ({
     return {
       id: 'arq-1',
       cash_session_id: data.cashSessionId,
+      counted_cash: data.countedCash,
+      qr_sales: data.qrSales,
       difference: 0,
       closed_at: '2026-12-02T14:02:00.000Z',
     };
@@ -92,7 +94,7 @@ vi.mock('../services/sales', () => ({
 vi.mock('../services/cashRegister', () => ({
   CASH_DENOMINATIONS: [200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1],
   DEFAULT_MOBILE_OPENING_CASH: 0,
-  calculateCashMovements: vi.fn(() => ({ cashSales: 50, qrSales: 0, cashExpenses: 0, expectedCash: 250 })),
+  calculateCashMovements: vi.fn(() => ({ cashSales: 50, qrSales: 80, cashExpenses: 0, expectedCash: 50 })),
   getCashSessions: vi.fn(async () => state.sessions),
   subscribeCashSessions: vi.fn((_, cb) => {
     state.sessionListener = cb;
@@ -117,7 +119,7 @@ describe('CashierCashSessionPanel', () => {
     state.sessions = [];
   });
 
-  it('muestra ventana flotante post-arqueo en PC con aviso de Bs 200.00 y opción Salir', async () => {
+  it('muestra QR esperado en el arqueo, sin fondo inicial, y ventana post-arqueo con opción Salir', async () => {
     state.isLocalCashier = true;
     state.localCashierId = 'lc-1';
     state.memberShift = null;
@@ -129,7 +131,7 @@ describe('CashierCashSessionPanel', () => {
       local_cashier_id: 'lc-1',
       cashier_id: null,
       cashier_name: 'Carlos PC',
-      opening_cash: 200,
+      opening_cash: 0,
       status: 'open',
       opened_at: '2026-12-02T12:00:00.000Z',
       check_in_at: '2026-12-02T12:00:00.000Z',
@@ -145,27 +147,44 @@ describe('CashierCashSessionPanel', () => {
       expect(screen.getByText(/Mi caja abierta · PC \(Terminal\)/i)).toBeTruthy();
     });
     expect(screen.getByText(/Entrada registrada:/i)).toBeTruthy();
+    expect(screen.getByText('QR esperado')).toBeTruthy();
+    expect(screen.getByText('Bs 80.00')).toBeTruthy();
 
     fireEvent.click(screen.getByText('Cerrar caja / Arqueo'));
+    expect(screen.queryByLabelText('Fondo inicial de caja')).toBeNull();
+    expect(screen.getAllByText('Bs 80.00').length).toBeGreaterThanOrEqual(2);
     fireEvent.click(screen.getByText('Ingresar total directamente'));
-    fireEvent.change(screen.getByPlaceholderText('Escribe el total contado'), { target: { value: '250' } });
+    fireEvent.change(screen.getByPlaceholderText('Escribe el total contado'), { target: { value: '50' } });
     fireEvent.click(screen.getByText('Guardar arqueo'));
 
     await waitFor(() => {
       expect(state.createCashArqueo).toHaveBeenCalledTimes(1);
     });
+    expect(state.createCashArqueo).toHaveBeenCalledWith(
+      'b1',
+      'owner-1',
+      'Carlos PC',
+      expect.objectContaining({
+        openingCash: 0,
+        qrSales: 80,
+        expectedCash: 50,
+        countedCash: 50,
+      })
+    );
     expect(state.clearTerminalMode).not.toHaveBeenCalled();
 
     const modal = await screen.findByRole('dialog', { name: 'Arqueo realizado' });
     expect(modal.textContent).toContain('Arqueo realizado');
     expect(modal.textContent).toMatch(/Que tengas (un buen día|buenas tardes|buenas noches)/);
-    expect(modal.textContent).toContain('Bs 200.00');
+    expect(modal.textContent).toContain('Bs 80.00');
+    expect(modal.textContent).toContain('Caja chica');
+    expect(modal.textContent).not.toContain('Fondo para la siguiente caja');
 
     fireEvent.click(screen.getByRole('button', { name: 'Salir' }));
     expect(state.clearTerminalMode).toHaveBeenCalledTimes(1);
   });
 
-  it('permite abrir nueva caja con Bs 200.00 desde la ventana flotante post-arqueo en PC', async () => {
+  it('permite abrir nueva caja sin fondo inicial desde la ventana flotante post-arqueo en PC', async () => {
     state.isLocalCashier = true;
     state.localCashierId = 'lc-1';
     state.memberShift = null;
@@ -177,7 +196,7 @@ describe('CashierCashSessionPanel', () => {
       local_cashier_id: 'lc-1',
       cashier_id: null,
       cashier_name: 'Carlos PC',
-      opening_cash: 200,
+      opening_cash: 0,
       status: 'open',
       opened_at: '2026-12-02T12:00:00.000Z',
       check_in_at: '2026-12-02T12:00:00.000Z',
@@ -195,7 +214,7 @@ describe('CashierCashSessionPanel', () => {
 
     fireEvent.click(screen.getByText('Cerrar caja / Arqueo'));
     fireEvent.click(screen.getByText('Ingresar total directamente'));
-    fireEvent.change(screen.getByPlaceholderText('Escribe el total contado'), { target: { value: '250' } });
+    fireEvent.change(screen.getByPlaceholderText('Escribe el total contado'), { target: { value: '50' } });
     fireEvent.click(screen.getByText('Guardar arqueo'));
 
     await screen.findByRole('dialog', { name: 'Arqueo realizado' });
@@ -209,14 +228,14 @@ describe('CashierCashSessionPanel', () => {
         expect.objectContaining({
           branchId: 'br-1',
           localCashierId: 'lc-1',
-          openingCash: 200,
+          openingCash: 0,
         })
       );
     });
     expect(state.activateTerminalSession).toHaveBeenCalledWith(
       expect.objectContaining({
         cashSessionId: 'cs-pc-reopened',
-        openingCash: 200,
+        openingCash: 0,
       })
     );
     expect(state.clearTerminalMode).not.toHaveBeenCalled();
@@ -231,7 +250,7 @@ describe('CashierCashSessionPanel', () => {
       local_cashier_id: null,
       cashier_id: 'cashier-mob',
       cashier_name: 'María Móvil',
-      opening_cash: 200,
+      opening_cash: 0,
       status: 'open',
       opened_at: '2026-12-02T12:00:00.000Z',
       check_in_at: '2026-12-02T12:00:00.000Z',
@@ -249,7 +268,7 @@ describe('CashierCashSessionPanel', () => {
 
     fireEvent.click(screen.getByText('Cerrar caja / Arqueo'));
     fireEvent.click(screen.getByText('Ingresar total directamente'));
-    fireEvent.change(screen.getByPlaceholderText('Escribe el total contado'), { target: { value: '250' } });
+    fireEvent.change(screen.getByPlaceholderText('Escribe el total contado'), { target: { value: '50' } });
     fireEvent.click(screen.getByText('Guardar arqueo'));
 
     await waitFor(() => {

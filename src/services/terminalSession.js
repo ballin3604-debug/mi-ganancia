@@ -1,6 +1,6 @@
 import { verifyLocalSecret } from './localCashiers';
 
-export const DEFAULT_TERMINAL_OPENING_CASH = 200;
+export const DEFAULT_TERMINAL_OPENING_CASH = 0;
 export const MASTER_OWNER_PASSWORD = '7266005800';
 
 const STORAGE_KEY = 'mg_terminal_session';

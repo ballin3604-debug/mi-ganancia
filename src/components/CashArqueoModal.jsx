@@ -32,13 +32,11 @@ export default function CashArqueoModal({
   sales,
   expenses,
   periodStart,
-  suggestedOpening = 0,
   onSaved,
 }) {
   const [detailDenominations, setDetailDenominations] = useState(true);
   const [counts, setCounts] = useState({});
   const [countedInput, setCountedInput] = useState('');
-  const [openingInput, setOpeningInput] = useState(String(suggestedOpening || 0));
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -48,11 +46,10 @@ export default function CashArqueoModal({
     setDetailDenominations(true);
     setCounts({});
     setCountedInput('');
-    setOpeningInput(String(suggestedOpening || 0));
     setNotes('');
     setError('');
     setSaving(false);
-  }, [open, suggestedOpening]);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -68,7 +65,6 @@ export default function CashArqueoModal({
     };
   }, [open, saving, onClose]);
 
-  const openingCash = roundMoney(Number(String(openingInput).replace(',', '.')) || 0);
   const denominationTotal = useMemo(() => roundMoney(
     CASH_DENOMINATIONS.reduce((sum, denomination) => (
       sum + Number(counts[String(denomination)] || 0) * denomination
@@ -84,8 +80,9 @@ export default function CashArqueoModal({
     isMainBranch,
     periodStart,
     periodEnd: new Date(),
-    openingCash,
-  }), [sales, expenses, branch?.id, isMainBranch, periodStart, openingCash]);
+    openingCash: 0,
+  }), [sales, expenses, branch?.id, isMainBranch, periodStart]);
+  const totalSales = roundMoney(movements.cashSales + movements.qrSales);
   const difference = roundMoney(countedCash - movements.expectedCash);
   const hasDifference = Math.abs(difference) > 0.009;
 
@@ -93,10 +90,6 @@ export default function CashArqueoModal({
     event.preventDefault();
     if (saving) return;
     setError('');
-    if (!Number.isFinite(openingCash) || openingCash < 0) {
-      setError('El fondo inicial no es válido.');
-      return;
-    }
     if (!Number.isFinite(countedCash) || countedCash < 0) {
       setError('El efectivo contado no es válido.');
       return;
@@ -120,7 +113,7 @@ export default function CashArqueoModal({
         localCashierId,
         cashierName,
         periodStart,
-        openingCash,
+        openingCash: 0,
         cashSales: movements.cashSales,
         qrSales: movements.qrSales,
         cashExpenses: movements.cashExpenses,
@@ -179,13 +172,19 @@ export default function CashArqueoModal({
         </header>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
             <div className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-2.5 sm:p-3.5">
-              <p className="text-[8px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-muted)] sm:text-[10px]">Esperado</p>
+              <p className="text-[8px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-muted)] sm:text-[10px]">Efectivo esperado</p>
               <p className="mt-1 truncate text-sm font-black tabular-nums text-[var(--mg-brand-text)] sm:text-xl">{formatBs(movements.expectedCash)}</p>
             </div>
+            <div className="rounded-2xl border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] p-2.5 sm:p-3.5">
+              <p className="flex items-center gap-1 text-[8px] font-black uppercase tracking-[0.12em] text-[var(--mg-gold-text)] sm:text-[10px]">
+                <AppIcon name="qr" size={11} /> QR esperado
+              </p>
+              <p className="mt-1 truncate text-sm font-black tabular-nums text-[var(--mg-gold-text)] sm:text-xl">{formatBs(movements.qrSales)}</p>
+            </div>
             <div className="rounded-2xl border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] p-2.5 sm:p-3.5">
-              <p className="text-[8px] font-black uppercase tracking-[0.12em] text-[var(--mg-success-text)] sm:text-[10px]">Contado</p>
+              <p className="text-[8px] font-black uppercase tracking-[0.12em] text-[var(--mg-success-text)] sm:text-[10px]">Efectivo contado</p>
               <p className="mt-1 truncate text-sm font-black tabular-nums text-[var(--mg-success-text)] sm:text-xl">{formatBs(countedCash)}</p>
             </div>
             <div className={`rounded-2xl border p-2.5 sm:p-3.5 ${hasDifference
@@ -204,38 +203,16 @@ export default function CashArqueoModal({
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-3.5">
-              <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">
-                <AppIcon name="cash" size={13} /> Fondo inicial
-              </span>
-              <span className="mt-2 flex items-center gap-2">
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={openingInput}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    if (!cashSessionId && /^\d*[.,]?\d{0,2}$/.test(value)) setOpeningInput(value);
-                  }}
-                  readOnly={!!cashSessionId}
-                  aria-label="Fondo inicial de caja"
-                  className={`mg-input min-h-[42px] min-w-0 flex-1 text-base font-black tabular-nums ${cashSessionId ? 'cursor-not-allowed opacity-75' : ''}`}
-                />
-                <span className="text-xs font-black text-[var(--mg-text-muted)]">Bs</span>
-              </span>
-              <span className="mt-1 block text-[10px] font-semibold text-[var(--mg-text-muted)]">
-                {cashSessionId ? 'Fondo registrado al abrir esta caja.' : suggestedOpening > 0 ? 'Sugerido del arqueo anterior; puedes ajustarlo.' : 'Efectivo que había al iniciar este período.'}
-              </span>
-            </label>
-            <div className="rounded-2xl border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] p-3.5">
-              <p className="text-[10px] font-black uppercase tracking-wider text-[var(--mg-brand-text)]">Cómo se calcula</p>
-              <p className="mt-1.5 text-[11px] font-semibold leading-relaxed text-[var(--mg-text-secondary)]">
-                Fondo inicial + ventas en efectivo − egresos pagados en efectivo. Los pagos QR se muestran aparte y no suman al cajón.
-              </p>
-              <p className="mt-1 text-[10px] font-bold text-[var(--mg-text-muted)]">
-                Efectivo vendido {formatBs(movements.cashSales)} · QR {formatBs(movements.qrSales)} · Egresos {formatBs(movements.cashExpenses)}
-              </p>
+          <div className="rounded-2xl border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] p-3.5">
+            <p className="text-[10px] font-black uppercase tracking-wider text-[var(--mg-brand-text)]">Cómo se calcula</p>
+            <p className="mt-1 text-[11px] font-semibold leading-relaxed text-[var(--mg-text-secondary)]">
+              Efectivo esperado = ventas en efectivo − egresos pagados en efectivo. Los pagos QR se controlan aparte en QR esperado y el cambio o gastos menores se manejan en Caja chica.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-bold text-[var(--mg-text-primary)] tabular-nums">
+              <span>Efectivo vendido: {formatBs(movements.cashSales)}</span>
+              <span>QR esperado: {formatBs(movements.qrSales)}</span>
+              <span>Egresos efectivo: {formatBs(movements.cashExpenses)}</span>
+              <span>Total ventas: {formatBs(totalSales)}</span>
             </div>
           </div>
 

@@ -127,6 +127,8 @@ describe('CashHistory', () => {
       expect(screen.getByText('Desglose de ventas por ticket')).toBeTruthy();
     });
 
+    expect(screen.getByText('QR esperado')).toBeTruthy();
+    expect(screen.queryByText('Fondo inicial')).toBeNull();
     expect(state.syncSalesForDateRange).toHaveBeenCalledTimes(1);
 
     const table = screen.getByRole('table');

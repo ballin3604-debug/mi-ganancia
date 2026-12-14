@@ -4,7 +4,6 @@ import { useAuth } from '../context/AuthContext';
 import { useBranches } from '../context/BranchContext';
 import { getCashSessions, openCashSession, subscribeCashSessions } from '../services/cashRegister';
 import { AppIcon } from './icons';
-import { formatBs } from '../utils/currency';
 import {
   describeShiftStatus,
   formatShiftDays,
@@ -29,7 +28,6 @@ export default function CashSessionPanel({ members = [] }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [selectedCashierId, setSelectedCashierId] = useState('');
-  const [openingCash, setOpeningCash] = useState('0');
   const [error, setError] = useState('');
   const [now, setNow] = useState(() => new Date());
 
@@ -84,18 +82,13 @@ export default function CashSessionPanel({ members = [] }) {
   async function handleOpenCash() {
     if (saving || activeSession || !activeBranchId || !selectedCashier || shiftBlocked) return;
     setError('');
-    const amount = Number(String(openingCash).replace(',', '.'));
-    if (!Number.isFinite(amount) || amount < 0) {
-      setError('Ingresa un fondo inicial válido.');
-      return;
-    }
     setSaving(true);
     try {
       const session = await openCashSession(businessId, user?.uid, sellerName || user?.displayName || user?.email, {
         branchId: activeBranchId,
         cashierId: selectedCashier.id,
         cashierName: selectedCashier.displayName || selectedCashier.email || 'Cajero',
-        openingCash: amount,
+        openingCash: 0,
         shift: selectedShift,
         now: new Date(),
       });
@@ -146,7 +139,7 @@ export default function CashSessionPanel({ members = [] }) {
                   Caja abierta · {activeSession.cashier_name} ({activeSession.local_cashier_id ? 'PC' : 'Celular'})
                 </p>
                 <p className="mt-0.5 text-[10px] font-semibold text-[var(--mg-text-secondary)]">
-                  Fondo {formatBs(activeSession.opening_cash)} · Entrada {formatOpenedAt(activeSession.check_in_at || activeSession.opened_at)} · abrió {activeSession.opened_by_name || 'Dueño'}
+                  Entrada {formatOpenedAt(activeSession.check_in_at || activeSession.opened_at)} · abrió {activeSession.opened_by_name || 'Dueño'}
                 </p>
                 {activeSession.shift_label && activeSession.shift_start && activeSession.shift_end ? (
                   <p className="mt-0.5 text-[10px] font-semibold text-[var(--mg-text-muted)]">
@@ -214,39 +207,17 @@ export default function CashSessionPanel({ members = [] }) {
               </span>
             </div>
 
-            <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px_auto] md:items-end">
+            <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
               <label className="block min-w-0">
                 <span className="mb-1 block text-[9px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Cajero responsable</span>
                 <select value={selectedCashierId} onChange={(event) => { setSelectedCashierId(event.target.value); setError(''); }} className="mg-input min-h-[42px] !rounded-xl py-2 text-sm">
                   {cashiers.map((cashier) => <option key={cashier.id} value={cashier.id}>{cashier.displayName || cashier.email || 'Cajero'}</option>)}
                 </select>
               </label>
-              <label className="block min-w-0">
-                <span className="mb-1 flex items-center justify-between gap-2 text-[9px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">
-                  <span>Fondo inicial (Bs)</span>
-                  <span className="flex items-center gap-1">
-                    {['0', '200'].map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => setOpeningCash(preset)}
-                        className={`rounded-md px-1.5 py-0.5 text-[9px] font-black ${
-                          String(openingCash).trim() === preset
-                            ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]'
-                            : 'bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)]'
-                        }`}
-                      >
-                        Bs {preset}
-                      </button>
-                    ))}
-                  </span>
-                </span>
-                <input type="number" min="0" step="0.01" value={openingCash} onChange={(event) => setOpeningCash(event.target.value)} className="mg-input min-h-[42px] !rounded-xl py-2 text-sm font-black tabular-nums" />
-              </label>
               <button type="button" onClick={handleOpenCash} disabled={saving || !activeBranchId || !selectedCashier || shiftBlocked} className="mg-orders-tile inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-4 text-xs font-black text-[var(--mg-brand-contrast)] transition-all hover:brightness-110 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50">
                 <AppIcon name={shiftBlocked ? 'seguro' : 'agregar'} size={15} /> {saving ? 'Abriendo…' : !selectedShift ? 'Sin turno' : shiftStatus.active ? 'Abrir caja' : 'Fuera de turno'}
               </button>
-              {error ? <p role="alert" className="text-[11px] font-bold text-[var(--mg-danger)] md:col-span-3">{error}</p> : null}
+              {error ? <p role="alert" className="text-[11px] font-bold text-[var(--mg-danger)] md:col-span-2">{error}</p> : null}
             </div>
           </div>
         )}

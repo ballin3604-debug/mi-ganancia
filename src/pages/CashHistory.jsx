@@ -587,13 +587,20 @@ export default function CashHistory() {
                 <DetailValue label="Efectivo esperado" value={formatBs(selectedArqueo.expected_cash)} tone="brand" />
                 <DetailValue label="Efectivo contado" value={formatBs(selectedArqueo.counted_cash)} tone="success" />
                 <DetailValue label="Diferencia" value={`${Number(selectedArqueo.difference || 0) > 0 ? '+' : ''}${formatBs(selectedArqueo.difference)}`} tone={getDifferenceStatus(selectedArqueo.difference) === 'balanced' ? 'success' : Number(selectedArqueo.difference) > 0 ? 'gold' : 'danger'} />
-                <DetailValue label="Fondo inicial" value={formatBs(selectedArqueo.opening_cash)} />
+                <DetailValue
+                  label="QR esperado"
+                  value={formatBs(selectedArqueo.qr_sales)}
+                  tone="gold"
+                  active={salesMethodFilter === 'qr'}
+                  actionHint={`${selectedSalesBreakdown.counts.qr} ${selectedSalesBreakdown.counts.qr === 1 ? 'ticket' : 'tickets'}`}
+                  onClick={() => focusSalesBreakdown('qr')}
+                />
                 <DetailValue
                   label="Ventas en efectivo"
                   value={formatBs(selectedArqueo.cash_sales)}
                   tone="success"
                   active={salesMethodFilter === 'cash'}
-                  actionHint={`${selectedSalesBreakdown.counts.cash} tickets`}
+                  actionHint={`${selectedSalesBreakdown.counts.cash} ${selectedSalesBreakdown.counts.cash === 1 ? 'ticket' : 'tickets'}`}
                   onClick={() => focusSalesBreakdown('cash')}
                 />
                 <DetailValue label="Egresos en efectivo" value={formatBs(selectedArqueo.cash_expenses)} tone="danger" />
@@ -611,7 +618,7 @@ export default function CashHistory() {
                 <span className="inline-flex items-center gap-2 text-[11px] font-bold text-[var(--mg-text-secondary)]">
                   <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--mg-info-bg)] text-[var(--mg-info)]"><AppIcon name="qr" size={14} /></span>
                   <span>
-                    Ventas QR (separadas del efectivo)
+                    Total QR esperado (separado del efectivo)
                     <span className="ml-1.5 text-[10px] font-semibold text-[var(--mg-text-muted)]">
                       · {selectedSalesBreakdown.counts.qr} {selectedSalesBreakdown.counts.qr === 1 ? 'ticket' : 'tickets'}
                     </span>

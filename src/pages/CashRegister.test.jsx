@@ -115,5 +115,8 @@ describe('CashRegister', () => {
     expect(screen.getByText('Carlos PC')).toBeTruthy();
     expect(screen.getByText('En turno / Abierta')).toBeTruthy();
     expect(screen.getAllByText('2h 15m').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('QR esperado').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Total QR esperado')).toBeTruthy();
+    expect(screen.queryByText('Fondo inicial')).toBeNull();
   });
 });

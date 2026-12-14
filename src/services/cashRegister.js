@@ -295,9 +295,9 @@ export async function openCashSession(businessId, userId, userName, data) {
   if (!businessId || !userId || !data?.branchId || (!cashierId && !localCashierId)) {
     throw new Error('Selecciona la sucursal y el cajero para abrir la caja.');
   }
-  const openingCash = Number(data.openingCash);
+  const openingCash = Number(data.openingCash ?? 0);
   if (!Number.isFinite(openingCash) || openingCash < 0) {
-    throw new Error('El fondo inicial debe ser un monto válido mayor o igual a cero.');
+    throw new Error('El monto inicial debe ser un valor válido mayor o igual a cero.');
   }
 
   const baseNow = data.now instanceof Date ? data.now : new Date();
@@ -455,7 +455,7 @@ export async function createCashArqueo(businessId, userId, userName, data) {
   if (!businessId || !userId || !data?.branchId) {
     throw new Error('Falta el negocio, usuario o sucursal para guardar el arqueo.');
   }
-  const openingCash = Number(data.openingCash);
+  const openingCash = Number(data.openingCash ?? 0);
   const countedCash = Number(data.countedCash);
   const expectedCash = Number(data.expectedCash);
   if (![openingCash, countedCash, expectedCash].every(Number.isFinite) || openingCash < 0 || countedCash < 0) {
@@ -509,9 +509,6 @@ export async function createCashArqueo(businessId, userId, userName, data) {
       session = await db.cash_sessions.get(data.cashSessionId);
       if (!session || session.business_id !== businessId || session.branch_id !== data.branchId || session.status !== 'open') {
         throw new Error('La sesión de caja ya no está abierta. Actualiza la pantalla e inténtalo de nuevo.');
-      }
-      if (Math.abs(roundMoney(session.opening_cash) - openingCash) > 0.009) {
-        throw new Error('El fondo inicial no coincide con la apertura de caja. Actualiza la pantalla e inténtalo de nuevo.');
       }
       row.cashier_id = session.cashier_id;
       row.local_cashier_id = session.local_cashier_id || row.local_cashier_id || null;

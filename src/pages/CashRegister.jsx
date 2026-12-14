@@ -197,7 +197,6 @@ export default function CashRegister() {
   )) || null;
   const periodStart = toDate(activeCashSession?.opened_at) || toDate(lastArqueo?.closed_at) || todayStart();
   const isMainBranch = !!(activeBranch?.isMain || activeBranch?.is_main);
-  const openingCash = Number(activeCashSession?.opening_cash ?? lastArqueo?.counted_cash ?? 0);
   const movements = useMemo(() => calculateCashMovements({
     sales,
     expenses,
@@ -205,8 +204,8 @@ export default function CashRegister() {
     isMainBranch,
     periodStart,
     periodEnd: now,
-    openingCash,
-  }), [sales, expenses, activeBranchId, isMainBranch, periodStart, now, openingCash]);
+    openingCash: 0,
+  }), [sales, expenses, activeBranchId, isMainBranch, periodStart, now]);
   const branchSalesCount = useMemo(() => sales.filter((sale) => {
     if (sale.status === 'cancelled' || sale.status === 'voided') return false;
     const createdAt = toDate(sale.created_at || sale.createdAt);
@@ -280,10 +279,10 @@ export default function CashRegister() {
         </div>
 
         <div className="grid gap-3 px-4 py-4 sm:grid-cols-2 xl:grid-cols-4 sm:px-6">
-          <StatCard label="Efectivo esperado" value={formatBs(movements.expectedCash)} hint="Fondo + efectivo − egresos" icon="cash" tone="brand" />
+          <StatCard label="Efectivo esperado" value={formatBs(movements.expectedCash)} hint="Ventas efectivo − egresos" icon="cash" tone="brand" />
+          <StatCard label="QR esperado" value={formatBs(movements.qrSales)} hint="Total esperado en QR" icon="qr" tone="gold" />
           <StatCard label="Ventas efectivo" value={formatBs(movements.cashSales)} hint={`${branchSalesCount} ventas en el período`} icon="recibo" tone="success" />
           <StatCard label="Egresos efectivo" value={formatBs(movements.cashExpenses)} hint="Pagados desde caja" icon="gastos" tone="danger" />
-          <StatCard label="Ventas QR" value={formatBs(movements.qrSales)} hint="Fuera del cajón" icon="qr" tone="gold" />
         </div>
       </section>
 
@@ -383,6 +382,8 @@ export default function CashRegister() {
                       <span className="font-bold tabular-nums text-[var(--mg-text-secondary)]">{formatBs(arqueo.expected_cash)}</span>
                       <span className="text-[var(--mg-text-muted)]">Contado</span>
                       <span className="font-black tabular-nums text-[var(--mg-text-primary)]">{formatBs(arqueo.counted_cash)}</span>
+                      <span className="text-[var(--mg-text-muted)]">QR esperado</span>
+                      <span className="font-bold tabular-nums text-[var(--mg-gold-text)]">{formatBs(arqueo.qr_sales)}</span>
                     </div>
                   </div>
                 </li>
@@ -402,7 +403,6 @@ export default function CashRegister() {
               </div>
             </div>
             <div className="mt-4 space-y-2.5">
-              <BreakdownRow label="Fondo inicial" value={formatBs(openingCash)} />
               <BreakdownRow label="Ventas en efectivo" value={`+ ${formatBs(movements.cashSales)}`} tone="success" />
               <BreakdownRow label="Egresos en efectivo" value={`− ${formatBs(movements.cashExpenses)}`} tone="danger" />
               <div className="border-t border-[var(--mg-separator)] pt-2.5">
@@ -411,10 +411,15 @@ export default function CashRegister() {
             </div>
             <div className="mt-4 rounded-2xl border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-3 py-2.5">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-[11px] font-bold text-[var(--mg-gold-text)]">Pagos QR (separados)</span>
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--mg-gold-text)]">
+                  <AppIcon name="qr" size={13} /> Total QR esperado
+                </span>
                 <span className="text-sm font-black tabular-nums text-[var(--mg-gold-text)]">{formatBs(movements.qrSales)}</span>
               </div>
             </div>
+            <p className="mt-3 text-[10px] font-semibold text-[var(--mg-text-muted)]">
+              Sin fondo inicial: el cambio y los gastos menores se controlan en Caja chica.
+            </p>
           </section>
 
           <section className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 shadow-[var(--mg-shadow-sm)] sm:p-5">
@@ -489,10 +494,14 @@ export default function CashRegister() {
                         Duración: <strong className="text-[var(--mg-text-secondary)]">{formatSessionDuration(checkIn, checkOut || now)}</strong>
                       </p>
                     </div>
-                    <div className="text-right text-[10px]">
-                      <span className="block text-[var(--mg-text-muted)]">Fondo inicial</span>
-                      <span className="font-black tabular-nums text-[var(--mg-text-primary)]">{formatBs(session.opening_cash)}</span>
-                    </div>
+                    {linkedArqueo ? (
+                      <div className="text-right text-[10px]">
+                        <span className="block text-[var(--mg-text-muted)]">Contado / QR</span>
+                        <span className="font-black tabular-nums text-[var(--mg-text-primary)]">
+                          {formatBs(linkedArqueo.counted_cash)} · {formatBs(linkedArqueo.qr_sales)}
+                        </span>
+                      </div>
+                    ) : null}
                   </div>
                 </li>
               );
@@ -516,7 +525,6 @@ export default function CashRegister() {
         sales={sales}
         expenses={expenses}
         periodStart={periodStart}
-        suggestedOpening={openingCash}
         onSaved={handleSaved}
       />
     </div>

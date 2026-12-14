@@ -41,13 +41,11 @@ import {
   updateBusinessSectorConfig,
 } from '../services/businessSettings';
 import {
-  DEFAULT_TERMINAL_OPENING_CASH,
   getOrCreateTerminalDeviceId,
   verifyOwnerAccessPassword,
 } from '../services/terminalSession';
 import { MOBILE_ACCESS_MODES, normalizeMobileAccessMode } from '../utils/mobileAccess';
 import { getCashSessions, subscribeCashSessions } from '../services/cashRegister';
-import { formatBs } from '../utils/currency';
 import { noRememberPasswordProps } from '../utils/noRememberPassword';
 
 function formatSessionStamp(value) {
@@ -108,7 +106,6 @@ export default function Team() {
   const [mobilePolicyMessage, setMobilePolicyMessage] = useState('');
   const [mobilePolicyError, setMobilePolicyError] = useState('');
   const [cashSessions, setCashSessions] = useState([]);
-  const [openingPresetSaving, setOpeningPresetSaving] = useState(false);
 
   useEffect(() => {
     const paramTab = searchParams.get('tab');
@@ -265,29 +262,7 @@ export default function Team() {
   const mobileAccessMode = normalizeMobileAccessMode(sectorCfg?.mobileCashierAccess);
   const mobileAccessLabel = MOBILE_ACCESS_MODES.find((m) => m.id === mobileAccessMode)?.title || 'Permitido siempre';
   const googleCashiersCount = members.filter((m) => m.role === 'cashier').length;
-  const terminalOpeningCash = Number.isFinite(Number(sectorCfg?.terminalOpeningCash)) && Number(sectorCfg?.terminalOpeningCash) >= 0
-    ? Number(sectorCfg.terminalOpeningCash)
-    : DEFAULT_TERMINAL_OPENING_CASH;
-  const mobileOpeningCash = Number.isFinite(Number(sectorCfg?.mobileOpeningCash)) && Number(sectorCfg?.mobileOpeningCash) >= 0
-    ? Number(sectorCfg.mobileOpeningCash)
-    : 0;
   const ownerProfile = cashiers.find((cashier) => cashier.isOwner) || null;
-
-  async function handleOpeningCashPreset(key, amount) {
-    if (openingPresetSaving || !Number.isFinite(amount) || amount < 0) return;
-    setOpeningPresetSaving(true);
-    try {
-      const nextSector = await updateBusinessSectorConfig(businessId, (sector) => ({
-        ...sector,
-        [key]: amount,
-      }));
-      refreshSettings({ sector_config: nextSector, sectorConfig: nextSector });
-    } catch (err) {
-      setMobilePolicyError(err?.message || 'No se pudo guardar el fondo inicial.');
-    } finally {
-      setOpeningPresetSaving(false);
-    }
-  }
 
   async function handleMobilePolicyChange(nextMode) {
     if (mobilePolicySaving || nextMode === mobileAccessMode) return;
@@ -656,7 +631,7 @@ export default function Team() {
               </span>
             </div>
             <p className="mt-0.5 text-[11px] font-semibold text-[var(--mg-text-muted)]">
-              Perfiles locales en la computadora del negocio con caja de {formatBs(terminalOpeningCash)}.
+              Perfiles locales en la computadora del negocio.
             </p>
           </div>
           <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black ${
@@ -717,26 +692,8 @@ export default function Team() {
                 </div>
                 <h2 className="mt-1 text-base font-black text-[var(--mg-text-primary)]">Acceso de Cajeros en PC del negocio</h2>
                 <p className="mt-1 text-xs font-semibold text-[var(--mg-text-muted)] max-w-2xl">
-                  Autoriza esta computadora para que quede en la pantalla de perfiles de cajeros. Al entrar con su contraseña se registra su entrada, va directo a Ventas y abre caja con {formatBs(terminalOpeningCash)}. Su salida se registra al hacer el arqueo. También podés autorizarla desde Ajustes → Acceso de Cajeros.
+                  Autoriza esta computadora para que quede en la pantalla de perfiles de cajeros. Al entrar con su contraseña se registra su entrada, va directo a Ventas y abre caja automáticamente. Su salida se registra al hacer el arqueo. También podés autorizarla desde Ajustes → Acceso de Cajeros.
                 </p>
-                <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Fondo inicial al entrar en PC:</span>
-                  {[0, 100, 200].map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      disabled={openingPresetSaving}
-                      onClick={() => handleOpeningCashPreset('terminalOpeningCash', preset)}
-                      className={`rounded-lg px-2.5 py-1 text-[10px] font-black transition ${
-                        terminalOpeningCash === preset
-                          ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]'
-                          : 'border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)]'
-                      }`}
-                    >
-                      {formatBs(preset)}
-                    </button>
-                  ))}
-                </div>
               </div>
               <div className="flex flex-wrap gap-2">
                 {deviceAuthorized && isAccountOwner ? (
@@ -975,24 +932,6 @@ export default function Team() {
                   </button>
                 );
               })}
-            </div>
-            <div className="flex flex-wrap items-center gap-2 border-t border-[var(--mg-separator)] pt-3">
-              <span className="text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Fondo inicial automático al entrar en horario (móvil):</span>
-              {[0, 100, 200].map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  disabled={openingPresetSaving}
-                  onClick={() => handleOpeningCashPreset('mobileOpeningCash', preset)}
-                  className={`rounded-lg px-2.5 py-1 text-[10px] font-black transition ${
-                    mobileOpeningCash === preset
-                      ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]'
-                      : 'border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)]'
-                  }`}
-                >
-                  {formatBs(preset)}
-                </button>
-              ))}
             </div>
             {mobilePolicyError ? <p role="alert" className="text-xs font-bold text-[var(--mg-danger)]">{mobilePolicyError}</p> : null}
             {mobilePolicyMessage ? <p role="status" className="text-xs font-bold text-[var(--mg-success-text)]">{mobilePolicyMessage}</p> : null}

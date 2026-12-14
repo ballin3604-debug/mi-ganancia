@@ -14,12 +14,10 @@ import {
 } from '../services/localCashiers';
 import { getCashSessions, openCashSession, subscribeCashSessions } from '../services/cashRegister';
 import {
-  DEFAULT_TERMINAL_OPENING_CASH,
   getOrCreateTerminalDeviceId,
   isRegisteredTerminalDeviceAuthorized,
   verifyOwnerAccessPassword,
 } from '../services/terminalSession';
-import { formatBs } from '../utils/currency';
 import { noRememberPasswordProps } from '../utils/noRememberPassword';
 
 const AVATAR_TONES = [
@@ -158,10 +156,6 @@ export default function Terminal() {
     || isRegisteredTerminalDeviceAuthorized(sectorCfg, businessId, getOrCreateTerminalDeviceId())
   );
   const businessName = business?.name || settings?.legalName || settings?.legal_name || 'Mi Negocio';
-  const rawOpening = Number(sectorCfg?.terminalOpeningCash);
-  const terminalOpeningCash = Number.isFinite(rawOpening) && rawOpening >= 0
-    ? rawOpening
-    : DEFAULT_TERMINAL_OPENING_CASH;
 
   const openSessionsByCashierId = useMemo(() => {
     const map = new Map();
@@ -256,7 +250,7 @@ export default function Terminal() {
           branchId: targetBranchId,
           localCashierId: cashier.id,
           cashierName: cashier.displayName || cashier.username,
-          openingCash: terminalOpeningCash,
+          openingCash: 0,
           checkInAt: new Date().toISOString(),
         });
       }
@@ -271,7 +265,7 @@ export default function Terminal() {
         roleLabel: cashier.roleLabel || '',
         username: cashier.username,
         cashSessionId: session.id,
-        openingCash: Number(session.opening_cash ?? terminalOpeningCash),
+        openingCash: 0,
         checkInAt: session.check_in_at || session.opened_at || new Date().toISOString(),
         openedAt: session.opened_at,
       });
@@ -470,7 +464,7 @@ export default function Terminal() {
                 </span>
                 <h2 className="mt-4 text-lg font-extrabold text-[#142a21]">Selecciona tu perfil de cajero</h2>
                 <p className="mt-1.5 text-sm text-[#62746c]">
-                  Haz clic sobre tu nombre en Acceso de Cajeros para ingresar tu contraseña y abrir caja con {formatBs(terminalOpeningCash)}.
+                  Haz clic sobre tu nombre en Acceso de Cajeros para ingresar tu contraseña y abrir caja.
                 </p>
               </div>
             ) : (
@@ -526,7 +520,7 @@ export default function Terminal() {
                     <AppIcon name="caja" size={14} color="#17664f" />
                     {selectedCashierHasOpenSession
                       ? 'Tienes una caja abierta en esta sucursal. Ingresa tu contraseña para continuar tu turno.'
-                      : `Al ingresar se registra tu entrada y entras a Ventas con caja de ${formatBs(terminalOpeningCash)}. Tu salida se registra al cerrar caja.`}
+                      : 'Al ingresar se registra tu entrada y entras a Ventas con caja abierta. Tu salida se registra al cerrar caja.'}
                   </p>
                 )}
 

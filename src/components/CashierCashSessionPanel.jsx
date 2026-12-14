@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useBusiness } from '../context/BusinessContext';
 import { useBranches } from '../context/BranchContext';
 import { useTerminal } from '../context/TerminalContext';
 import { getAllExpenses, subscribeToExpenses } from '../services/expenses';
 import { getSales, subscribeToSales } from '../services/sales';
 import {
-  DEFAULT_MOBILE_OPENING_CASH,
   calculateCashMovements,
   ensureMobileCashierSession,
   getCashSessions,
@@ -15,7 +13,6 @@ import {
   openCashSession,
   subscribeCashSessions,
 } from '../services/cashRegister';
-import { DEFAULT_TERMINAL_OPENING_CASH } from '../services/terminalSession';
 import CashArqueoModal from './CashArqueoModal';
 import { AppIcon } from './icons';
 import { formatBs } from '../utils/currency';
@@ -41,7 +38,6 @@ function getGreetingForHour(date = new Date()) {
 
 export default function CashierCashSessionPanel({ compact = false, className = '' }) {
   const { businessId, user, sellerName, memberShift, localCashierId, isLocalCashier } = useAuth();
-  const { sectorConfig } = useBusiness();
   const { activeBranch, activeBranchId } = useBranches();
   const { terminalSession, clearTerminalMode, activateTerminalSession } = useTerminal() || {};
   const navigate = useNavigate();
@@ -119,10 +115,6 @@ export default function CashierCashSessionPanel({ compact = false, className = '
   const periodStart = toDate(assignedSession?.opened_at) || now;
   const isMainBranch = !!(activeBranch?.isMain || activeBranch?.is_main);
   const isWarehouse = activeBranch?.type === 'almacen';
-  const rawTerminalOpening = Number(sectorConfig?.terminalOpeningCash);
-  const terminalOpeningCash = Number.isFinite(rawTerminalOpening) && rawTerminalOpening >= 0
-    ? rawTerminalOpening
-    : DEFAULT_TERMINAL_OPENING_CASH;
   const movements = useMemo(() => calculateCashMovements({
     sales,
     expenses,
@@ -130,21 +122,20 @@ export default function CashierCashSessionPanel({ compact = false, className = '
     isMainBranch,
     periodStart,
     periodEnd: now,
-    openingCash: Number(assignedSession?.opening_cash || 0),
-  }), [sales, expenses, activeBranchId, isMainBranch, periodStart, now, assignedSession?.opening_cash]);
+    openingCash: 0,
+  }), [sales, expenses, activeBranchId, isMainBranch, periodStart, now]);
 
   async function handleOpenNewPcCashSession() {
     if (reopeningCash || !businessId || !activeBranchId || !localCashierId) return;
     setReopeningCash(true);
     setReopenError('');
     try {
-      const openingAmount = postArqueoModal?.openingCash ?? terminalOpeningCash;
       const cashierLabel = sellerName || terminalSession?.cashierName || user?.displayName || 'Cajero';
       const session = await openCashSession(businessId, user?.uid, sellerName || user?.displayName || user?.email, {
         branchId: activeBranchId,
         localCashierId,
         cashierName: cashierLabel,
-        openingCash: openingAmount,
+        openingCash: 0,
         checkInAt: new Date().toISOString(),
       });
       if (session?.id) {
@@ -155,7 +146,7 @@ export default function CashierCashSessionPanel({ compact = false, className = '
           cashierId: localCashierId,
           cashierName: cashierLabel,
           cashSessionId: session.id,
-          openingCash: Number(session.opening_cash ?? openingAmount),
+          openingCash: 0,
           checkInAt: session.check_in_at || session.opened_at,
           openedAt: session.opened_at,
         });
@@ -163,7 +154,7 @@ export default function CashierCashSessionPanel({ compact = false, className = '
       const refreshed = await getCashSessions(businessId);
       setSessions(refreshed);
       setPostArqueoModal(null);
-      setSavedMessage(`Nueva caja abierta con ${formatBs(openingAmount)}.`);
+      setSavedMessage('Nueva caja abierta.');
       navigate('/ventas', { replace: true });
     } catch (err) {
       setReopenError(err?.message || 'No se pudo abrir la nueva caja.');
@@ -190,7 +181,7 @@ export default function CashierCashSessionPanel({ compact = false, className = '
         cashierId: user.uid,
         cashierName: sellerName || user?.displayName || user?.email || 'Cajero',
         memberShift,
-        openingCash: Number(sectorConfig?.mobileOpeningCash ?? DEFAULT_MOBILE_OPENING_CASH),
+        openingCash: 0,
         now: new Date(),
         allowReentry,
       });
@@ -247,7 +238,10 @@ export default function CashierCashSessionPanel({ compact = false, className = '
                 Entrada {checkInLabel}
               </span>
               <span className="font-bold tabular-nums text-[var(--mg-text-primary)]">
-                Esperado {formatBs(movements.expectedCash)}
+                Efectivo {formatBs(movements.expectedCash)}
+              </span>
+              <span className="font-bold tabular-nums text-[var(--mg-gold-text)]">
+                QR {formatBs(movements.qrSales)}
               </span>
             </div>
             <button
@@ -302,7 +296,7 @@ export default function CashierCashSessionPanel({ compact = false, className = '
                 {activeBranch?.name || 'Sucursal'} · Entrada registrada: {checkInLabel}
               </p>
               <p className="mt-0.5 text-[11px] font-semibold text-[var(--mg-text-muted)]">
-                Fondo {formatBs(assignedSession.opening_cash)} · caja compartida · QR separado
+                Caja compartida · QR separado · Caja chica aparte
               </p>
               {memberShift ? (
                 <p className="mt-1 flex items-center gap-1 text-[11px] font-bold text-[var(--mg-text-secondary)]">
@@ -313,9 +307,15 @@ export default function CashierCashSessionPanel({ compact = false, className = '
           </div>
 
           <div className="mt-4 pt-3 border-t border-[var(--mg-separator)] flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[9px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">Efectivo esperado de la sucursal</p>
-              <p className="text-xl font-black tabular-nums text-[var(--mg-brand-text)]">{formatBs(movements.expectedCash)}</p>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 min-w-0">
+              <div>
+                <p className="text-[9px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">Efectivo esperado</p>
+                <p className="text-xl font-black tabular-nums text-[var(--mg-brand-text)]">{formatBs(movements.expectedCash)}</p>
+              </div>
+              <div>
+                <p className="text-[9px] font-black uppercase tracking-[0.12em] text-[var(--mg-gold-text)]">QR esperado</p>
+                <p className="text-xl font-black tabular-nums text-[var(--mg-gold-text)]">{formatBs(movements.qrSales)}</p>
+              </div>
             </div>
             <button type="button" onClick={() => setModalOpen(true)} className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--mg-brand)] px-4 text-xs font-black text-[var(--mg-brand-contrast)] shadow-sm transition-all hover:bg-[var(--mg-brand-hover)] active:scale-95">
               <AppIcon name="cash" size={15} /> Cerrar caja / Arqueo
@@ -378,7 +378,7 @@ export default function CashierCashSessionPanel({ compact = false, className = '
                 onClick={handleOpenNewPcCashSession}
                 className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-[var(--mg-brand)] px-3 text-[10px] font-black text-[var(--mg-brand-contrast)] disabled:opacity-60"
               >
-                {reopeningCash ? 'Abriendo…' : `Abrir caja (${formatBs(terminalOpeningCash)})`}
+                {reopeningCash ? 'Abriendo…' : 'Abrir caja'}
               </button>
             ) : !isLocalCashier ? (
               <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--mg-gold-border)] bg-[var(--mg-bg-surface)] px-2 py-1 text-[10px] font-black text-[var(--mg-text-secondary)]">
@@ -406,7 +406,6 @@ export default function CashierCashSessionPanel({ compact = false, className = '
           sales={sales}
           expenses={expenses}
           periodStart={periodStart}
-          suggestedOpening={Number(assignedSession.opening_cash || 0)}
           onSaved={(arqueo) => {
             setModalOpen(false);
             if (isLocalCashier) {
@@ -415,7 +414,6 @@ export default function CashierCashSessionPanel({ compact = false, className = '
               setPostArqueoModal({
                 arqueo,
                 greeting: getGreetingForHour(closedDate),
-                openingCash: terminalOpeningCash,
                 closedAt: closedDate.toISOString(),
               });
               return;
@@ -445,12 +443,22 @@ export default function CashierCashSessionPanel({ compact = false, className = '
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] p-4">
-              <p className="text-xs font-black uppercase tracking-wider text-[var(--mg-gold-text)]">
-                Fondo para la siguiente caja
+            <div className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-4 space-y-2">
+              <p className="text-xs font-black uppercase tracking-wider text-[var(--mg-text-muted)]">
+                Resumen del cierre
               </p>
-              <p className="mt-1 text-sm font-bold text-[var(--mg-text-primary)]">
-                Recuerda dejar <span className="font-black text-[var(--mg-brand-text)]">{formatBs(postArqueoModal.openingCash)}</span> en caja para la siguiente vez que se abra caja.
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <span className="block text-[10px] font-bold text-[var(--mg-text-muted)]">Efectivo contado</span>
+                  <span className="font-black tabular-nums text-[var(--mg-text-primary)]">{formatBs(postArqueoModal.arqueo?.counted_cash ?? 0)}</span>
+                </div>
+                <div>
+                  <span className="block text-[10px] font-bold text-[var(--mg-gold-text)]">QR esperado</span>
+                  <span className="font-black tabular-nums text-[var(--mg-gold-text)]">{formatBs(postArqueoModal.arqueo?.qr_sales ?? 0)}</span>
+                </div>
+              </div>
+              <p className="text-[11px] font-semibold text-[var(--mg-text-secondary)]">
+                Tu turno quedó cerrado. El cambio y gastos menores se gestionan desde Caja chica.
               </p>
             </div>
 

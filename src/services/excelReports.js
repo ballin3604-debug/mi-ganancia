@@ -1327,9 +1327,8 @@ function addCashSheets(workbook, ctx) {
     { header: 'Hora', type: 'text', width: 8, align: 'center' },
     { header: 'Sede', type: 'text', width: 18, wrapText: true },
     { header: 'Cajero', type: 'text', width: 20, wrapText: true },
-    { header: 'Fondo inicial (Bs)', type: 'money', width: 13, total: true },
     { header: 'Ventas efectivo (Bs)', type: 'money', width: 14, total: true },
-    { header: 'Ventas QR (Bs)', type: 'money', width: 13, total: true },
+    { header: 'QR esperado (Bs)', type: 'money', width: 13, total: true },
     { header: 'Gastos efectivo (Bs)', type: 'money', width: 14, total: true },
     { header: 'Esperado (Bs)', type: 'money', width: 13, total: true },
     { header: 'Contado (Bs)', type: 'money', width: 13, total: true },
@@ -1352,7 +1351,6 @@ function addCashSheets(workbook, ctx) {
         date ? `${pad2(date.getHours())}:${pad2(date.getMinutes())}` : '',
         branchLabelOf(row.branch_id || row.branchId, ctx.branches),
         row.cashier_name || row.cashierName || '',
-        Number(row.opening_cash ?? row.openingCash ?? 0),
         Number(row.cash_sales ?? row.cashSales ?? 0),
         Number(row.qr_sales ?? row.qrSales ?? 0),
         Number(row.cash_expenses ?? row.cashExpenses ?? 0),
@@ -1375,10 +1373,10 @@ function addCashSheets(workbook, ctx) {
     totals: buildTotals(columns, rows),
     tabColor: COLORS.gold,
     cellStyle: (row, columnIndex) => {
-      if (columnIndex === 10 && Number(row[10] || 0) !== 0) {
+      if (columnIndex === 9 && Number(row[9] || 0) !== 0) {
         return { fillColor: COLORS.dangerSoft, color: COLORS.danger, bold: true };
       }
-      if (columnIndex === 10) return { fillColor: COLORS.successSoft, color: COLORS.success, bold: true };
+      if (columnIndex === 9) return { fillColor: COLORS.successSoft, color: COLORS.success, bold: true };
       return null;
     },
     notes: [
@@ -1392,7 +1390,6 @@ function addCashSheets(workbook, ctx) {
     { header: 'Cajero', type: 'text', width: 22, wrapText: true },
     { header: 'Modalidad', type: 'text', width: 12, align: 'center' },
     { header: 'Turno', type: 'text', width: 18, wrapText: true },
-    { header: 'Fondo inicial (Bs)', type: 'money', width: 14, total: true },
     { header: 'Entrada', type: 'datetime', width: 16 },
     { header: 'Estado', type: 'text', width: 12, align: 'center' },
   ];
@@ -1403,7 +1400,6 @@ function addCashSheets(workbook, ctx) {
       row.cashier_name || row.cashierName || '',
       row.local_cashier_id ? 'PC' : 'Celular',
       row.shift_label || 'Sin turno',
-      Number(row.opening_cash ?? row.openingCash ?? 0),
       toDate(row.check_in_at || row.opened_at || row.openedAt),
       'Abierta',
     ]);

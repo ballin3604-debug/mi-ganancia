@@ -148,7 +148,7 @@ describe('Terminal (Paso 2: Acceso de Cajeros)', () => {
     expect(screen.getByText('Selecciona tu perfil de cajero')).toBeTruthy();
   });
 
-  it('al ingresar abre caja automáticamente con 200 Bs constantes y redirige directo a /ventas', async () => {
+  it('al ingresar abre caja automáticamente sin fondo inicial y redirige directo a /ventas', async () => {
     vi.mocked(authenticateLocalCashierById).mockResolvedValueOnce(state.cashiers[0]);
     renderTerminal();
 
@@ -172,13 +172,13 @@ describe('Terminal (Paso 2: Acceso de Cajeros)', () => {
         openingCash: DEFAULT_TERMINAL_OPENING_CASH,
       })
     );
-    expect(DEFAULT_TERMINAL_OPENING_CASH).toBe(200);
+    expect(DEFAULT_TERMINAL_OPENING_CASH).toBe(0);
     expect(state.activateTerminalSession).toHaveBeenCalledWith(
       expect.objectContaining({
         businessId: 'b1',
         cashierId: 'c-1',
         cashierName: 'Carlos',
-        openingCash: 200,
+        openingCash: 0,
         cashSessionId: 'cs-auto-200',
       })
     );
