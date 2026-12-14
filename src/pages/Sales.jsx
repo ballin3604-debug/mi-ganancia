@@ -19,6 +19,8 @@ import {
   subscribeToSaleChanges, getSaleItems, getSaleNumber, updateSale, cancelSale,
   updateSalePaymentMethod, syncSalesForDateRange,
 } from '../services/sales';
+import { subscribeCashArqueos } from '../services/cashRegister';
+import { buildSaleNumberMap, getLatestCashCloseMsForBranch } from '../utils/saleNumbers';
 import { getBusinessMembers } from '../services/cashier';
 import { getCustomers, addCustomer } from '../services/customers';
 import { addDebt } from '../services/debts';
@@ -178,6 +180,7 @@ export default function Sales() {
     : (requestedTab === 'reporte' && !reportAllowed) ? 'venta'
     : requestedTab;
   const [salesList, setSalesList] = useState([]);
+  const [cashArqueos, setCashArqueos] = useState([]);
   const [saleItemsList, setSaleItemsList] = useState([]);
   const [orderChanges, setOrderChanges] = useState([]);
   const [ordersFilter, setOrdersFilter] = useState(() => (
@@ -475,9 +478,15 @@ export default function Sales() {
   }, [activeTab, editingOrder, paymentChangeSale]);
 
   useEffect(() => {
-    if (!businessId) return;
+    if (!businessId) return undefined;
     const unsub = subscribeToSales(businessId, setSalesList);
-    return unsub;
+    const unsubArqueos = typeof subscribeCashArqueos === 'function'
+      ? subscribeCashArqueos(businessId, (rows) => setCashArqueos(Array.isArray(rows) ? rows : []))
+      : () => {};
+    return () => {
+      unsub?.();
+      unsubArqueos?.();
+    };
   }, [businessId]);
 
   // Los reportes de fechas pasadas no pueden depender solo de la caché local:
@@ -586,20 +595,12 @@ export default function Sales() {
       return db - da;
     }), [salesList, reportStart, reportEnd]);
 
-  // N° Venta: número correlativo estable, asignado por orden cronológico
-  // de TODO el historial del negocio (no cambia si se mueve el filtro de fechas).
-  const saleNumberById = useMemo(() => {
-    const map = {};
-    salesList
-      .slice()
-      .sort((a, b) => {
-        const da = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(a.createdAt);
-        const db = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(b.createdAt);
-        return da - db;
-      })
-      .forEach((s, i) => { map[s.id] = i + 1; });
-    return map;
-  }, [salesList]);
+  const mainBranchId = branches.find((b) => b.isMain)?.id || branches[0]?.id || null;
+
+  const saleNumberById = useMemo(
+    () => buildSaleNumberMap(salesList, cashArqueos, { mainBranchId }),
+    [salesList, cashArqueos, mainBranchId]
+  );
 
   const itemsBySaleId = useMemo(() => {
     const map = {};
@@ -610,10 +611,7 @@ export default function Sales() {
     return map;
   }, [saleItemsList]);
 
-  // ── Filtro por sucursal (reportes) ───────────────────────────────
-  // Ventas viejas sin sede se cuentan en la principal.
   const [reportBranch, setReportBranch] = useState(() => savedReportFilters.branch || 'all');
-  const mainBranchId = branches.find((b) => b.isMain)?.id || branches[0]?.id || null;
   const saleBranchId = (s) => s.branchId || s.branch_id || mainBranchId;
   const scopedSalesReport = useMemo(() => {
     const own = !isOwner
@@ -659,18 +657,25 @@ export default function Sales() {
   const todayOrders = useMemo(() => {
     const start = new Date();
     start.setHours(0, 0, 0, 0);
+    const todayStartMs = start.getTime();
     return salesList
       .filter((s) => {
         if (!isOwner && !isSaleOwnedByActor(s, { userId: user?.uid, sellerName, isLocalCashier })) return false;
         const d = s.createdAt?.toDate ? s.createdAt.toDate() : new Date(s.createdAt);
-        return d >= start;
+        const saleMs = d.getTime();
+        if (Number.isNaN(saleMs)) return false;
+        const branchCloseMs = getLatestCashCloseMsForBranch(cashArqueos, s.branchId || s.branch_id, mainBranchId);
+        if (branchCloseMs !== null && branchCloseMs >= todayStartMs) {
+          return saleMs > branchCloseMs;
+        }
+        return saleMs >= todayStartMs;
       })
       .sort((a, b) => {
         const da = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(a.createdAt);
         const db = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(b.createdAt);
         return db - da;
       });
-  }, [salesList, isOwner, user?.uid, sellerName, isLocalCashier]);
+  }, [salesList, cashArqueos, mainBranchId, isOwner, user?.uid, sellerName, isLocalCashier]);
 
   const todayOrderStats = useMemo(() => ({
     total: todayOrders.length,

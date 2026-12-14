@@ -14,6 +14,7 @@ import { notifyBranchStock } from './branchStock';
 import { calculateBaseQuantity, validateSellSelection } from '../utils/presentations';
 import { canModifySaleByRole } from '../utils/saleWindow';
 import { formatOrderServiceLabel, parseOrderService } from '../utils/orderService';
+import { buildSaleNumberMap } from '../utils/saleNumbers';
 
 function mapSale(s) {
   if (!s) return s;
@@ -1040,15 +1041,16 @@ export async function getNextProformaNumber(businessId) {
   return `PF-${String(next).padStart(4, '0')}`;
 }
 
-// Número cronológico visible (#0001) de una venta dentro de todo el historial
-// del negocio. Es el mismo que muestra la pestaña Pedidos y sirve para que el
-// ticket del cliente y el de cocina lleven siempre el mismo número.
 export async function getSaleNumber(businessId, saleId) {
   if (!businessId || !saleId) return null;
-  const sales = await db.sales.where('business_id').equals(businessId).toArray();
-  sales.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-  const index = sales.findIndex((sale) => sale.id === saleId);
-  return index >= 0 ? index + 1 : null;
+  const [sales, arqueos, branches] = await Promise.all([
+    db.sales.where('business_id').equals(businessId).toArray(),
+    db.cash_arqueos ? db.cash_arqueos.where('business_id').equals(businessId).toArray() : Promise.resolve([]),
+    db.branches ? db.branches.where('business_id').equals(businessId).toArray() : Promise.resolve([]),
+  ]);
+  const mainBranch = branches.find((b) => b.is_main || b.isMain) || branches[0] || null;
+  const numbers = buildSaleNumberMap(sales, arqueos, { mainBranchId: mainBranch?.id || null });
+  return numbers[saleId] || null;
 }
 
 export async function getSaleChangesAll(businessId) {

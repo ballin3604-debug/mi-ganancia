@@ -15,6 +15,8 @@ import {
   subscribeToSaleItems,
   isSaleCancelled,
 } from '../services/sales';
+import { subscribeCashArqueos } from '../services/cashRegister';
+import { buildSaleNumberMap } from '../utils/saleNumbers';
 import { formatBs, formatBsFlexible } from '../utils/currency';
 import { isLicorSector } from '../config/sectorConfig';
 import { parseOrderService } from '../utils/orderService';
@@ -75,6 +77,7 @@ export default function Customers() {
   const [customers, setCustomers] = useState([]);
   const [debts, setDebts] = useState([]);
   const [sales, setSales] = useState([]);
+  const [cashArqueos, setCashArqueos] = useState([]);
   const [saleItems, setSaleItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -157,23 +160,25 @@ export default function Customers() {
     const unsubItems = subscribeToSaleItems(businessId, (items) => {
       if (mounted) setSaleItems(Array.isArray(items) ? items : []);
     });
+    const unsubArqueos = typeof subscribeCashArqueos === 'function'
+      ? subscribeCashArqueos(businessId, (rows) => {
+          if (mounted) setCashArqueos(Array.isArray(rows) ? rows : []);
+        })
+      : () => {};
 
     return () => {
       mounted = false;
       unsubCustomers?.();
       unsubSales?.();
       unsubItems?.();
+      unsubArqueos?.();
     };
   }, [businessId, hasReceivables]);
 
-  const saleNumberById = useMemo(() => {
-    const ordered = [...sales].sort((a, b) => getSaleDate(a) - getSaleDate(b));
-    const map = {};
-    ordered.forEach((s, index) => {
-      map[s.id] = index + 1;
-    });
-    return map;
-  }, [sales]);
+  const saleNumberById = useMemo(
+    () => buildSaleNumberMap(sales, cashArqueos),
+    [sales, cashArqueos]
+  );
 
   const itemsBySaleId = useMemo(() => {
     const map = {};

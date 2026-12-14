@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { db, generateUUID } from './localDb';
 import {
-  registerSale, getSaleById, getSaleItems,
+  registerSale, getSaleById, getSaleItems, getSaleNumber,
   updateSale, cancelSale, updateSalePaymentMethod, getSaleChangesAll, syncSalesForDate, syncSalesForDateRange,
 } from './sales';
 import { getPendingOperations } from './syncEngine';
@@ -421,5 +421,28 @@ describe('sales offline flow', () => {
     await expect(syncSalesForDateRange('', '2026-11-01', '2026-11-25')).resolves.toBe(false);
     await expect(syncSalesForDateRange('biz-1', '2026-11-25', '2026-11-01')).resolves.toBe(false);
     await expect(syncSalesForDateRange('biz-1', '', '2026-11-25')).resolves.toBe(false);
+  });
+
+  it('getSaleNumber reinicia los números de pedido a 1, 2, 3 tras cerrar caja', async () => {
+    const businessId = generateUUID();
+    const branchId = generateUUID();
+    await db.branches.add({ id: branchId, business_id: businessId, name: 'Casa matriz', is_main: true });
+    await db.sales.bulkAdd([
+      { id: 's-1', business_id: businessId, branch_id: branchId, created_at: '2026-12-14T09:00:00.000Z', total: 20, payment_method: 'cash' },
+      { id: 's-2', business_id: businessId, branch_id: branchId, created_at: '2026-12-14T10:00:00.000Z', total: 30, payment_method: 'cash' },
+      { id: 's-3', business_id: businessId, branch_id: branchId, created_at: '2026-12-14T13:00:00.000Z', total: 40, payment_method: 'qr' },
+      { id: 's-4', business_id: businessId, branch_id: branchId, created_at: '2026-12-14T13:30:00.000Z', total: 50, payment_method: 'cash' },
+    ]);
+    await db.cash_arqueos.add({
+      id: 'arq-1',
+      business_id: businessId,
+      branch_id: branchId,
+      closed_at: '2026-12-14T12:00:00.000Z',
+    });
+
+    expect(await getSaleNumber(businessId, 's-1')).toBe(1);
+    expect(await getSaleNumber(businessId, 's-2')).toBe(2);
+    expect(await getSaleNumber(businessId, 's-3')).toBe(1);
+    expect(await getSaleNumber(businessId, 's-4')).toBe(2);
   });
 });

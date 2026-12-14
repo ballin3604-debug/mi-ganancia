@@ -3,6 +3,8 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext';
 import { subscribeToSales, subscribeToSaleItems } from '../services/sales';
+import { subscribeCashArqueos } from '../services/cashRegister';
+import { buildSaleNumberMap } from '../utils/saleNumbers';
 import { subscribeToExpenses } from '../services/expenses';
 import { subscribeToProducts, subscribeToReplenishments } from '../services/products';
 import { getBusinessSettings } from '../services/businessSettings';
@@ -81,6 +83,7 @@ export default function MatrixReport() {
     const branchStockMap = useMemo(() => toStockMap(branchStockRows), [branchStockRows]);
     const [products, setProducts] = useState([]);
     const [replenishments, setReplenishments] = useState([]);
+    const [cashArqueos, setCashArqueos] = useState([]);
     const [settings, setSettings] = useState(null);
     const [loading, setLoading] = useState(true);
     const requestedType = searchParams.get('type');
@@ -332,12 +335,17 @@ export default function MatrixReport() {
             checkReady();
         });
 
+        const unsubArqueos = typeof subscribeCashArqueos === 'function'
+            ? subscribeCashArqueos(businessId, (rows) => setCashArqueos(Array.isArray(rows) ? rows : []))
+            : () => {};
+
         return () => {
             unsubSales();
             unsubItems();
             unsubExpenses();
             unsubProds();
             unsubReps();
+            unsubArqueos?.();
         };
     }, [businessId]);
 
@@ -647,22 +655,10 @@ export default function MatrixReport() {
         };
     }, [sales, expenses, saleItems, startDate, endDate]);
 
-    // N° Venta: correlativo estable por orden cronológico de TODO el
-    // historial (no cambia si se mueve el filtro de fechas) — mismo criterio
-    // que usa el Reporte de Ventas, para que el número sea consistente entre
-    // reportes.
-    const saleNumberById = useMemo(() => {
-        const map = {};
-        sales
-            .slice()
-            .sort((a, b) => {
-                const da = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(a.createdAt);
-                const db = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(b.createdAt);
-                return da - db;
-            })
-            .forEach((s, i) => { map[s.id] = i + 1; });
-        return map;
-    }, [sales]);
+    const saleNumberById = useMemo(
+        () => buildSaleNumberMap(allSales, cashArqueos, { mainBranchId }),
+        [allSales, cashArqueos, mainBranchId]
+    );
 
     // Detalle línea por línea del Costo de lo Vendido — misma fuente y misma
     // resolución de costo (supplier_price / supplierPrice / sin costo) que

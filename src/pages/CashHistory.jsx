@@ -23,6 +23,7 @@ import { BranchSelect } from '../components/BranchSelect';
 import CashArqueoSalesBreakdown from '../components/CashArqueoSalesBreakdown';
 import { formatBs } from '../utils/currency';
 import { toLocalISODate } from '../utils/dateRanges';
+import { buildSaleNumberMap } from '../utils/saleNumbers';
 import { formatShiftRange } from '../utils/shifts';
 
 function toDate(value) {
@@ -204,14 +205,14 @@ export default function CashHistory() {
     () => new Map(cashSessions.map((session) => [session.id, session])),
     [cashSessions],
   );
-  const saleNumberById = useMemo(() => {
-    const map = {};
-    sales
-      .slice()
-      .sort((a, b) => (toDate(a.created_at || a.createdAt)?.getTime() || 0) - (toDate(b.created_at || b.createdAt)?.getTime() || 0))
-      .forEach((sale, index) => { map[sale.id] = index + 1; });
-    return map;
-  }, [sales]);
+  const mainBranchId = useMemo(
+    () => (branches.find((b) => b.isMain || b.is_main) || branches[0])?.id || null,
+    [branches],
+  );
+  const saleNumberById = useMemo(
+    () => buildSaleNumberMap(sales, arqueos, { mainBranchId }),
+    [sales, arqueos, mainBranchId],
+  );
   const saleItemsBySaleId = useMemo(() => {
     const map = {};
     for (const item of saleItems) {
