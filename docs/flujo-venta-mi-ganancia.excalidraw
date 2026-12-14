@@ -46,7 +46,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 56,
       "frameId": null,
       "groupIds": [],
@@ -65,7 +65,7 @@
       "strokeWidth": 2,
       "text": "Mi Ganancia — Cómo crece el negocio",
       "textAlign": "left",
-      "updated": 1797222249529,
+      "updated": 1797224330389,
       "version": 1,
       "versionNonce": 1098996567,
       "verticalAlign": "top"
@@ -113,7 +113,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 48,
       "frameId": null,
       "groupIds": [],
@@ -132,7 +132,7 @@
       "strokeWidth": 2,
       "text": "ZONA A — El Árbol (Flujo de venta y trabajo)",
       "textAlign": "left",
-      "updated": 1797222249529,
+      "updated": 1797224330408,
       "version": 1,
       "versionNonce": 498529248,
       "verticalAlign": "top"
@@ -180,7 +180,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 48,
       "frameId": null,
       "groupIds": [],
@@ -199,7 +199,7 @@
       "strokeWidth": 2,
       "text": "ZONA B — La Pirámide (Embudo de ventas)",
       "textAlign": "left",
-      "updated": 1797222249529,
+      "updated": 1797224330413,
       "version": 1,
       "versionNonce": 1428906765,
       "verticalAlign": "top"
@@ -249,7 +249,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -270,7 +270,7 @@
       "strokeWidth": 2,
       "text": "Leyenda — Colores por tipo de trabajo",
       "textAlign": "left",
-      "updated": 1797222249530,
+      "updated": 1797224330424,
       "version": 1,
       "versionNonce": 572750027,
       "verticalAlign": "top"
@@ -320,7 +320,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 22,
       "frameId": null,
       "groupIds": [
@@ -341,7 +341,7 @@
       "strokeWidth": 2,
       "text": "Verde (#2f9e44): Ventas / ciclo de venta",
       "textAlign": "left",
-      "updated": 1797222249530,
+      "updated": 1797224330437,
       "version": 1,
       "versionNonce": 1604077106,
       "verticalAlign": "top"
@@ -391,7 +391,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 22,
       "frameId": null,
       "groupIds": [
@@ -412,7 +412,7 @@
       "strokeWidth": 2,
       "text": "Azul (#1971c2): Instalación, capacitación y acompañamiento",
       "textAlign": "left",
-      "updated": 1797222249531,
+      "updated": 1797224330452,
       "version": 1,
       "versionNonce": 1969108029,
       "verticalAlign": "top"
@@ -462,7 +462,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 22,
       "frameId": null,
       "groupIds": [
@@ -483,7 +483,7 @@
       "strokeWidth": 2,
       "text": "Naranja (#f08c00): Soporte, mejoras y testing",
       "textAlign": "left",
-      "updated": 1797222249535,
+      "updated": 1797224330457,
       "version": 1,
       "versionNonce": 497654863,
       "verticalAlign": "top"
@@ -533,7 +533,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 22,
       "frameId": null,
       "groupIds": [
@@ -554,7 +554,7 @@
       "strokeWidth": 2,
       "text": "Rojo (#e03131): Salidas \"no interesado / sin fecha\"",
       "textAlign": "left",
-      "updated": 1797222249535,
+      "updated": 1797224330466,
       "version": 1,
       "versionNonce": 913663924,
       "verticalAlign": "top"
@@ -604,7 +604,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 22,
       "frameId": null,
       "groupIds": [
@@ -625,7 +625,7 @@
       "strokeWidth": 2,
       "text": "Gris (#868e96): Preparación y base (raíces)",
       "textAlign": "left",
-      "updated": 1797222249535,
+      "updated": 1797224330482,
       "version": 1,
       "versionNonce": 1448107766,
       "verticalAlign": "top"
@@ -685,7 +685,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 32,
       "frameId": null,
       "groupIds": [],
@@ -704,7 +704,7 @@
       "strokeWidth": 2,
       "text": "Raíces — Fase 0: Preparación (una sola vez)",
       "textAlign": "left",
-      "updated": 1797222359509,
+      "updated": 1797224330488,
       "version": 1,
       "versionNonce": 397244278,
       "verticalAlign": "top"
@@ -759,7 +759,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -780,7 +780,7 @@
       "strokeWidth": 2,
       "text": "Mejoras del producto (roadmap)",
       "textAlign": "left",
-      "updated": 1797222359509,
+      "updated": 1797224330505,
       "version": 1,
       "versionNonce": 1069521113,
       "verticalAlign": "top"
@@ -798,7 +798,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -819,7 +819,7 @@
       "strokeWidth": 2,
       "text": "Nuevas funciones que nutren la base",
       "textAlign": "left",
-      "updated": 1797222359509,
+      "updated": 1797224330520,
       "version": 1,
       "versionNonce": 1910624250,
       "verticalAlign": "top"
@@ -874,7 +874,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -895,7 +895,7 @@
       "strokeWidth": 2,
       "text": "Demo lista y probada",
       "textAlign": "left",
-      "updated": 1797222359509,
+      "updated": 1797224330535,
       "version": 1,
       "versionNonce": 1012946741,
       "verticalAlign": "top"
@@ -913,7 +913,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -934,7 +934,7 @@
       "strokeWidth": 2,
       "text": "Funciona online y offline",
       "textAlign": "left",
-      "updated": 1797222359509,
+      "updated": 1797224330550,
       "version": 1,
       "versionNonce": 734995544,
       "verticalAlign": "top"
@@ -984,7 +984,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -1005,7 +1005,7 @@
       "strokeWidth": 2,
       "text": "Hoja de precios y propuesta",
       "textAlign": "left",
-      "updated": 1797222359510,
+      "updated": 1797224330565,
       "version": 1,
       "versionNonce": 764270011,
       "verticalAlign": "top"
@@ -1023,7 +1023,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -1044,7 +1044,7 @@
       "strokeWidth": 2,
       "text": "Oferta comercial clara y lista",
       "textAlign": "left",
-      "updated": 1797222359510,
+      "updated": 1797224330581,
       "version": 1,
       "versionNonce": 1962131153,
       "verticalAlign": "top"
@@ -1094,7 +1094,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -1115,7 +1115,7 @@
       "strokeWidth": 2,
       "text": "Acuerdo de soporte",
       "textAlign": "left",
-      "updated": 1797222359510,
+      "updated": 1797224330603,
       "version": 1,
       "versionNonce": 1431470455,
       "verticalAlign": "top"
@@ -1133,7 +1133,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -1154,7 +1154,7 @@
       "strokeWidth": 2,
       "text": "Condiciones claras por escrito",
       "textAlign": "left",
-      "updated": 1797222359510,
+      "updated": 1797224330618,
       "version": 1,
       "versionNonce": 168765,
       "verticalAlign": "top"
@@ -1204,7 +1204,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -1225,7 +1225,7 @@
       "strokeWidth": 2,
       "text": "Checklist de instalación",
       "textAlign": "left",
-      "updated": 1797222359510,
+      "updated": 1797224330634,
       "version": 1,
       "versionNonce": 2139568546,
       "verticalAlign": "top"
@@ -1243,7 +1243,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -1264,7 +1264,7 @@
       "strokeWidth": 2,
       "text": "Pasos fijos para instalar en 1 día",
       "textAlign": "left",
-      "updated": 1797222359510,
+      "updated": 1797224330649,
       "version": 1,
       "versionNonce": 140914041,
       "verticalAlign": "top"
@@ -1314,7 +1314,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -1335,7 +1335,7 @@
       "strokeWidth": 2,
       "text": "5–6 videos de capacitación",
       "textAlign": "left",
-      "updated": 1797222359510,
+      "updated": 1797224330653,
       "version": 1,
       "versionNonce": 541564258,
       "verticalAlign": "top"
@@ -1353,7 +1353,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -1374,7 +1374,7 @@
       "strokeWidth": 2,
       "text": "Tutoriales cortos listos para enviar",
       "textAlign": "left",
-      "updated": 1797222359510,
+      "updated": 1797224330665,
       "version": 1,
       "versionNonce": 126877104,
       "verticalAlign": "top"
@@ -1424,7 +1424,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -1445,7 +1445,7 @@
       "strokeWidth": 2,
       "text": "Plantillas de carta por tipo",
       "textAlign": "left",
-      "updated": 1797222359512,
+      "updated": 1797224330681,
       "version": 1,
       "versionNonce": 204863728,
       "verticalAlign": "top"
@@ -1463,7 +1463,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -1484,7 +1484,7 @@
       "strokeWidth": 2,
       "text": "Bar · comida rápida · restaurante",
       "textAlign": "left",
-      "updated": 1797222359512,
+      "updated": 1797224330692,
       "version": 1,
       "versionNonce": 306579429,
       "verticalAlign": "top"
@@ -1534,7 +1534,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -1555,7 +1555,7 @@
       "strokeWidth": 2,
       "text": "Infraestructura lista",
       "textAlign": "left",
-      "updated": 1797222359513,
+      "updated": 1797224330698,
       "version": 1,
       "versionNonce": 1069073370,
       "verticalAlign": "top"
@@ -1573,7 +1573,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -1594,7 +1594,7 @@
       "strokeWidth": 2,
       "text": "Hosting y base de datos activos",
       "textAlign": "left",
-      "updated": 1797222359513,
+      "updated": 1797224330702,
       "version": 1,
       "versionNonce": 275900856,
       "verticalAlign": "top"
@@ -1616,6 +1616,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "ai",
@@ -1647,7 +1648,7 @@
       "strokeColor": "#868e96",
       "strokeStyle": "dashed",
       "strokeWidth": 2,
-      "updated": 1797222359514,
+      "updated": 1797224330708,
       "version": 1,
       "versionNonce": 876049734
     },
@@ -1668,6 +1669,7 @@
       "endArrowhead": "arrow",
       "endBinding": null,
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "aj",
@@ -1694,15 +1696,15 @@
       "strokeColor": "#868e96",
       "strokeStyle": "solid",
       "strokeWidth": 3,
-      "updated": 1797222359516,
+      "updated": 1797224330723,
       "version": 1,
       "versionNonce": 2034657263
     },
     {
       "id": "trunk_section_lbl",
       "type": "text",
-      "x": 1685,
-      "y": 1710,
+      "x": 1705,
+      "y": 1730,
       "width": 588,
       "height": 35,
       "angle": 0,
@@ -1711,7 +1713,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [],
@@ -1730,7 +1732,7 @@
       "strokeWidth": 2,
       "text": "Tronco: Ciclo de venta (↑ de ① a ③)",
       "textAlign": "left",
-      "updated": 1797222602721,
+      "updated": 1797224408666,
       "version": 1,
       "versionNonce": 2107977742,
       "verticalAlign": "top"
@@ -1738,9 +1740,9 @@
     {
       "id": "trunk_v1",
       "type": "rectangle",
-      "x": 1260,
+      "x": 1245,
       "y": 1505,
-      "width": 780,
+      "width": 810,
       "height": 170,
       "angle": 0,
       "backgroundColor": "#d3f9d8",
@@ -1772,14 +1774,14 @@
       "strokeColor": "#2f9e44",
       "strokeStyle": "solid",
       "strokeWidth": 3,
-      "updated": 1797222359516,
+      "updated": 1797224408635,
       "version": 1,
       "versionNonce": 1767729469
     },
     {
       "id": "mxmrsfresw3jlmg0spp",
       "type": "text",
-      "x": 1284,
+      "x": 1272,
       "y": 1520,
       "width": 471,
       "height": 35,
@@ -1789,7 +1791,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -1810,7 +1812,7 @@
       "strokeWidth": 2,
       "text": "① Visita 1 — Primer contacto",
       "textAlign": "left",
-      "updated": 1797222359516,
+      "updated": 1797224408648,
       "version": 1,
       "versionNonce": 778697441,
       "verticalAlign": "top"
@@ -1818,7 +1820,7 @@
     {
       "id": "mxmrsfrecr6geo7vhz8",
       "type": "text",
-      "x": 1284,
+      "x": 1272,
       "y": 1566,
       "width": 816,
       "height": 75,
@@ -1828,7 +1830,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -1849,7 +1851,7 @@
       "strokeWidth": 2,
       "text": "Charla + 4 dolores: ¿cómo anota ventas? ¿sabe cuánto ganó al cierre?\n¿pierde plata o producto? ¿quién decide?\nMeta: salir con cita con el dueño + foto de su carta",
       "textAlign": "left",
-      "updated": 1797222359516,
+      "updated": 1797224408651,
       "version": 1,
       "versionNonce": 614379298,
       "verticalAlign": "top"
@@ -1908,7 +1910,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -1929,7 +1931,7 @@
       "strokeWidth": 2,
       "text": "Cargar su carta en el sistema (≈1 h)",
       "textAlign": "left",
-      "updated": 1797222359516,
+      "updated": 1797224330773,
       "version": 1,
       "versionNonce": 1427249537,
       "verticalAlign": "top"
@@ -1947,7 +1949,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -1968,7 +1970,7 @@
       "strokeWidth": 2,
       "text": "Nodo puente: preparar demo real con sus platos",
       "textAlign": "left",
-      "updated": 1797222359516,
+      "updated": 1797224330788,
       "version": 1,
       "versionNonce": 1654049031,
       "verticalAlign": "top"
@@ -2027,7 +2029,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -2048,7 +2050,7 @@
       "strokeWidth": 2,
       "text": "② Visita 2 — Demo con su carta (10 min)",
       "textAlign": "left",
-      "updated": 1797222359516,
+      "updated": 1797224330796,
       "version": 1,
       "versionNonce": 475849503,
       "verticalAlign": "top"
@@ -2066,7 +2068,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -2087,7 +2089,7 @@
       "strokeWidth": 2,
       "text": "Venta rápida · ticket caja y cocina · OFFLINE en vivo ·\nmultiplataforma · reporte del día\nMeta: salir con cierre o fecha de instalación",
       "textAlign": "left",
-      "updated": 1797222602356,
+      "updated": 1797224330800,
       "version": 1,
       "versionNonce": 2050199669,
       "verticalAlign": "top"
@@ -2116,7 +2118,7 @@
         }
       ],
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 22,
       "frameId": null,
       "groupIds": [],
@@ -2133,7 +2135,7 @@
       "strokeColor": "#2f9e44",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222359516,
+      "updated": 1797224330819,
       "version": 1,
       "versionNonce": 1164980092
     },
@@ -2219,7 +2221,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -2240,7 +2242,7 @@
       "strokeWidth": 2,
       "text": "③ Visita 3 — Instalación + capacitación",
       "textAlign": "left",
-      "updated": 1797222359516,
+      "updated": 1797224330822,
       "version": 1,
       "versionNonce": 2006735216,
       "verticalAlign": "top"
@@ -2258,7 +2260,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -2279,7 +2281,7 @@
       "strokeWidth": 2,
       "text": "Mismo día: checklist · probar offline e impresión ·\ndueño 20 min / personal 30 min  —  Meta: cliente vendiendo",
       "textAlign": "left",
-      "updated": 1797222602583,
+      "updated": 1797224330824,
       "version": 1,
       "versionNonce": 1494180833,
       "verticalAlign": "top"
@@ -2301,6 +2303,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "ay",
@@ -2332,7 +2335,7 @@
       "strokeColor": "#2f9e44",
       "strokeStyle": "solid",
       "strokeWidth": 3,
-      "updated": 1797222359517,
+      "updated": 1797224408635,
       "version": 1,
       "versionNonce": 206893744
     },
@@ -2353,6 +2356,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "az",
@@ -2384,7 +2388,7 @@
       "strokeColor": "#2f9e44",
       "strokeStyle": "solid",
       "strokeWidth": 3,
-      "updated": 1797222602230,
+      "updated": 1797224330850,
       "version": 1,
       "versionNonce": 2142365573
     },
@@ -2405,6 +2409,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b00",
@@ -2436,7 +2441,7 @@
       "strokeColor": "#2f9e44",
       "strokeStyle": "solid",
       "strokeWidth": 3,
-      "updated": 1797222602230,
+      "updated": 1797224330865,
       "version": 1,
       "versionNonce": 330992471
     },
@@ -2462,6 +2467,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b01",
@@ -2493,7 +2499,7 @@
       "strokeColor": "#2f9e44",
       "strokeStyle": "solid",
       "strokeWidth": 3,
-      "updated": 1797222602506,
+      "updated": 1797224330867,
       "version": 1,
       "versionNonce": 663075022
     },
@@ -2542,7 +2548,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -2563,7 +2569,7 @@
       "strokeWidth": 2,
       "text": "Cartel del tronco (ritmo)",
       "textAlign": "left",
-      "updated": 1797222359517,
+      "updated": 1797224330881,
       "version": 1,
       "versionNonce": 1639726362,
       "verticalAlign": "top"
@@ -2581,7 +2587,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -2602,7 +2608,7 @@
       "strokeWidth": 2,
       "text": "Hoy (Food bar): 5 visitas / 4 semanas\n→ Meta: 3 visitas / 2 semanas",
       "textAlign": "left",
-      "updated": 1797222359517,
+      "updated": 1797224330889,
       "version": 1,
       "versionNonce": 1142928171,
       "verticalAlign": "top"
@@ -2661,7 +2667,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -2682,7 +2688,7 @@
       "strokeWidth": 2,
       "text": "No interesado / sin fecha",
       "textAlign": "left",
-      "updated": 1797222359517,
+      "updated": 1797224330905,
       "version": 1,
       "versionNonce": 1964178965,
       "verticalAlign": "top"
@@ -2700,7 +2706,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -2721,7 +2727,7 @@
       "strokeWidth": 2,
       "text": "Salida sin fecha definida",
       "textAlign": "left",
-      "updated": 1797222359517,
+      "updated": 1797224330921,
       "version": 1,
       "versionNonce": 775369005,
       "verticalAlign": "top"
@@ -2780,7 +2786,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -2801,7 +2807,7 @@
       "strokeWidth": 2,
       "text": "Seguimiento WhatsApp 48 h",
       "textAlign": "left",
-      "updated": 1797222359517,
+      "updated": 1797224330936,
       "version": 1,
       "versionNonce": 685861583,
       "verticalAlign": "top"
@@ -2819,7 +2825,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -2840,7 +2846,7 @@
       "strokeWidth": 2,
       "text": "Un mensaje breve de contacto",
       "textAlign": "left",
-      "updated": 1797222359517,
+      "updated": 1797224330952,
       "version": 1,
       "versionNonce": 923689452,
       "verticalAlign": "top"
@@ -2895,7 +2901,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -2916,7 +2922,7 @@
       "strokeWidth": 2,
       "text": "Pausa",
       "textAlign": "left",
-      "updated": 1797222359517,
+      "updated": 1797224330968,
       "version": 1,
       "versionNonce": 2117207667,
       "verticalAlign": "top"
@@ -2934,7 +2940,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -2955,7 +2961,7 @@
       "strokeWidth": 2,
       "text": "Archivar hasta nuevo interés",
       "textAlign": "left",
-      "updated": 1797222359517,
+      "updated": 1797224330971,
       "version": 1,
       "versionNonce": 806016627,
       "verticalAlign": "top"
@@ -2963,8 +2969,8 @@
     {
       "id": "arr_v1_red",
       "type": "arrow",
-      "x": 1252.0788482267715,
-      "y": 1533.7151002426026,
+      "x": 1237.0788482267715,
+      "y": 1531.5933897162868,
       "angle": 0,
       "backgroundColor": "transparent",
       "boundElements": [
@@ -2982,6 +2988,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b0E",
@@ -2996,8 +3003,8 @@
           0
         ],
         [
-          -114.15769645354294,
-          -16.147305748362896
+          -99.15769645354294,
+          -14.025595222047059
         ]
       ],
       "roughness": 1,
@@ -3013,7 +3020,7 @@
       "strokeColor": "#e03131",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222359517,
+      "updated": 1797224408636,
       "version": 1,
       "versionNonce": 261537982
     },
@@ -3034,6 +3041,7 @@
       "endArrowhead": "arrow",
       "endBinding": null,
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b0F",
@@ -3068,7 +3076,7 @@
       "strokeColor": "#e03131",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222359517,
+      "updated": 1797224330998,
       "version": 1,
       "versionNonce": 1942635128
     },
@@ -3089,6 +3097,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b0G",
@@ -3120,7 +3129,7 @@
       "strokeColor": "#e03131",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222359517,
+      "updated": 1797224331014,
       "version": 1,
       "versionNonce": 1581748817
     },
@@ -3141,6 +3150,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b0H",
@@ -3172,7 +3182,7 @@
       "strokeColor": "#e03131",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222359518,
+      "updated": 1797224331031,
       "version": 1,
       "versionNonce": 847163011
     },
@@ -3189,7 +3199,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 22,
       "frameId": null,
       "groupIds": [],
@@ -3208,7 +3218,7 @@
       "strokeWidth": 2,
       "text": "Cada cliente nuevo = una hoja más",
       "textAlign": "left",
-      "updated": 1797222359518,
+      "updated": 1797224331047,
       "version": 1,
       "versionNonce": 1871644809,
       "verticalAlign": "top"
@@ -3263,7 +3273,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -3284,7 +3294,7 @@
       "strokeWidth": 2,
       "text": "Food bar — cliente 1",
       "textAlign": "left",
-      "updated": 1797222359518,
+      "updated": 1797224331062,
       "version": 1,
       "versionNonce": 328466497,
       "verticalAlign": "top"
@@ -3302,7 +3312,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -3323,7 +3333,7 @@
       "strokeWidth": 2,
       "text": "Hoja activa · vendiendo hoy",
       "textAlign": "left",
-      "updated": 1797222359518,
+      "updated": 1797224331072,
       "version": 1,
       "versionNonce": 1347323835,
       "verticalAlign": "top"
@@ -3378,7 +3388,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -3399,7 +3409,7 @@
       "strokeWidth": 2,
       "text": "Cliente 2",
       "textAlign": "left",
-      "updated": 1797222359525,
+      "updated": 1797224331076,
       "version": 1,
       "versionNonce": 536525230,
       "verticalAlign": "top"
@@ -3417,7 +3427,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -3438,7 +3448,7 @@
       "strokeWidth": 2,
       "text": "Por llenar: ___",
       "textAlign": "left",
-      "updated": 1797222359525,
+      "updated": 1797224331079,
       "version": 1,
       "versionNonce": 1594382393,
       "verticalAlign": "top"
@@ -3493,7 +3503,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -3514,7 +3524,7 @@
       "strokeWidth": 2,
       "text": "Cliente 3",
       "textAlign": "left",
-      "updated": 1797222359525,
+      "updated": 1797224331082,
       "version": 1,
       "versionNonce": 2091973883,
       "verticalAlign": "top"
@@ -3532,7 +3542,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -3553,7 +3563,7 @@
       "strokeWidth": 2,
       "text": "Por llenar: ___",
       "textAlign": "left",
-      "updated": 1797222359526,
+      "updated": 1797224331089,
       "version": 1,
       "versionNonce": 383320295,
       "verticalAlign": "top"
@@ -3608,7 +3618,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -3629,7 +3639,7 @@
       "strokeWidth": 2,
       "text": "Cliente 4",
       "textAlign": "left",
-      "updated": 1797222359526,
+      "updated": 1797224331106,
       "version": 1,
       "versionNonce": 1752113744,
       "verticalAlign": "top"
@@ -3647,7 +3657,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -3668,7 +3678,7 @@
       "strokeWidth": 2,
       "text": "Por llenar: ___",
       "textAlign": "left",
-      "updated": 1797222359526,
+      "updated": 1797224331111,
       "version": 1,
       "versionNonce": 1726396933,
       "verticalAlign": "top"
@@ -3723,7 +3733,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -3744,7 +3754,7 @@
       "strokeWidth": 2,
       "text": "Cliente 5…",
       "textAlign": "left",
-      "updated": 1797222359526,
+      "updated": 1797224331116,
       "version": 1,
       "versionNonce": 1954056653,
       "verticalAlign": "top"
@@ -3762,7 +3772,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -3783,7 +3793,7 @@
       "strokeWidth": 2,
       "text": "Por llenar: ___",
       "textAlign": "left",
-      "updated": 1797222359526,
+      "updated": 1797224331135,
       "version": 1,
       "versionNonce": 1748914114,
       "verticalAlign": "top"
@@ -3805,6 +3815,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b0Y",
@@ -3836,7 +3847,7 @@
       "strokeColor": "#2f9e44",
       "strokeStyle": "solid",
       "strokeWidth": 3,
-      "updated": 1797222602506,
+      "updated": 1797224331141,
       "version": 1,
       "versionNonce": 106403288
     },
@@ -3857,6 +3868,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b0Z",
@@ -3888,7 +3900,7 @@
       "strokeColor": "#2f9e44",
       "strokeStyle": "dashed",
       "strokeWidth": 2,
-      "updated": 1797222602506,
+      "updated": 1797224331145,
       "version": 1,
       "versionNonce": 1524308763
     },
@@ -3909,6 +3921,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b0a",
@@ -3940,7 +3953,7 @@
       "strokeColor": "#2f9e44",
       "strokeStyle": "dashed",
       "strokeWidth": 2,
-      "updated": 1797222602506,
+      "updated": 1797224331152,
       "version": 1,
       "versionNonce": 288752112
     },
@@ -3961,6 +3974,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b0b",
@@ -3992,7 +4006,7 @@
       "strokeColor": "#2f9e44",
       "strokeStyle": "dashed",
       "strokeWidth": 2,
-      "updated": 1797222602506,
+      "updated": 1797224331167,
       "version": 1,
       "versionNonce": 409393811
     },
@@ -4013,6 +4027,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b0c",
@@ -4044,7 +4059,7 @@
       "strokeColor": "#2f9e44",
       "strokeStyle": "dashed",
       "strokeWidth": 2,
-      "updated": 1797222602506,
+      "updated": 1797224331183,
       "version": 1,
       "versionNonce": 868742940
     },
@@ -4110,7 +4125,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -4131,7 +4146,7 @@
       "strokeWidth": 2,
       "text": "Rama: Capacitación",
       "textAlign": "left",
-      "updated": 1797222419785,
+      "updated": 1797224331199,
       "version": 1,
       "versionNonce": 1624153222,
       "verticalAlign": "top"
@@ -4149,7 +4164,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -4170,7 +4185,7 @@
       "strokeWidth": 2,
       "text": "Entrenamiento práctico en local",
       "textAlign": "left",
-      "updated": 1797222419786,
+      "updated": 1797224331202,
       "version": 1,
       "versionNonce": 108974713,
       "verticalAlign": "top"
@@ -4178,9 +4193,9 @@
     {
       "id": "blue_cap_1",
       "type": "rectangle",
-      "x": 130,
+      "x": 110,
       "y": 515,
-      "width": 560,
+      "width": 590,
       "height": 105,
       "angle": 0,
       "backgroundColor": "#e7f5ff",
@@ -4208,14 +4223,14 @@
       "strokeColor": "#1971c2",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222419786,
+      "updated": 1797224408520,
       "version": 1,
       "versionNonce": 822867580
     },
     {
       "id": "mxmrtqa07bscp16hkub",
       "type": "text",
-      "x": 154,
+      "x": 134,
       "y": 531,
       "width": 269,
       "height": 35,
@@ -4225,7 +4240,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -4246,7 +4261,7 @@
       "strokeWidth": 2,
       "text": "Práctica en vivo",
       "textAlign": "left",
-      "updated": 1797222419786,
+      "updated": 1797224408536,
       "version": 1,
       "versionNonce": 6590021,
       "verticalAlign": "top"
@@ -4254,7 +4269,7 @@
     {
       "id": "mxmrtqa08lany8tfh53",
       "type": "text",
-      "x": 154,
+      "x": 134,
       "y": 576,
       "width": 348,
       "height": 25,
@@ -4264,7 +4279,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -4285,7 +4300,7 @@
       "strokeWidth": 2,
       "text": "Dueño y personal por separado",
       "textAlign": "left",
-      "updated": 1797222419786,
+      "updated": 1797224408547,
       "version": 1,
       "versionNonce": 18238577,
       "verticalAlign": "top"
@@ -4293,9 +4308,9 @@
     {
       "id": "blue_cap_2",
       "type": "rectangle",
-      "x": 130,
+      "x": 110,
       "y": 685,
-      "width": 560,
+      "width": 590,
       "height": 145,
       "angle": 0,
       "backgroundColor": "#e7f5ff",
@@ -4323,14 +4338,14 @@
       "strokeColor": "#1971c2",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222419786,
+      "updated": 1797224408564,
       "version": 1,
       "versionNonce": 939010187
     },
     {
       "id": "mxmrtqa019uo0tu4z0h",
       "type": "text",
-      "x": 154,
+      "x": 134,
       "y": 701,
       "width": 286,
       "height": 35,
@@ -4340,7 +4355,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -4361,7 +4376,7 @@
       "strokeWidth": 2,
       "text": "Videos de 1–2 min",
       "textAlign": "left",
-      "updated": 1797222419786,
+      "updated": 1797224408578,
       "version": 1,
       "versionNonce": 189718132,
       "verticalAlign": "top"
@@ -4369,7 +4384,7 @@
     {
       "id": "mxmrtqa0xut4pzfziu",
       "type": "text",
-      "x": 154,
+      "x": 134,
       "y": 747,
       "width": 600,
       "height": 50,
@@ -4379,7 +4394,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -4400,7 +4415,7 @@
       "strokeWidth": 2,
       "text": "Vender · abrir/cerrar caja · agregar producto ·\nreimprimir ticket · sin internet · reporte del día",
       "textAlign": "left",
-      "updated": 1797222419786,
+      "updated": 1797224408591,
       "version": 1,
       "versionNonce": 1234020044,
       "verticalAlign": "top"
@@ -4408,9 +4423,9 @@
     {
       "id": "blue_cap_3",
       "type": "rectangle",
-      "x": 130,
+      "x": 110,
       "y": 895,
-      "width": 560,
+      "width": 590,
       "height": 110,
       "angle": 0,
       "backgroundColor": "#e7f5ff",
@@ -4438,14 +4453,14 @@
       "strokeColor": "#1971c2",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222419786,
+      "updated": 1797224408597,
       "version": 1,
       "versionNonce": 870091604
     },
     {
       "id": "mxmrtqa0yv857leppd9",
       "type": "text",
-      "x": 154,
+      "x": 134,
       "y": 911,
       "width": 471,
       "height": 35,
@@ -4455,7 +4470,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -4476,7 +4491,7 @@
       "strokeWidth": 2,
       "text": "Tarjeta plastificada en caja",
       "textAlign": "left",
-      "updated": 1797222419786,
+      "updated": 1797224408615,
       "version": 1,
       "versionNonce": 125798278,
       "verticalAlign": "top"
@@ -4484,7 +4499,7 @@
     {
       "id": "mxmrtqa0xngelmp4rv",
       "type": "text",
-      "x": 154,
+      "x": 134,
       "y": 957,
       "width": 324,
       "height": 25,
@@ -4494,7 +4509,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -4515,7 +4530,7 @@
       "strokeWidth": 2,
       "text": "6 pasos + número de soporte",
       "textAlign": "left",
-      "updated": 1797222419786,
+      "updated": 1797224408631,
       "version": 1,
       "versionNonce": 1218289698,
       "verticalAlign": "top"
@@ -4570,7 +4585,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -4591,7 +4606,7 @@
       "strokeWidth": 2,
       "text": "Rama: Acompañamiento",
       "textAlign": "left",
-      "updated": 1797222419786,
+      "updated": 1797224331308,
       "version": 1,
       "versionNonce": 203135873,
       "verticalAlign": "top"
@@ -4609,7 +4624,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -4630,7 +4645,7 @@
       "strokeWidth": 2,
       "text": "WhatsApp día 1 · 3 · 7 · 14",
       "textAlign": "left",
-      "updated": 1797222419786,
+      "updated": 1797224331311,
       "version": 1,
       "versionNonce": 366703388,
       "verticalAlign": "top"
@@ -4652,6 +4667,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b0s",
@@ -4683,15 +4699,15 @@
       "strokeColor": "#1971c2",
       "strokeStyle": "solid",
       "strokeWidth": 3,
-      "updated": 1797222602506,
+      "updated": 1797224331314,
       "version": 1,
       "versionNonce": 1895356245
     },
     {
       "id": "arr_cap_1",
       "type": "arrow",
-      "x": 762.0455267686415,
-      "y": 605.2191635823544,
+      "x": 762.0447312661812,
+      "y": 605.416254647736,
       "angle": 0,
       "backgroundColor": "transparent",
       "boundElements": null,
@@ -4704,6 +4720,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b0t",
@@ -4718,8 +4735,8 @@
           0
         ],
         [
-          -64.09105353728296,
-          -6.866898593280325
+          -54.089462532362404,
+          -5.744013720250791
         ]
       ],
       "roughness": 1,
@@ -4735,15 +4752,15 @@
       "strokeColor": "#1971c2",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222419786,
+      "updated": 1797224408520,
       "version": 1,
       "versionNonce": 1981566767
     },
     {
       "id": "arr_cap_2",
       "type": "arrow",
-      "x": 762.2072223980532,
-      "y": 675.7376090861662,
+      "x": 762.2037092474719,
+      "y": 675.3115359253604,
       "angle": 0,
       "backgroundColor": "transparent",
       "boundElements": null,
@@ -4756,6 +4773,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b0u",
@@ -4770,8 +4788,8 @@
           0
         ],
         [
-          -64.41444479610641,
-          14.953353256238984
+          -54.40741849494384,
+          12.518521069633152
         ]
       ],
       "roughness": 1,
@@ -4787,15 +4805,15 @@
       "strokeColor": "#1971c2",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222419787,
+      "updated": 1797224408564,
       "version": 1,
       "versionNonce": 1843023552
     },
     {
       "id": "arr_cap_3",
       "type": "arrow",
-      "x": 871.9046352216202,
-      "y": 683.9924198946919,
+      "x": 871.0754196113319,
+      "y": 683.965800310346,
       "angle": 0,
       "backgroundColor": "transparent",
       "boundElements": null,
@@ -4808,6 +4826,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b0v",
@@ -4822,8 +4841,8 @@
           0
         ],
         [
-          -359.4681851719225,
-          207.01516021061616
+          -362.77099426142337,
+          207.06839937930795
         ]
       ],
       "roughness": 1,
@@ -4839,7 +4858,7 @@
       "strokeColor": "#1971c2",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222419787,
+      "updated": 1797224408597,
       "version": 1,
       "versionNonce": 1554943275
     },
@@ -4860,6 +4879,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b0w",
@@ -4891,7 +4911,7 @@
       "strokeColor": "#1971c2",
       "strokeStyle": "solid",
       "strokeWidth": 3,
-      "updated": 1797222602506,
+      "updated": 1797224331394,
       "version": 1,
       "versionNonce": 1697210099
     },
@@ -4957,7 +4977,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -4978,7 +4998,7 @@
       "strokeWidth": 2,
       "text": "Rama: Soporte",
       "textAlign": "left",
-      "updated": 1797222419787,
+      "updated": 1797224331408,
       "version": 1,
       "versionNonce": 898649164,
       "verticalAlign": "top"
@@ -4996,7 +5016,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -5017,7 +5037,7 @@
       "strokeWidth": 2,
       "text": "Atención continua al cliente",
       "textAlign": "left",
-      "updated": 1797222419787,
+      "updated": 1797224331423,
       "version": 1,
       "versionNonce": 1375899863,
       "verticalAlign": "top"
@@ -5072,7 +5092,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -5093,7 +5113,7 @@
       "strokeWidth": 2,
       "text": "Errores del sistema",
       "textAlign": "left",
-      "updated": 1797222419787,
+      "updated": 1797224331439,
       "version": 1,
       "versionNonce": 1098265547,
       "verticalAlign": "top"
@@ -5111,7 +5131,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -5132,7 +5152,7 @@
       "strokeWidth": 2,
       "text": "Garantía gratis · respuesta 24 h (urgentes 4 h)",
       "textAlign": "left",
-      "updated": 1797222419788,
+      "updated": 1797224331454,
       "version": 1,
       "versionNonce": 875940332,
       "verticalAlign": "top"
@@ -5187,7 +5207,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -5208,7 +5228,7 @@
       "strokeWidth": 2,
       "text": "Ajustes menores",
       "textAlign": "left",
-      "updated": 1797222419788,
+      "updated": 1797224331471,
       "version": 1,
       "versionNonce": 1765630942,
       "verticalAlign": "top"
@@ -5226,7 +5246,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -5247,7 +5267,7 @@
       "strokeWidth": 2,
       "text": "Incluidos los primeros 30 días",
       "textAlign": "left",
-      "updated": 1797222419788,
+      "updated": 1797224331487,
       "version": 1,
       "versionNonce": 914867322,
       "verticalAlign": "top"
@@ -5306,7 +5326,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -5327,7 +5347,7 @@
       "strokeWidth": 2,
       "text": "Funciones nuevas",
       "textAlign": "left",
-      "updated": 1797222419788,
+      "updated": 1797224331503,
       "version": 1,
       "versionNonce": 348235016,
       "verticalAlign": "top"
@@ -5345,7 +5365,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -5366,7 +5386,7 @@
       "strokeWidth": 2,
       "text": "Pedidos de cambio o ampliación",
       "textAlign": "left",
-      "updated": 1797222419788,
+      "updated": 1797224331518,
       "version": 1,
       "versionNonce": 1154274829,
       "verticalAlign": "top"
@@ -5399,7 +5419,7 @@
         }
       ],
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 22,
       "frameId": null,
       "groupIds": [],
@@ -5416,7 +5436,7 @@
       "strokeColor": "#f08c00",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222419788,
+      "updated": 1797224331535,
       "version": 1,
       "versionNonce": 1807497534
     },
@@ -5470,7 +5490,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -5491,7 +5511,7 @@
       "strokeWidth": 2,
       "text": "Cotización por horas o paquete",
       "textAlign": "left",
-      "updated": 1797222419788,
+      "updated": 1797224331550,
       "version": 1,
       "versionNonce": 2025842612,
       "verticalAlign": "top"
@@ -5509,7 +5529,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -5530,7 +5550,7 @@
       "strokeWidth": 2,
       "text": "Desarrollo a medida solo para ese local",
       "textAlign": "left",
-      "updated": 1797222419788,
+      "updated": 1797224331565,
       "version": 1,
       "versionNonce": 466459683,
       "verticalAlign": "top"
@@ -5585,7 +5605,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -5606,7 +5626,7 @@
       "strokeWidth": 2,
       "text": "Roadmap",
       "textAlign": "left",
-      "updated": 1797222419788,
+      "updated": 1797224331581,
       "version": 1,
       "versionNonce": 669488147,
       "verticalAlign": "top"
@@ -5624,7 +5644,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -5645,7 +5665,7 @@
       "strokeWidth": 2,
       "text": "Gratis, sin fecha prometida",
       "textAlign": "left",
-      "updated": 1797222419788,
+      "updated": 1797224331597,
       "version": 1,
       "versionNonce": 881494339,
       "verticalAlign": "top"
@@ -5667,6 +5687,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b1G",
@@ -5698,7 +5719,7 @@
       "strokeColor": "#f08c00",
       "strokeStyle": "solid",
       "strokeWidth": 3,
-      "updated": 1797222602506,
+      "updated": 1797224331612,
       "version": 1,
       "versionNonce": 1735984049
     },
@@ -5719,6 +5740,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b1H",
@@ -5750,7 +5772,7 @@
       "strokeColor": "#f08c00",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222419788,
+      "updated": 1797224331627,
       "version": 1,
       "versionNonce": 1894781515
     },
@@ -5771,6 +5793,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b1I",
@@ -5802,7 +5825,7 @@
       "strokeColor": "#f08c00",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222419788,
+      "updated": 1797224331643,
       "version": 1,
       "versionNonce": 1985874184
     },
@@ -5823,6 +5846,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b1J",
@@ -5854,7 +5878,7 @@
       "strokeColor": "#f08c00",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222419788,
+      "updated": 1797224331658,
       "version": 1,
       "versionNonce": 1554093007
     },
@@ -5875,6 +5899,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b1K",
@@ -5906,7 +5931,7 @@
       "strokeColor": "#f08c00",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222419788,
+      "updated": 1797224331673,
       "version": 1,
       "versionNonce": 1290850604
     },
@@ -5932,6 +5957,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b1L",
@@ -5963,7 +5989,7 @@
       "strokeColor": "#f08c00",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222419788,
+      "updated": 1797224331688,
       "version": 1,
       "versionNonce": 2041202855
     },
@@ -5989,6 +6015,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b1M",
@@ -6020,7 +6047,7 @@
       "strokeColor": "#f08c00",
       "strokeStyle": "solid",
       "strokeWidth": 3,
-      "updated": 1797222419788,
+      "updated": 1797224331704,
       "version": 1,
       "versionNonce": 1825514594
     },
@@ -6037,7 +6064,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 26,
       "frameId": null,
       "groupIds": [],
@@ -6056,7 +6083,7 @@
       "strokeWidth": 2,
       "text": "Rama: Mejoras (ciclo semanal)",
       "textAlign": "left",
-      "updated": 1797222419788,
+      "updated": 1797224331719,
       "version": 1,
       "versionNonce": 1210872937,
       "verticalAlign": "top"
@@ -6111,7 +6138,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -6132,7 +6159,7 @@
       "strokeWidth": 2,
       "text": "1. Pedido (plantilla)",
       "textAlign": "left",
-      "updated": 1797222419788,
+      "updated": 1797224331734,
       "version": 1,
       "versionNonce": 1953286101,
       "verticalAlign": "top"
@@ -6150,7 +6177,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -6171,7 +6198,7 @@
       "strokeWidth": 2,
       "text": "Qué piden · por qué · cómo sé que quedó bien",
       "textAlign": "left",
-      "updated": 1797222419788,
+      "updated": 1797224331750,
       "version": 1,
       "versionNonce": 1332237469,
       "verticalAlign": "top"
@@ -6230,7 +6257,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -6251,7 +6278,7 @@
       "strokeWidth": 2,
       "text": "2. Agrupar pedidos",
       "textAlign": "left",
-      "updated": 1797222419788,
+      "updated": 1797224331766,
       "version": 1,
       "versionNonce": 1048728890,
       "verticalAlign": "top"
@@ -6269,7 +6296,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -6290,7 +6317,7 @@
       "strokeWidth": 2,
       "text": "Lote organizado por semana",
       "textAlign": "left",
-      "updated": 1797222419788,
+      "updated": 1797224331782,
       "version": 1,
       "versionNonce": 156431975,
       "verticalAlign": "top"
@@ -6349,7 +6376,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -6370,7 +6397,7 @@
       "strokeWidth": 2,
       "text": "3. Prompt",
       "textAlign": "left",
-      "updated": 1797222419788,
+      "updated": 1797224331797,
       "version": 1,
       "versionNonce": 1527094575,
       "verticalAlign": "top"
@@ -6388,7 +6415,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -6409,7 +6436,7 @@
       "strokeWidth": 2,
       "text": "Instrucción precisa del cambio",
       "textAlign": "left",
-      "updated": 1797222419788,
+      "updated": 1797224331798,
       "version": 1,
       "versionNonce": 1571383503,
       "verticalAlign": "top"
@@ -6468,7 +6495,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -6489,7 +6516,7 @@
       "strokeWidth": 2,
       "text": "4. Testing (≈10 pruebas fijas)",
       "textAlign": "left",
-      "updated": 1797222419788,
+      "updated": 1797224331804,
       "version": 1,
       "versionNonce": 486667958,
       "verticalAlign": "top"
@@ -6507,7 +6534,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -6528,7 +6555,7 @@
       "strokeWidth": 2,
       "text": "Venta · offline · impresión · cierre de caja",
       "textAlign": "left",
-      "updated": 1797222419789,
+      "updated": 1797224331819,
       "version": 1,
       "versionNonce": 157162400,
       "verticalAlign": "top"
@@ -6583,7 +6610,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -6604,7 +6631,7 @@
       "strokeWidth": 2,
       "text": "5. Versión semanal",
       "textAlign": "left",
-      "updated": 1797222419789,
+      "updated": 1797224331827,
       "version": 1,
       "versionNonce": 950574228,
       "verticalAlign": "top"
@@ -6622,7 +6649,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -6643,7 +6670,7 @@
       "strokeWidth": 2,
       "text": "Actualización lista para clientes",
       "textAlign": "left",
-      "updated": 1797222419789,
+      "updated": 1797224331834,
       "version": 1,
       "versionNonce": 392412922,
       "verticalAlign": "top"
@@ -6660,6 +6687,7 @@
       "endArrowhead": "arrow",
       "endBinding": null,
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b1d",
@@ -6694,7 +6722,7 @@
       "strokeColor": "#f08c00",
       "strokeStyle": "solid",
       "strokeWidth": 3,
-      "updated": 1797222419790,
+      "updated": 1797224331850,
       "version": 1,
       "versionNonce": 802918161
     },
@@ -6715,6 +6743,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b1e",
@@ -6746,7 +6775,7 @@
       "strokeColor": "#f08c00",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222419790,
+      "updated": 1797224331865,
       "version": 1,
       "versionNonce": 1427093200
     },
@@ -6767,6 +6796,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b1f",
@@ -6798,7 +6828,7 @@
       "strokeColor": "#f08c00",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222419790,
+      "updated": 1797224331877,
       "version": 1,
       "versionNonce": 684514532
     },
@@ -6819,6 +6849,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b1g",
@@ -6850,7 +6881,7 @@
       "strokeColor": "#f08c00",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222419790,
+      "updated": 1797224331880,
       "version": 1,
       "versionNonce": 1450659168
     },
@@ -6871,6 +6902,7 @@
         "gap": 4
       },
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b1h",
@@ -6902,7 +6934,7 @@
       "strokeColor": "#f08c00",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "updated": 1797222419790,
+      "updated": 1797224331884,
       "version": 1,
       "versionNonce": 1508322544
     },
@@ -6918,6 +6950,7 @@
       "endArrowhead": "arrow",
       "endBinding": null,
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b1i",
@@ -6966,7 +6999,7 @@
       "strokeColor": "#f08c00",
       "strokeStyle": "dashed",
       "strokeWidth": 3,
-      "updated": 1797222419790,
+      "updated": 1797224331889,
       "version": 1,
       "versionNonce": 94705100
     },
@@ -6983,7 +7016,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 24,
       "frameId": null,
       "groupIds": [],
@@ -7002,7 +7035,7 @@
       "strokeWidth": 2,
       "text": "Lo que sirve a varios vuelve a las raíces",
       "textAlign": "left",
-      "updated": 1797222419790,
+      "updated": 1797224331904,
       "version": 1,
       "versionNonce": 332196199,
       "verticalAlign": "top"
@@ -7019,6 +7052,7 @@
       "endArrowhead": "arrow",
       "endBinding": null,
       "fillStyle": "solid",
+      "fontFamily": 2,
       "frameId": null,
       "groupIds": [],
       "index": "b1k",
@@ -7045,7 +7079,7 @@
       "strokeColor": "#2f9e44",
       "strokeStyle": "dashed",
       "strokeWidth": 2,
-      "updated": 1797222475648,
+      "updated": 1797224331906,
       "version": 1,
       "versionNonce": 427536915
     },
@@ -7062,7 +7096,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -7081,7 +7115,7 @@
       "strokeWidth": 2,
       "text": "De la base (1)\na la punta (5) ↑",
       "textAlign": "left",
-      "updated": 1797222475648,
+      "updated": 1797224331914,
       "version": 1,
       "versionNonce": 716567713,
       "verticalAlign": "top"
@@ -7155,7 +7189,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -7176,7 +7210,7 @@
       "strokeWidth": 2,
       "text": "1. Contactos / primeras charlas",
       "textAlign": "left",
-      "updated": 1797222475649,
+      "updated": 1797224331918,
       "version": 1,
       "versionNonce": 1453486317,
       "verticalAlign": "top"
@@ -7194,7 +7228,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -7215,7 +7249,7 @@
       "strokeWidth": 2,
       "text": "N = ___",
       "textAlign": "left",
-      "updated": 1797222475649,
+      "updated": 1797224331936,
       "version": 1,
       "versionNonce": 1639676511,
       "verticalAlign": "top"
@@ -7289,7 +7323,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -7310,7 +7344,7 @@
       "strokeWidth": 2,
       "text": "2. Demos con su carta",
       "textAlign": "left",
-      "updated": 1797222475649,
+      "updated": 1797224331951,
       "version": 1,
       "versionNonce": 1660936210,
       "verticalAlign": "top"
@@ -7328,7 +7362,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -7349,7 +7383,7 @@
       "strokeWidth": 2,
       "text": "N = ___   ·   % = ___",
       "textAlign": "left",
-      "updated": 1797222475649,
+      "updated": 1797224331966,
       "version": 1,
       "versionNonce": 142450070,
       "verticalAlign": "top"
@@ -7423,7 +7457,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -7444,7 +7478,7 @@
       "strokeWidth": 2,
       "text": "3. Cierres (fecha de instalación)",
       "textAlign": "left",
-      "updated": 1797222475649,
+      "updated": 1797224331982,
       "version": 1,
       "versionNonce": 864068965,
       "verticalAlign": "top"
@@ -7462,7 +7496,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -7483,7 +7517,7 @@
       "strokeWidth": 2,
       "text": "N = ___   ·   % = ___",
       "textAlign": "left",
-      "updated": 1797222475649,
+      "updated": 1797224331988,
       "version": 1,
       "versionNonce": 1589718449,
       "verticalAlign": "top"
@@ -7557,7 +7591,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -7578,7 +7612,7 @@
       "strokeWidth": 2,
       "text": "4. Clientes activos",
       "textAlign": "left",
-      "updated": 1797222475649,
+      "updated": 1797224332003,
       "version": 1,
       "versionNonce": 1866473680,
       "verticalAlign": "top"
@@ -7596,7 +7630,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -7617,7 +7651,7 @@
       "strokeWidth": 2,
       "text": "N = ___   ·   % = ___",
       "textAlign": "left",
-      "updated": 1797222475649,
+      "updated": 1797224332005,
       "version": 1,
       "versionNonce": 933471480,
       "verticalAlign": "top"
@@ -7626,7 +7660,7 @@
       "id": "pyr_trap_5",
       "type": "line",
       "x": 4550,
-      "y": 315,
+      "y": 300,
       "angle": 0,
       "backgroundColor": "#b2f2bb",
       "boundElements": null,
@@ -7654,12 +7688,12 @@
           0
         ],
         [
-          610,
-          125
+          620,
+          140
         ],
         [
-          -70,
-          125
+          -80,
+          140
         ],
         [
           0,
@@ -7674,15 +7708,15 @@
       "strokeColor": "#2f9e44",
       "strokeStyle": "solid",
       "strokeWidth": 3,
-      "updated": 1797222475649,
+      "updated": 1797224408476,
       "version": 1,
       "versionNonce": 701263302
     },
     {
       "id": "mxmruxdqnxa7qeyn47l",
       "type": "text",
-      "x": 4635,
-      "y": 332,
+      "x": 4655,
+      "y": 318,
       "width": 420,
       "height": 35,
       "angle": 0,
@@ -7691,7 +7725,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [
@@ -7712,7 +7746,7 @@
       "strokeWidth": 2,
       "text": "5. Clientes que se quedan",
       "textAlign": "left",
-      "updated": 1797222475649,
+      "updated": 1797224408488,
       "version": 1,
       "versionNonce": 1342207049,
       "verticalAlign": "top"
@@ -7720,17 +7754,17 @@
     {
       "id": "mxmruxdqsdswwihwoc",
       "type": "text",
-      "x": 4615,
-      "y": 383,
-      "width": 444,
-      "height": 25,
+      "x": 4725,
+      "y": 365,
+      "width": 204,
+      "height": 50,
       "angle": 0,
       "autoResize": true,
       "backgroundColor": "transparent",
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -7742,16 +7776,16 @@
       "link": null,
       "locked": false,
       "opacity": 100,
-      "originalText": "Retención mensual — N = ___ · % = ___",
+      "originalText": "Retención mensual\nN = ___ · % = ___",
       "roughness": 1,
       "roundness": null,
       "seed": 1767063449,
       "strokeColor": "#1e1e1e",
       "strokeStyle": "solid",
       "strokeWidth": 2,
-      "text": "Retención mensual — N = ___ · % = ___",
+      "text": "Retención mensual\nN = ___ · % = ___",
       "textAlign": "left",
-      "updated": 1797222475649,
+      "updated": 1797224408504,
       "version": 1,
       "versionNonce": 353359997,
       "verticalAlign": "top"
@@ -7801,7 +7835,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [
@@ -7822,7 +7856,7 @@
       "strokeWidth": 2,
       "text": "% = porcentaje que pasa\nal siguiente nivel",
       "textAlign": "left",
-      "updated": 1797222475649,
+      "updated": 1797224332034,
       "version": 1,
       "versionNonce": 1485968525,
       "verticalAlign": "top"
@@ -7840,7 +7874,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 34,
       "frameId": null,
       "groupIds": [],
@@ -7859,7 +7893,7 @@
       "strokeWidth": 2,
       "text": "Métricas del negocio",
       "textAlign": "left",
-      "updated": 1797222475649,
+      "updated": 1797224332049,
       "version": 1,
       "versionNonce": 1671939765,
       "verticalAlign": "top"
@@ -7907,7 +7941,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [],
@@ -7926,7 +7960,7 @@
       "strokeWidth": 2,
       "text": "Métrica",
       "textAlign": "left",
-      "updated": 1797222475649,
+      "updated": 1797224332064,
       "version": 1,
       "versionNonce": 102171905,
       "verticalAlign": "top"
@@ -7944,7 +7978,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [],
@@ -7963,7 +7997,7 @@
       "strokeWidth": 2,
       "text": "Hoy",
       "textAlign": "left",
-      "updated": 1797222475649,
+      "updated": 1797224332065,
       "version": 1,
       "versionNonce": 297150206,
       "verticalAlign": "top"
@@ -7981,7 +8015,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 28,
       "frameId": null,
       "groupIds": [],
@@ -8000,7 +8034,7 @@
       "strokeWidth": 2,
       "text": "Meta",
       "textAlign": "left",
-      "updated": 1797222475649,
+      "updated": 1797224332080,
       "version": 1,
       "versionNonce": 98467360,
       "verticalAlign": "top"
@@ -8048,7 +8082,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8067,7 +8101,7 @@
       "strokeWidth": 2,
       "text": "Visitas por cierre",
       "textAlign": "left",
-      "updated": 1797222475650,
+      "updated": 1797224332086,
       "version": 1,
       "versionNonce": 911511002,
       "verticalAlign": "top"
@@ -8085,7 +8119,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8104,7 +8138,7 @@
       "strokeWidth": 2,
       "text": "Food bar: 5",
       "textAlign": "left",
-      "updated": 1797222475650,
+      "updated": 1797224332107,
       "version": 1,
       "versionNonce": 1241703589,
       "verticalAlign": "top"
@@ -8122,7 +8156,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8141,7 +8175,7 @@
       "strokeWidth": 2,
       "text": "3",
       "textAlign": "left",
-      "updated": 1797222475650,
+      "updated": 1797224332124,
       "version": 1,
       "versionNonce": 410319566,
       "verticalAlign": "top"
@@ -8189,7 +8223,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8208,7 +8242,7 @@
       "strokeWidth": 2,
       "text": "Días de ciclo",
       "textAlign": "left",
-      "updated": 1797222475650,
+      "updated": 1797224332139,
       "version": 1,
       "versionNonce": 141666984,
       "verticalAlign": "top"
@@ -8226,7 +8260,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8245,7 +8279,7 @@
       "strokeWidth": 2,
       "text": "28",
       "textAlign": "left",
-      "updated": 1797222475650,
+      "updated": 1797224332143,
       "version": 1,
       "versionNonce": 1244682368,
       "verticalAlign": "top"
@@ -8263,7 +8297,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8282,7 +8316,7 @@
       "strokeWidth": 2,
       "text": "≤ 14",
       "textAlign": "left",
-      "updated": 1797222475650,
+      "updated": 1797224332154,
       "version": 1,
       "versionNonce": 1043353032,
       "verticalAlign": "top"
@@ -8330,7 +8364,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8349,7 +8383,7 @@
       "strokeWidth": 2,
       "text": "Horas por cliente (venta + instalación + capacitación + soporte 1er mes)",
       "textAlign": "left",
-      "updated": 1797222475651,
+      "updated": 1797224332169,
       "version": 1,
       "versionNonce": 1190003160,
       "verticalAlign": "top"
@@ -8367,7 +8401,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8386,7 +8420,7 @@
       "strokeWidth": 2,
       "text": "___",
       "textAlign": "left",
-      "updated": 1797222475651,
+      "updated": 1797224332184,
       "version": 1,
       "versionNonce": 1156749956,
       "verticalAlign": "top"
@@ -8404,7 +8438,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8423,7 +8457,7 @@
       "strokeWidth": 2,
       "text": "___",
       "textAlign": "left",
-      "updated": 1797222475651,
+      "updated": 1797224332199,
       "version": 1,
       "versionNonce": 327145211,
       "verticalAlign": "top"
@@ -8471,7 +8505,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8490,7 +8524,7 @@
       "strokeWidth": 2,
       "text": "Ingreso por hora (ingreso de 3 meses ÷ horas totales)",
       "textAlign": "left",
-      "updated": 1797222475651,
+      "updated": 1797224332215,
       "version": 1,
       "versionNonce": 931830853,
       "verticalAlign": "top"
@@ -8508,7 +8542,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8527,7 +8561,7 @@
       "strokeWidth": 2,
       "text": "___",
       "textAlign": "left",
-      "updated": 1797222475651,
+      "updated": 1797224332231,
       "version": 1,
       "versionNonce": 369706221,
       "verticalAlign": "top"
@@ -8545,7 +8579,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8564,7 +8598,7 @@
       "strokeWidth": 2,
       "text": "___",
       "textAlign": "left",
-      "updated": 1797222475652,
+      "updated": 1797224332241,
       "version": 1,
       "versionNonce": 841824391,
       "verticalAlign": "top"
@@ -8612,7 +8646,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8631,7 +8665,7 @@
       "strokeWidth": 2,
       "text": "Horas de soporte al mes por cliente",
       "textAlign": "left",
-      "updated": 1797222475652,
+      "updated": 1797224332256,
       "version": 1,
       "versionNonce": 1906656770,
       "verticalAlign": "top"
@@ -8649,7 +8683,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8668,7 +8702,7 @@
       "strokeWidth": 2,
       "text": "___",
       "textAlign": "left",
-      "updated": 1797222475652,
+      "updated": 1797224332272,
       "version": 1,
       "versionNonce": 1947074037,
       "verticalAlign": "top"
@@ -8686,7 +8720,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8705,7 +8739,7 @@
       "strokeWidth": 2,
       "text": "bajar con cada cliente",
       "textAlign": "left",
-      "updated": 1797222475652,
+      "updated": 1797224332275,
       "version": 1,
       "versionNonce": 1464714021,
       "verticalAlign": "top"
@@ -8753,7 +8787,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8772,7 +8806,7 @@
       "strokeWidth": 2,
       "text": "% de pedidos de cambio reutilizables",
       "textAlign": "left",
-      "updated": 1797222475652,
+      "updated": 1797224332287,
       "version": 1,
       "versionNonce": 607403005,
       "verticalAlign": "top"
@@ -8790,7 +8824,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8809,7 +8843,7 @@
       "strokeWidth": 2,
       "text": "___",
       "textAlign": "left",
-      "updated": 1797222475652,
+      "updated": 1797224332302,
       "version": 1,
       "versionNonce": 1162429996,
       "verticalAlign": "top"
@@ -8827,7 +8861,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8846,7 +8880,7 @@
       "strokeWidth": 2,
       "text": "alto",
       "textAlign": "left",
-      "updated": 1797222475652,
+      "updated": 1797224332306,
       "version": 1,
       "versionNonce": 902103951,
       "verticalAlign": "top"
@@ -8894,7 +8928,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8913,7 +8947,7 @@
       "strokeWidth": 2,
       "text": "Retención mensual",
       "textAlign": "left",
-      "updated": 1797222475652,
+      "updated": 1797224332309,
       "version": 1,
       "versionNonce": 1696106684,
       "verticalAlign": "top"
@@ -8931,7 +8965,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8950,7 +8984,7 @@
       "strokeWidth": 2,
       "text": "___",
       "textAlign": "left",
-      "updated": 1797222475652,
+      "updated": 1797224332312,
       "version": 1,
       "versionNonce": 1980000288,
       "verticalAlign": "top"
@@ -8968,7 +9002,7 @@
       "boundElements": null,
       "containerId": null,
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 20,
       "frameId": null,
       "groupIds": [],
@@ -8987,7 +9021,7 @@
       "strokeWidth": 2,
       "text": "___",
       "textAlign": "left",
-      "updated": 1797222475652,
+      "updated": 1797224332315,
       "version": 1,
       "versionNonce": 2021907223,
       "verticalAlign": "top"
@@ -9119,7 +9153,7 @@
       "boundElements": null,
       "containerId": "arr_roots_trunk",
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 14,
       "frameId": null,
       "groupIds": [],
@@ -9138,7 +9172,7 @@
       "strokeWidth": 1,
       "text": "Base lista ↑",
       "textAlign": "center",
-      "updated": 1797222359516,
+      "updated": 1797224330723,
       "version": 1,
       "versionNonce": 1761856776,
       "verticalAlign": "middle"
@@ -9156,7 +9190,7 @@
       "boundElements": null,
       "containerId": "trunk_diamond",
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 22,
       "frameId": null,
       "groupIds": [],
@@ -9175,7 +9209,7 @@
       "strokeWidth": 1,
       "text": "¿Hay fecha de\ninstalación?",
       "textAlign": "center",
-      "updated": 1797222359516,
+      "updated": 1797224330819,
       "version": 1,
       "versionNonce": 584339879,
       "verticalAlign": "middle"
@@ -9193,7 +9227,7 @@
       "boundElements": null,
       "containerId": "arr_diam_v3",
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 14,
       "frameId": null,
       "groupIds": [],
@@ -9212,7 +9246,7 @@
       "strokeWidth": 1,
       "text": "Sí",
       "textAlign": "center",
-      "updated": 1797222602506,
+      "updated": 1797224330867,
       "version": 1,
       "versionNonce": 1802023863,
       "verticalAlign": "middle"
@@ -9220,8 +9254,8 @@
     {
       "id": "arr_v1_red-label",
       "type": "text",
-      "x": 1155,
-      "y": 1513.6414473684213,
+      "x": 1147.5,
+      "y": 1512.5805921052633,
       "width": 80,
       "height": 24,
       "angle": 0,
@@ -9230,7 +9264,7 @@
       "boundElements": null,
       "containerId": "arr_v1_red",
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 14,
       "frameId": null,
       "groupIds": [],
@@ -9249,7 +9283,7 @@
       "strokeWidth": 1,
       "text": "Sin cita",
       "textAlign": "center",
-      "updated": 1797222359517,
+      "updated": 1797224408636,
       "version": 1,
       "versionNonce": 1275165925,
       "verticalAlign": "middle"
@@ -9267,7 +9301,7 @@
       "boundElements": null,
       "containerId": "arr_diam_red",
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 14,
       "frameId": null,
       "groupIds": [],
@@ -9286,7 +9320,7 @@
       "strokeWidth": 1,
       "text": "No",
       "textAlign": "center",
-      "updated": 1797222359517,
+      "updated": 1797224330998,
       "version": 1,
       "versionNonce": 747714699,
       "verticalAlign": "middle"
@@ -9304,7 +9338,7 @@
       "boundElements": null,
       "containerId": "ora_diamond",
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 22,
       "frameId": null,
       "groupIds": [],
@@ -9323,7 +9357,7 @@
       "strokeWidth": 1,
       "text": "¿Sirve a otros\nrestaurantes?",
       "textAlign": "center",
-      "updated": 1797222419788,
+      "updated": 1797224331535,
       "version": 1,
       "versionNonce": 372715877,
       "verticalAlign": "middle"
@@ -9341,7 +9375,7 @@
       "boundElements": null,
       "containerId": "arr_ora_no",
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 14,
       "frameId": null,
       "groupIds": [],
@@ -9360,7 +9394,7 @@
       "strokeWidth": 1,
       "text": "No",
       "textAlign": "center",
-      "updated": 1797222419788,
+      "updated": 1797224331688,
       "version": 1,
       "versionNonce": 112135152,
       "verticalAlign": "middle"
@@ -9378,7 +9412,7 @@
       "boundElements": null,
       "containerId": "arr_ora_si",
       "fillStyle": "solid",
-      "fontFamily": 1,
+      "fontFamily": 2,
       "fontSize": 14,
       "frameId": null,
       "groupIds": [],
@@ -9397,7 +9431,7 @@
       "strokeWidth": 1,
       "text": "Sí",
       "textAlign": "center",
-      "updated": 1797222419788,
+      "updated": 1797224331704,
       "version": 1,
       "versionNonce": 2086218425,
       "verticalAlign": "middle"
