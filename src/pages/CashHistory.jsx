@@ -1,18 +1,28 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useBranches } from '../context/BranchContext';
 import {
   formatSessionDuration,
+  getArqueoSalesBreakdown,
   getCashArqueos,
   getCashSessionAccessMode,
   getCashSessions,
   subscribeCashArqueos,
   subscribeCashSessions,
 } from '../services/cashRegister';
+import {
+  getSaleItemsAll,
+  getSales,
+  subscribeToSaleItems,
+  subscribeToSales,
+  syncSalesForDateRange,
+} from '../services/sales';
 import { AppIcon } from '../components/icons';
 import { BranchSelect } from '../components/BranchSelect';
+import CashArqueoSalesBreakdown from '../components/CashArqueoSalesBreakdown';
 import { formatBs } from '../utils/currency';
+import { toLocalISODate } from '../utils/dateRanges';
 import { formatShiftRange } from '../utils/shifts';
 
 function toDate(value) {
@@ -80,7 +90,7 @@ function SummaryCard({ label, value, hint, icon, tone }) {
   );
 }
 
-function DetailValue({ label, value, tone = 'neutral' }) {
+function DetailValue({ label, value, tone = 'neutral', onClick, active = false, actionHint = '' }) {
   const valueTone = {
     neutral: 'text-[var(--mg-text-primary)]',
     brand: 'text-[var(--mg-brand-text)]',
@@ -88,12 +98,33 @@ function DetailValue({ label, value, tone = 'neutral' }) {
     gold: 'text-[var(--mg-gold-text)]',
     danger: 'text-[var(--mg-danger)]',
   };
-  return (
-    <div className="rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-3">
-      <p className="text-[9px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">{label}</p>
+  const baseClass = `rounded-xl border p-3 text-left transition-all ${
+    active
+      ? 'border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] ring-1 ring-[var(--mg-success-border)]'
+      : 'border-[var(--mg-border)] bg-[var(--mg-bg-surface)]'
+  } ${onClick ? 'w-full cursor-pointer hover:border-[var(--mg-border-hover)] hover:shadow-[var(--mg-shadow-sm)] active:scale-[0.99]' : ''}`;
+
+  const content = (
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[9px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">{label}</p>
+        {actionHint ? (
+          <span className="text-[9px] font-bold text-[var(--mg-success-text)]">{actionHint}</span>
+        ) : null}
+      </div>
       <p className={`mt-1 text-sm font-black tabular-nums ${valueTone[tone]}`}>{value}</p>
-    </div>
+    </>
   );
+
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={baseClass}>
+        {content}
+      </button>
+    );
+  }
+
+  return <div className={baseClass}>{content}</div>;
 }
 
 export default function CashHistory() {
@@ -102,6 +133,8 @@ export default function CashHistory() {
   const navigate = useNavigate();
   const [arqueos, setArqueos] = useState([]);
   const [cashSessions, setCashSessions] = useState([]);
+  const [sales, setSales] = useState([]);
+  const [saleItems, setSaleItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [branchFilter, setBranchFilter] = useState('all');
@@ -109,8 +142,14 @@ export default function CashHistory() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [selectedId, setSelectedId] = useState(null);
+  const [salesMethodFilter, setSalesMethodFilter] = useState('all');
+  const [syncingRangeKey, setSyncingRangeKey] = useState('');
+  const syncedRangesRef = useRef(new Set());
+  const breakdownRef = useRef(null);
 
   useEffect(() => {
+    syncedRangesRef.current.clear();
+    setSyncingRangeKey('');
     if (!businessId) {
       setLoading(false);
       return undefined;
@@ -123,11 +162,24 @@ export default function CashHistory() {
     const unsubscribeSessions = subscribeCashSessions(businessId, (rows) => {
       if (alive) setCashSessions(Array.isArray(rows) ? rows : []);
     });
-    Promise.all([getCashArqueos(businessId), getCashSessions(businessId, { fresh: true })])
-      .then(([rows, sessionRows]) => {
+    const unsubscribeSales = subscribeToSales(businessId, (rows) => {
+      if (alive) setSales(Array.isArray(rows) ? rows : []);
+    });
+    const unsubscribeSaleItems = subscribeToSaleItems(businessId, (rows) => {
+      if (alive) setSaleItems(Array.isArray(rows) ? rows : []);
+    });
+    Promise.all([
+      getCashArqueos(businessId),
+      getCashSessions(businessId, { fresh: true }),
+      getSales(businessId),
+      getSaleItemsAll(businessId),
+    ])
+      .then(([rows, sessionRows, saleRows, itemRows]) => {
         if (!alive) return;
         setArqueos(Array.isArray(rows) ? rows : []);
         setCashSessions(Array.isArray(sessionRows) ? sessionRows : []);
+        setSales(Array.isArray(saleRows) ? saleRows : []);
+        setSaleItems(Array.isArray(itemRows) ? itemRows : []);
       })
       .catch(console.error)
       .finally(() => { if (alive) setLoading(false); });
@@ -135,6 +187,8 @@ export default function CashHistory() {
       alive = false;
       unsubscribe();
       unsubscribeSessions();
+      unsubscribeSales();
+      unsubscribeSaleItems();
     };
   }, [businessId]);
 
@@ -142,10 +196,32 @@ export default function CashHistory() {
     () => Object.fromEntries(branches.map((branch) => [branch.id, branch.name])),
     [branches],
   );
+  const branchesById = useMemo(
+    () => new Map(branches.map((branch) => [branch.id, branch])),
+    [branches],
+  );
   const sessionsById = useMemo(
     () => new Map(cashSessions.map((session) => [session.id, session])),
     [cashSessions],
   );
+  const saleNumberById = useMemo(() => {
+    const map = {};
+    sales
+      .slice()
+      .sort((a, b) => (toDate(a.created_at || a.createdAt)?.getTime() || 0) - (toDate(b.created_at || b.createdAt)?.getTime() || 0))
+      .forEach((sale, index) => { map[sale.id] = index + 1; });
+    return map;
+  }, [sales]);
+  const saleItemsBySaleId = useMemo(() => {
+    const map = {};
+    for (const item of saleItems) {
+      const saleId = item.saleId || item.sale_id;
+      if (!saleId) continue;
+      if (!map[saleId]) map[saleId] = [];
+      map[saleId].push(item);
+    }
+    return map;
+  }, [saleItems]);
 
   const baseRows = useMemo(() => {
     const allowedBranchIds = new Set(branches.map((branch) => branch.id));
@@ -205,12 +281,71 @@ export default function CashHistory() {
   const selectedSession = selectedArqueo?.cash_session_id ? sessionsById.get(selectedArqueo.cash_session_id) : null;
   const selectedCheckIn = selectedSession?.check_in_at || selectedArqueo?.period_start;
   const selectedCheckOut = selectedSession?.check_out_at || selectedArqueo?.closed_at;
+  const selectedPeriodStart = selectedArqueo?.period_start || selectedSession?.opened_at || selectedSession?.check_in_at;
+  const selectedPeriodEnd = selectedArqueo?.closed_at || selectedSession?.closed_at || selectedSession?.check_out_at;
+  const selectedBranch = selectedArqueo?.branch_id ? branchesById.get(selectedArqueo.branch_id) : null;
+  const selectedIsMainBranch = !!(selectedBranch?.isMain || selectedBranch?.is_main);
   const selectedMode = getCashSessionAccessMode(selectedSession || selectedArqueo);
   const selectedDenominations = selectedArqueo?.denominations
     ? Object.entries(selectedArqueo.denominations)
       .filter(([, count]) => Number(count) > 0)
       .sort(([a], [b]) => Number(b) - Number(a))
     : [];
+
+  const selectedRange = useMemo(() => {
+    const start = toDate(selectedPeriodStart);
+    const end = toDate(selectedPeriodEnd);
+    if (!start || !end || start > end) return null;
+    const startISO = toLocalISODate(start);
+    const endISO = toLocalISODate(end);
+    return { startISO, endISO, key: `${businessId || ''}:${startISO}:${endISO}` };
+  }, [businessId, selectedPeriodStart, selectedPeriodEnd]);
+
+  useEffect(() => {
+    setSalesMethodFilter('all');
+  }, [selectedArqueo?.id]);
+
+  const runRangeSync = useCallback((range, force = false) => {
+    if (!businessId || !range) return;
+    if (!force && syncedRangesRef.current.has(range.key)) return;
+    syncedRangesRef.current.add(range.key);
+    setSyncingRangeKey(range.key);
+    syncSalesForDateRange(businessId, range.startISO, range.endISO)
+      .catch((err) => {
+        syncedRangesRef.current.delete(range.key);
+        console.warn('No se pudieron sincronizar las ventas del cierre:', err);
+      })
+      .finally(() => {
+        setSyncingRangeKey((current) => (current === range.key ? '' : current));
+      });
+  }, [businessId]);
+
+  useEffect(() => {
+    runRangeSync(selectedRange, false);
+  }, [selectedRange, runRangeSync]);
+
+  const selectedSalesBreakdown = useMemo(() => getArqueoSalesBreakdown({
+    sales,
+    saleItemsBySaleId,
+    saleNumberById,
+    branchId: selectedArqueo?.branch_id,
+    isMainBranch: selectedIsMainBranch,
+    periodStart: selectedPeriodStart,
+    periodEnd: selectedPeriodEnd,
+  }), [
+    sales,
+    saleItemsBySaleId,
+    saleNumberById,
+    selectedArqueo?.branch_id,
+    selectedIsMainBranch,
+    selectedPeriodStart,
+    selectedPeriodEnd,
+  ]);
+
+  function focusSalesBreakdown(filter) {
+    setSalesMethodFilter((current) => (current === filter ? 'all' : filter));
+    breakdownRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+  }
 
   const filters = [
     { id: 'all', label: 'Todos', count: statusCounts.all },
@@ -452,17 +587,37 @@ export default function CashHistory() {
                 <DetailValue label="Efectivo contado" value={formatBs(selectedArqueo.counted_cash)} tone="success" />
                 <DetailValue label="Diferencia" value={`${Number(selectedArqueo.difference || 0) > 0 ? '+' : ''}${formatBs(selectedArqueo.difference)}`} tone={getDifferenceStatus(selectedArqueo.difference) === 'balanced' ? 'success' : Number(selectedArqueo.difference) > 0 ? 'gold' : 'danger'} />
                 <DetailValue label="Fondo inicial" value={formatBs(selectedArqueo.opening_cash)} />
-                <DetailValue label="Ventas en efectivo" value={formatBs(selectedArqueo.cash_sales)} tone="success" />
+                <DetailValue
+                  label="Ventas en efectivo"
+                  value={formatBs(selectedArqueo.cash_sales)}
+                  tone="success"
+                  active={salesMethodFilter === 'cash'}
+                  actionHint={`${selectedSalesBreakdown.counts.cash} tickets`}
+                  onClick={() => focusSalesBreakdown('cash')}
+                />
                 <DetailValue label="Egresos en efectivo" value={formatBs(selectedArqueo.cash_expenses)} tone="danger" />
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--mg-info-bg)] bg-[var(--mg-bg-elevated)] px-3.5 py-3">
+              <button
+                type="button"
+                onClick={() => focusSalesBreakdown('qr')}
+                className={`flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-3 text-left transition-all active:scale-[0.99] ${
+                  salesMethodFilter === 'qr'
+                    ? 'border-[var(--mg-info)] bg-[var(--mg-info-bg)]'
+                    : 'border-[var(--mg-info-bg)] bg-[var(--mg-bg-elevated)] hover:border-[var(--mg-info)]'
+                }`}
+              >
                 <span className="inline-flex items-center gap-2 text-[11px] font-bold text-[var(--mg-text-secondary)]">
                   <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--mg-info-bg)] text-[var(--mg-info)]"><AppIcon name="qr" size={14} /></span>
-                  Ventas QR (separadas del efectivo)
+                  <span>
+                    Ventas QR (separadas del efectivo)
+                    <span className="ml-1.5 text-[10px] font-semibold text-[var(--mg-text-muted)]">
+                      · {selectedSalesBreakdown.counts.qr} {selectedSalesBreakdown.counts.qr === 1 ? 'ticket' : 'tickets'}
+                    </span>
+                  </span>
                 </span>
                 <span className="text-sm font-black tabular-nums text-[var(--mg-info)]">{formatBs(selectedArqueo.qr_sales)}</span>
-              </div>
+              </button>
 
               {selectedArqueo.notes ? (
                 <div className="rounded-2xl border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] p-3.5">
@@ -470,6 +625,22 @@ export default function CashHistory() {
                   <p className="mt-1.5 whitespace-pre-wrap text-xs font-semibold leading-relaxed text-[var(--mg-text-primary)]">{selectedArqueo.notes}</p>
                 </div>
               ) : null}
+
+              <div ref={breakdownRef}>
+                <CashArqueoSalesBreakdown
+                  arqueoId={selectedArqueo.id}
+                  breakdown={selectedSalesBreakdown}
+                  arqueoCashSales={selectedArqueo.cash_sales}
+                  arqueoQrSales={selectedArqueo.qr_sales}
+                  methodFilter={salesMethodFilter}
+                  onMethodFilterChange={setSalesMethodFilter}
+                  syncing={!!selectedRange && syncingRangeKey === selectedRange.key}
+                  onRetrySync={selectedRange ? () => runRangeSync(selectedRange, true) : undefined}
+                  onOpenReceipt={(row) => navigate(`/recibo/${row.id}`, {
+                    state: { saleNumber: row.saleNumber },
+                  })}
+                />
+              </div>
 
               <details className="group overflow-hidden rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-3 [&::-webkit-details-marker]:hidden">

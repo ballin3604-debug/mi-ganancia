@@ -4,6 +4,8 @@ import {
   calculateCashMovements,
   createCashArqueo,
   ensureMobileCashierSession,
+  getArqueoSalesBreakdown,
+  getSalePaymentBreakdown,
   openCashSession,
 } from './cashRegister';
 import { getPendingOperations } from './syncEngine';
@@ -317,5 +319,52 @@ describe('cash register arqueos', () => {
       cashExpenses: 0,
       notes: '',
     })).rejects.toThrow('Explica la diferencia');
+  });
+
+  it('desglosa ventas por ticket con montos exactos de efectivo y QR del turno', () => {
+    const branchId = generateUUID();
+    const otherBranchId = generateUUID();
+    const periodStart = new Date('2026-11-01T10:00:00.000Z');
+    const periodEnd = new Date('2026-11-01T12:00:00.000Z');
+    const sales = [
+      { id: 's-1', branch_id: branchId, created_at: '2026-11-01T10:30:00.000Z', payment_method: 'cash', total: 100, seller_name: 'Ana' },
+      { id: 's-2', branch_id: branchId, created_at: '2026-11-01T10:45:00.000Z', payment_method: 'qr', total: 60, seller_name: 'Ana' },
+      { id: 's-3', branch_id: branchId, created_at: '2026-11-01T11:00:00.000Z', payment_method: 'mixto', total: 50, monto_efectivo: 17.5, monto_qr: 32.5, seller_name: 'Ana' },
+      { id: 's-4', branch_id: branchId, created_at: '2026-11-01T11:10:00.000Z', payment_method: 'cash', total: 40, status: 'cancelled' },
+      { id: 's-5', branch_id: otherBranchId, created_at: '2026-11-01T11:15:00.000Z', payment_method: 'cash', total: 500 },
+      { id: 's-6', branch_id: branchId, created_at: '2026-11-01T09:59:00.000Z', payment_method: 'qr', total: 900 },
+    ];
+
+    expect(getSalePaymentBreakdown(sales[2])).toEqual({
+      method: 'mixto',
+      cashAmount: 17.5,
+      qrAmount: 32.5,
+      total: 50,
+    });
+
+    const result = getArqueoSalesBreakdown({
+      sales,
+      saleItemsBySaleId: {
+        's-3': [{ id: 'i-1', productName: 'Pollo', quantity: 2, price: 25, subtotal: 50 }],
+      },
+      saleNumberById: { 's-1': 1, 's-2': 2, 's-3': 3 },
+      branchId,
+      periodStart,
+      periodEnd,
+    });
+
+    expect(result.rows.map((row) => row.ticketLabel)).toEqual(['#0003', '#0002', '#0001']);
+    expect(result.rows[0]).toMatchObject({
+      id: 's-3',
+      method: 'mixto',
+      cashAmount: 17.5,
+      qrAmount: 32.5,
+      total: 50,
+    });
+    expect(result.rows[0].items).toHaveLength(1);
+    expect(result.totalCash).toBe(117.5);
+    expect(result.totalQr).toBe(92.5);
+    expect(result.totalAmount).toBe(210);
+    expect(result.counts).toEqual({ all: 3, cash: 2, qr: 2, mixto: 1, other: 0 });
   });
 });

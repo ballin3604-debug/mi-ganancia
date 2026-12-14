@@ -55,6 +55,109 @@ function belongsToBranch(row, branchId, isMainBranch) {
   return row.branch_id === branchId || (isMainBranch && !row.branch_id);
 }
 
+export function getSalePaymentBreakdown(sale) {
+  const total = roundMoney(sale?.total || 0);
+  const rawMethod = String(sale?.payment_method || sale?.paymentMethod || '').toLowerCase();
+  if (rawMethod === 'cash' || rawMethod === 'efectivo') {
+    return { method: 'cash', cashAmount: total, qrAmount: 0, total };
+  }
+  if (rawMethod === 'qr') {
+    return { method: 'qr', cashAmount: 0, qrAmount: total, total };
+  }
+  if (rawMethod === 'mixto') {
+    const cashAmount = roundMoney(
+      sale?.monto_efectivo ?? sale?.montoEfectivo ?? sale?.cash_amount ?? sale?.cashAmount ?? total
+    );
+    const qrAmount = roundMoney(
+      sale?.monto_qr ?? sale?.montoQR ?? sale?.qr_amount ?? sale?.qrAmount ?? 0
+    );
+    return { method: 'mixto', cashAmount, qrAmount, total };
+  }
+  return { method: rawMethod || 'other', cashAmount: 0, qrAmount: 0, total };
+}
+
+export function getArqueoSalesBreakdown({
+  sales = [],
+  saleItemsBySaleId = {},
+  saleNumberById = {},
+  branchId,
+  isMainBranch = false,
+  periodStart,
+  periodEnd = new Date(),
+}) {
+  const start = dateValue(periodStart);
+  const end = dateValue(periodEnd) || new Date();
+  if (!start || !branchId) {
+    return {
+      rows: [],
+      totalCash: 0,
+      totalQr: 0,
+      totalAmount: 0,
+      counts: { all: 0, cash: 0, qr: 0, mixto: 0, other: 0 },
+    };
+  }
+
+  const rows = [];
+  for (const sale of sales) {
+    if (sale.status === 'cancelled' || sale.status === 'voided') continue;
+    const createdAt = dateValue(sale.created_at || sale.createdAt);
+    if (!belongsToBranch(sale, branchId, isMainBranch) || !createdAt || createdAt < start || createdAt > end) {
+      continue;
+    }
+    const breakdown = getSalePaymentBreakdown(sale);
+    const saleNumber = saleNumberById?.[sale.id] || null;
+    const proformaNumber = sale.proforma_number || sale.proformaNumber || '';
+    const ticketLabel = proformaNumber
+      || (saleNumber
+        ? `#${String(saleNumber).padStart(4, '0')}`
+        : `#${String(sale.id || '').replace(/-/g, '').slice(-6).toUpperCase() || '----'}`);
+    const items = Array.isArray(saleItemsBySaleId?.[sale.id]) ? saleItemsBySaleId[sale.id] : [];
+    const itemCount = Number(
+      sale.item_count ?? sale.itemCount ?? items.reduce((sum, item) => sum + Number(item.quantity || 0), 0)
+    );
+    rows.push({
+      id: sale.id,
+      sale,
+      saleNumber,
+      ticketLabel,
+      createdAt,
+      clientName: sale.client_name || sale.clientName || '',
+      sellerName: sale.seller_name || sale.sellerName || '',
+      method: breakdown.method,
+      cashAmount: breakdown.cashAmount,
+      qrAmount: breakdown.qrAmount,
+      total: breakdown.total,
+      items,
+      itemCount,
+    });
+  }
+
+  rows.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+
+  let totalCash = 0;
+  let totalQr = 0;
+  let totalAmount = 0;
+  const counts = { all: rows.length, cash: 0, qr: 0, mixto: 0, other: 0 };
+
+  for (const row of rows) {
+    totalCash += row.cashAmount;
+    totalQr += row.qrAmount;
+    totalAmount += row.total;
+    if (row.cashAmount > 0) counts.cash += 1;
+    if (row.qrAmount > 0) counts.qr += 1;
+    if (row.method === 'mixto' || (row.cashAmount > 0 && row.qrAmount > 0)) counts.mixto += 1;
+    if (row.cashAmount === 0 && row.qrAmount === 0) counts.other += 1;
+  }
+
+  return {
+    rows,
+    totalCash: roundMoney(totalCash),
+    totalQr: roundMoney(totalQr),
+    totalAmount: roundMoney(totalAmount),
+    counts,
+  };
+}
+
 export function calculateCashMovements({
   sales = [],
   expenses = [],
@@ -75,16 +178,9 @@ export function calculateCashMovements({
   for (const sale of sales) {
     if (sale.status === 'cancelled' || sale.status === 'voided') continue;
     if (!belongsToBranch(sale, branchId, isMainBranch) || !inPeriod(sale.created_at || sale.createdAt, start, end)) continue;
-    const total = Number(sale.total || 0);
-    const method = sale.payment_method || sale.paymentMethod;
-    if (method === 'cash' || method === 'efectivo') {
-      cashSales += total;
-    } else if (method === 'mixto') {
-      cashSales += Number(sale.monto_efectivo ?? sale.montoEfectivo ?? sale.cash_amount ?? sale.cashAmount ?? total);
-      qrSales += Number(sale.monto_qr ?? sale.montoQR ?? sale.qr_amount ?? sale.qrAmount ?? 0);
-    } else if (method === 'qr') {
-      qrSales += total;
-    }
+    const { cashAmount, qrAmount } = getSalePaymentBreakdown(sale);
+    cashSales += cashAmount;
+    qrSales += qrAmount;
   }
 
   let cashExpenses = 0;
