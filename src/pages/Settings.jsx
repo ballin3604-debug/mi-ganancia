@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext';
+import { useTerminal } from '../context/TerminalContext';
 import { saveBusinessSettings, renameBusiness, getBusinessSectorConfig, updateBusinessSectorConfig } from '../services/businessSettings';
 import { useImageUpload } from '../hooks/useImageUpload';
 import { exportFullBackup } from '../services/backup';
@@ -30,6 +31,7 @@ import { ThemePicker } from '../components/settings/ThemePicker';
 import { SalesCatalogViewPicker } from '../components/settings/SalesCatalogViewPicker';
 import { SalesCatalogLayoutPicker } from '../components/settings/SalesCatalogLayoutPicker';
 import { PrintAgentCard } from '../components/settings/PrintAgentCard';
+import { TerminalAccessPanel } from '../components/settings/TerminalAccessPanel';
 import { UpgradeModal } from '../components/UpgradeScreen';
 import { usePlan } from '../hooks/usePlan';
 import { useChristmasMode } from '../context/ThemeContext';
@@ -106,6 +108,7 @@ export default function Settings() {
   const { businessId, admin, user, role } = useAuth();
   const navigate = useNavigate();
   const { business, settings, refreshSettings, refreshBusiness } = useBusiness();
+  const { desktopAllowed } = useTerminal();
   const { pickImage, pickLogo, pickQR } = useImageUpload();
   const { plan, planId, loading: planLoading } = usePlan();
   const { christmasMode, setChristmasMode } = useChristmasMode();
@@ -270,6 +273,7 @@ export default function Settings() {
     respaldo: 'respaldo copia seguridad exportar descargar json backup',
     reiniciar: 'reiniciar resetear limpiar compras ventas usuarios arqueos cajas egresos deudas clientes inventario',
     admin: 'admin panel administracion',
+    accesoPc: 'acceso cajeros computadora pc terminal autorizar equipo perfiles',
     tema: 'tema apariencia colores oscuro claro gourmet clasico yuzen pastel rosa azul diseno diseño estilo',
     navidad: 'navidad navideño modo fiestas papa noel santa luces nieve gorro decoracion decoración',
   };
@@ -713,6 +717,7 @@ export default function Settings() {
   const showApariencia = visible('tema') || visible('navidad');
   const showOperacion = visible('vistaCatalogo') || visible('vistaVentas') || visible('scanner') || (isRestaurantMode && visible('stock'));
   const showPrint = visible('impresora');
+  const showAccesoPc = desktopAllowed && (role === 'owner' || admin) && visible('accesoPc');
 
   return (
     <div className="max-w-5xl mx-auto px-4 pt-4 pb-40 lg:pb-24">
@@ -1002,6 +1007,18 @@ export default function Settings() {
         )}
       </div>
 
+      {showAccesoPc && (
+        <div className="mt-5">
+          <SectionCard
+            icon="seguro"
+            title="Acceso de Cajeros"
+            description="Autorizá esta computadora para que tu equipo pueda entrar desde acá."
+          >
+            <TerminalAccessPanel />
+          </SectionCard>
+        </div>
+      )}
+
       {/* ── APARIENCIA ── */}
       {showApariencia && (
         <div className="mt-5">
@@ -1042,7 +1059,7 @@ export default function Settings() {
         </div>
       )}
 
-      {isSearching && !showNegocio && !showFiscal && !showTicket && !showPrint && !showDatos && !showApariencia && !showOperacion && (
+      {isSearching && !showNegocio && !showFiscal && !showTicket && !showPrint && !showDatos && !showApariencia && !showOperacion && !showAccesoPc && (
         <p className="text-center text-sm text-[var(--mg-text-muted)] mt-10">Sin resultados para “{query}”.</p>
       )}
 

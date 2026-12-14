@@ -674,7 +674,7 @@ export default function Team() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[var(--mg-accent-text)]">Paso 1 y Paso 2</p>
+                  <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[var(--mg-accent-text)]">PC y perfiles</p>
                   {deviceAuthorized ? (
                     <span className="rounded-full bg-[var(--mg-success-bg)] px-2.5 py-0.5 text-[10px] font-black text-[var(--mg-success-text)]">
                       PC autorizada
@@ -683,7 +683,7 @@ export default function Team() {
                 </div>
                 <h2 className="mt-1 text-base font-black text-[var(--mg-text-primary)]">Acceso de Cajeros en PC del negocio</h2>
                 <p className="mt-1 text-xs font-semibold text-[var(--mg-text-muted)] max-w-2xl">
-                  Autoriza esta computadora para que quede en la pantalla de perfiles de cajeros. Al entrar con su contraseña se registra su entrada, va directo a Ventas y abre caja con {formatBs(terminalOpeningCash)}. Su salida se registra al hacer el arqueo.
+                  Autoriza esta computadora para que quede en la pantalla de perfiles de cajeros. Al entrar con su contraseña se registra su entrada, va directo a Ventas y abre caja con {formatBs(terminalOpeningCash)}. Su salida se registra al hacer el arqueo. También podés autorizarla desde Ajustes → Acceso de Cajeros.
                 </p>
                 <div className="mt-2.5 flex flex-wrap items-center gap-2">
                   <span className="text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Fondo inicial al entrar en PC:</span>

@@ -9,14 +9,10 @@ import { saveLastAuthUser, getOfflineAuthUser, clearLastAuthUser, isOfflineNow }
 import { withTimeout } from '../utils/withTimeout';
 import { isShiftConfigured, normalizeShift } from '../utils/shifts';
 import { TerminalContext } from './TerminalContext';
-import { registerAuthorizedTerminalDevice } from '../services/businessSettings';
 import {
   clearAuthorizedTerminalBusiness,
   clearOwnerTerminalUnlock,
   clearTerminalSession,
-  getOrCreateTerminalDeviceId,
-  getPendingTerminalAuthorize,
-  setPendingTerminalAuthorize,
 } from '../services/terminalSession';
 
 const AuthContext = createContext(null);
@@ -196,7 +192,6 @@ export function AuthProvider({ children }) {
         clearTerminalSession();
         clearAuthorizedTerminalBusiness();
         clearOwnerTerminalUnlock();
-        setPendingTerminalAuthorize(false);
         clearTerminalOnSignOutRef.current?.();
         await handleUserSession(null);
         return;
@@ -312,20 +307,6 @@ export function AuthProvider({ children }) {
     if (!businessId || !user?.id) return undefined;
     return startClientHealthReporter({ businessId });
   }, [businessId, user?.id]);
-
-  useEffect(() => {
-    if (loading || !businessId || !user?.id) return;
-    if (role !== 'owner' || !terminalCtx?.desktopAllowed) return;
-    if (!getPendingTerminalAuthorize()) return;
-    setPendingTerminalAuthorize(false);
-    terminalCtx.authorizeDevice?.(businessId);
-    const deviceId = getOrCreateTerminalDeviceId();
-    registerAuthorizedTerminalDevice(businessId, {
-      deviceId,
-      label: navigator?.platform || 'PC del negocio',
-      authorizedBy: user.id,
-    }).catch(() => {});
-  }, [loading, businessId, user?.id, role, terminalCtx]);
 
   const admin = user ? isAdmin(user.id) : false;
 

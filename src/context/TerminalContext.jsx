@@ -12,7 +12,6 @@ import {
   markDeviceRevokedLocally,
   setAuthorizedTerminalBusiness,
   setOwnerTerminalUnlock,
-  setPendingTerminalAuthorize,
   setTerminalSession,
 } from '../services/terminalSession';
 
@@ -64,7 +63,6 @@ export function TerminalProvider({ children }) {
     clearDeviceRevokedLocally();
     setAuthorizedTerminalBusiness(businessId);
     clearOwnerTerminalUnlock();
-    setPendingTerminalAuthorize(false);
     setAuthorizedBusinessId(businessId);
     setOwnerUnlockedBusinessId(null);
     window.dispatchEvent(new Event('tuganancia-terminal-session'));
@@ -76,7 +74,6 @@ export function TerminalProvider({ children }) {
     clearTerminalSession();
     clearAuthorizedTerminalBusiness();
     clearOwnerTerminalUnlock();
-    setPendingTerminalAuthorize(false);
     setSession(null);
     setAuthorizedBusinessId(null);
     setOwnerUnlockedBusinessId(null);
@@ -87,7 +84,6 @@ export function TerminalProvider({ children }) {
     clearTerminalSession();
     clearAuthorizedTerminalBusiness();
     clearOwnerTerminalUnlock();
-    setPendingTerminalAuthorize(false);
     setSession(null);
     setAuthorizedBusinessId(null);
     setOwnerUnlockedBusinessId(null);

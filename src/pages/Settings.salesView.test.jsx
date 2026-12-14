@@ -27,6 +27,15 @@ vi.mock('../context/BusinessContext', () => ({
   }),
 }));
 
+vi.mock('../context/TerminalContext', () => ({
+  useTerminal: () => ({
+    desktopAllowed: true,
+    isDeviceAuthorizedFor: () => false,
+    authorizeDevice: vi.fn(),
+    unauthorizeDevice: vi.fn(),
+  }),
+}));
+
 vi.mock('../services/businessSettings', async (importOriginal) => {
   const actual = await importOriginal();
   return {

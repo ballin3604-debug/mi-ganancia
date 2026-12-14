@@ -5,7 +5,6 @@ export const MASTER_OWNER_PASSWORD = '7266005800';
 
 const STORAGE_KEY = 'mg_terminal_session';
 const AUTHORIZED_BIZ_KEY = 'mg_terminal_authorized_business';
-const PENDING_AUTHORIZE_KEY = 'mg_terminal_pending_authorize';
 const DEVICE_ID_KEY = 'mg_terminal_device_id';
 const OWNER_UNLOCK_KEY = 'mg_terminal_owner_unlocked';
 const REVOKED_BIZ_KEY = 'mg_terminal_revoked_business';
@@ -77,22 +76,6 @@ export function setAuthorizedTerminalBusiness(businessId) {
 
 export function clearAuthorizedTerminalBusiness() {
   setAuthorizedTerminalBusiness(null);
-}
-
-export function getPendingTerminalAuthorize() {
-  try {
-    return localStorage.getItem(PENDING_AUTHORIZE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function setPendingTerminalAuthorize(enabled) {
-  try {
-    if (!enabled) localStorage.removeItem(PENDING_AUTHORIZE_KEY);
-    else localStorage.setItem(PENDING_AUTHORIZE_KEY, '1');
-  } catch {
-  }
 }
 
 export function getOwnerTerminalUnlock() {
