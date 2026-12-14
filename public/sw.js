@@ -1,5 +1,5 @@
 // ── Cache version: bump this string on every deploy to force update ──
-const CACHE_NAME = 'mi-ganancia-v6';
+const CACHE_NAME = 'mi-ganancia-v7';
 const STATIC_ASSETS = ['/manifest.json'];
 
 self.addEventListener('install', (event) => {

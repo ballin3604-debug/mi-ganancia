@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppIcon } from '../icons';
 import {
+  LATEST_PRINT_AGENT_VERSION,
   checkPrintAgent,
   getPrintAgentConfig,
   listPrintAgentPrinters,
   printTestTickets,
   savePrintAgentConfig,
+  wakePrintAgent,
 } from '../../services/printAgent';
 
 const inputCls = 'w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-3 py-2.5 text-sm font-semibold text-[var(--mg-text-primary)] outline-none transition-colors focus:border-[var(--mg-brand)]';
@@ -24,7 +26,7 @@ function Toggle({ on, onChange }) {
   );
 }
 
-function StatusBadge({ status, count }) {
+function StatusBadge({ status, count, version }) {
   if (status === 'checking') {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-[var(--mg-gold-text)]">
@@ -35,7 +37,7 @@ function StatusBadge({ status, count }) {
   if (status === 'ok') {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-[var(--mg-success-text)]">
-        <span className="h-1.5 w-1.5 rounded-full bg-current" /> Conectado{count ? ` · ${count}` : ''}
+        <span className="h-1.5 w-1.5 rounded-full bg-current" /> Conectado{count ? ` · ${count}` : ''}{version ? ` · v${version}` : ''}
       </span>
     );
   }
@@ -56,8 +58,10 @@ function StatusBadge({ status, count }) {
 export function PrintAgentCard({ businessName, settings }) {
   const [config, setConfig] = useState(() => getPrintAgentConfig());
   const [status, setStatus] = useState('idle');
+  const [agentVersion, setAgentVersion] = useState('');
   const [printers, setPrinters] = useState([]);
   const [error, setError] = useState('');
+  const [waking, setWaking] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testState, setTestState] = useState(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -65,13 +69,15 @@ export function PrintAgentCard({ businessName, settings }) {
   const refresh = useCallback(async () => {
     setStatus('checking');
     setError('');
-    const health = await checkPrintAgent();
+    const health = await checkPrintAgent({ retries: 2, retryDelayMs: 500 });
     if (!health.ok) {
       setStatus('error');
+      setAgentVersion('');
       setError(health.error || 'No se detecta el agente.');
       setPrinters([]);
       return;
     }
+    setAgentVersion(String(health.version || ''));
     try {
       const list = await listPrintAgentPrinters();
       setPrinters(list);
@@ -83,8 +89,39 @@ export function PrintAgentCard({ businessName, settings }) {
   }, []);
 
   useEffect(() => {
-    if (config.enabled) refresh();
-  }, [config.enabled, refresh]);
+    refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    if (config.enabled && status === 'error') {
+      refresh();
+    }
+  }, [config.enabled]);
+
+  async function handleWake() {
+    setWaking(true);
+    setStatus('checking');
+    setError('');
+    try {
+      const health = await wakePrintAgent();
+      if (!health.ok) {
+        setStatus('error');
+        setAgentVersion('');
+        setError(health.error || 'No se detecta el agente.');
+        setPrinters([]);
+        return;
+      }
+      setAgentVersion(String(health.version || ''));
+      const list = await listPrintAgentPrinters();
+      setPrinters(list);
+      setStatus('ok');
+    } catch (err) {
+      setStatus('error');
+      setError(err?.message || 'No se pudo iniciar el agente.');
+    } finally {
+      setWaking(false);
+    }
+  }
 
   function update(patch) {
     setConfig(savePrintAgentConfig(patch));
@@ -113,31 +150,50 @@ export function PrintAgentCard({ businessName, settings }) {
     info: 'text-[var(--mg-text-muted)]',
   };
 
+  const hasOutdatedAgent = status === 'ok' && agentVersion && agentVersion !== LATEST_PRINT_AGENT_VERSION;
+
   return (
     <>
       <div className="px-4 sm:px-5 py-4">
         <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge status={status} count={printers.length} />
+          <StatusBadge status={status} count={printers.length} version={agentVersion} />
           <button
             type="button"
             onClick={refresh}
-            disabled={status === 'checking'}
+            disabled={status === 'checking' || waking}
             className="rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-3 py-1.5 text-[11px] font-bold text-[var(--mg-text-secondary)] transition-colors active:bg-[var(--mg-bg-elevated)] disabled:opacity-60"
           >
             Verificar agente
           </button>
+          {status === 'error' && (
+            <button
+              type="button"
+              onClick={handleWake}
+              disabled={waking}
+              className="rounded-full bg-[var(--mg-brand)] px-3 py-1.5 text-[11px] font-black text-[var(--mg-brand-contrast)] transition-opacity active:scale-95 disabled:opacity-60"
+            >
+              {waking ? 'Abriendo…' : 'Abrir agente'}
+            </button>
+          )}
         </div>
         <p className="mt-2 text-[11px] font-medium leading-relaxed text-[var(--mg-text-muted)]">
           El agente se instala una sola vez en la PC de caja y permite mandar dos tickets
-          a la vez: uno para el cliente y otro para la cocina.
+          con corte independiente: uno para el cliente y otro para la cocina.
         </p>
+        {hasOutdatedAgent && (
+          <div className="mt-3 rounded-xl border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-3 py-2.5">
+            <p className="text-[11px] font-bold leading-relaxed text-[var(--mg-gold-text)]">
+              Tenés la versión v{agentVersion} del agente. Descargá la versión v{LATEST_PRINT_AGENT_VERSION} y ejecutá <strong>install.cmd</strong> para activar la recuperación automática tras suspensión y evitar cortes fallidos.
+            </p>
+          </div>
+        )}
         {status === 'error' && (
           <div className="mt-3 rounded-xl border border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] px-3 py-2.5">
             <p className="text-[11px] font-semibold leading-relaxed text-[var(--mg-danger)]">
               {error}
             </p>
             <p className="mt-1 text-[11px] font-medium leading-relaxed text-[var(--mg-text-secondary)]">
-              Descargá el agente, descomprimilo y ejecutá <strong>install.cmd</strong> en esta PC.
+              Si ya está instalado, tocá <strong>Abrir agente</strong>. Si aún no lo instalaste o querés actualizarlo, descargá el ZIP, descomprimilo y ejecutá <strong>install.cmd</strong> en esta PC.
             </p>
           </div>
         )}

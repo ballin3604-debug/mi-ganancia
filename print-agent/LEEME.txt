@@ -1,18 +1,19 @@
-MI GANANCIA · AGENTE DE IMPRESIÓN
-=================================
+MI GANANCIA · AGENTE DE IMPRESIÓN (v1.1.0)
+==========================================
 
-Este programa permite que Mi Ganancia imprima automáticamente en DOS
-impresoras térmicas a la vez: una para el cliente (caja) y otra para la
-cocina, usando el mismo número de pedido.
+Este programa permite que Mi Ganancia imprima automáticamente dos tickets
+con corte independiente: uno para el cliente (caja) y otro para la cocina
+(en dos impresoras distintas o en la misma impresora cortando dos veces),
+usando el mismo número de pedido.
 
 REQUISITOS
 ----------
 - Windows 7 o superior (funciona en Windows 10/11).
-- Las dos impresoras ya instaladas en Windows (USB, Bluetooth o red).
+- Las impresoras ya instaladas en Windows (USB, Bluetooth o red).
 - Chrome, Edge o Firefox actualizado para usar la app web.
 
-INSTALACIÓN
------------
+INSTALACIÓN / ACTUALIZACIÓN
+---------------------------
 1. Descomprimí TODO el contenido de este ZIP en una carpeta.
 2. Hacé doble clic en install.cmd.
 3. Aceptá si Windows muestra un aviso de seguridad (SmartScreen):
@@ -25,32 +26,25 @@ INSTALACIÓN
 El agente queda en:
   %LOCALAPPDATA%\MiGananciaPrintAgent
 
-y se inicia solo al prender Windows.
-
-QUÉ HACE
---------
-- Escucha únicamente en 127.0.0.1:17800 (esta computadora).
-- No se conecta a internet ni envía datos a ningún lado.
-- Recibe los tickets de Mi Ganancia y los manda a las impresoras elegidas.
-- Si algo falla, queda el registro en print-agent.log.
+QUÉ INCLUYE ESTA VERSIÓN
+------------------------
+- Inicio automático doble con Windows (carpeta Inicio + Registro) y tarea de
+  recuperación automática cada 5 minutos si se llega a cerrar.
+- Recuperación automática al volver de suspensión / hibernación de Windows.
+- Respuesta inmediata de estado (/health) aunque haya impresoras desconectadas.
+- Pausa de seguridad entre cortes cuando caja y cocina usan la misma impresora.
+- Botón "Abrir agente" directo desde Mi Ganancia (protocolo miganancia-print://).
+- Opción "Reiniciar servicio" con clic derecho en el icono junto al reloj.
 
 DESINSTALAR
 -----------
 Ejecutá uninstall.cmd (también está en la carpeta de instalación).
 
-CONFIGURACIÓN AVANZADA
-----------------------
-El archivo print-agent.json se crea solo junto al programa. Ahí se puede
-cambiar el puerto (por defecto 17800) y los orígenes permitidos. Si cambiás
-el puerto, también hay que cambiarlo en la app (campo avanzado).
-
 PROBLEMAS FRECUENTES
 --------------------
-- "No se detecta el agente": verificá que el icono esté en la bandeja del
-  sistema (junto al reloj). Si no está, abrí MiGananciaPrintAgent.exe.
+- "No se detecta el agente": tocá "Abrir agente" en la barra lateral o en
+  Ajustes > Impresión automática, o buscá "Mi Ganancia Impresion" en Inicio.
 - Chrome puede pedir permiso para "acceder a dispositivos de la red local".
   Aceptá ese permiso; es para hablar con el agente en 127.0.0.1.
-- Si la impresora imprime basura o no imprime en modo "raw", cambiá a modo
-  "driver" en Ajustes > Impresión automática.
-- Las impresoras POS-58 suelen usar papel de 58 mm. Si usás 80 mm, cambiá
-  el ancho en Ajustes.
+- Si la impresora imprime basura o no corta en modo "raw", probá cambiar a
+  modo "driver" en Ajustes > Impresión automática > Opciones avanzadas.

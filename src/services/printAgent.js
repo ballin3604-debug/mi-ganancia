@@ -2,8 +2,11 @@ import { buildSalePrintJobs, buildTestPrintJobs } from '../utils/printTickets';
 import { renderCustomerTicketImageLines } from '../utils/customerTicketImage';
 import { resolveImageDataUrlForPrint } from './mediaStorage';
 
-const AGENT_URL = 'http://127.0.0.1:17800';
+const AGENT_HOSTS = ['http://127.0.0.1:17800', 'http://localhost:17800'];
 const CONFIG_KEY = 'mg_print_agent_v1';
+
+export const LATEST_PRINT_AGENT_VERSION = '1.1.0';
+export const PRINT_AGENT_WAKE_URL = 'miganancia-print://start';
 
 export const PRINT_AGENT_DEFAULTS = {
   enabled: false,
@@ -18,6 +21,41 @@ export const PRINT_AGENT_DEFAULTS = {
   customerMode: 'raw',
   kitchenMode: 'raw',
 };
+
+let preferredHost = AGENT_HOSTS[0];
+
+const statusListeners = new Set();
+let statusState = {
+  status: 'idle',
+  version: '',
+  printersCount: 0,
+  error: '',
+  lastCheckedAt: 0,
+  waking: false,
+};
+let inflightRefresh = null;
+
+function emitStatus(patch) {
+  statusState = { ...statusState, ...patch };
+  statusListeners.forEach((listener) => {
+    try {
+      listener(statusState);
+    } catch {
+      // Ignorar errores de suscriptores individuales
+    }
+  });
+  return statusState;
+}
+
+export function getPrintAgentStatus() {
+  return statusState;
+}
+
+export function subscribePrintAgentStatus(listener) {
+  if (typeof listener !== 'function') return () => {};
+  statusListeners.add(listener);
+  return () => statusListeners.delete(listener);
+}
 
 function normalizeConfig(value) {
   const raw = value && typeof value === 'object' ? value : {};
@@ -65,11 +103,20 @@ export function savePrintAgentConfig(patch) {
   return next;
 }
 
-async function agentFetch(path, options = {}, timeoutMs = 3000) {
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function orderedHosts() {
+  const alt = AGENT_HOSTS.filter((host) => host !== preferredHost);
+  return [preferredHost, ...alt];
+}
+
+async function singleHostFetch(host, path, options = {}, timeoutMs = 5000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(`${AGENT_URL}${path}`, {
+    const response = await fetch(`${host}${path}`, {
       cache: 'no-store',
       ...options,
       signal: controller.signal,
@@ -85,15 +132,22 @@ async function agentFetch(path, options = {}, timeoutMs = 3000) {
       }
     }
     if (!response.ok) {
-      throw new Error(data?.error || `El agente respondió ${response.status}.`);
+      const httpErr = new Error(data?.error || `El agente respondió ${response.status}.`);
+      httpErr.httpStatus = response.status;
+      throw httpErr;
     }
+    preferredHost = host;
     return data;
   } catch (err) {
     if (err?.name === 'AbortError') {
-      throw new Error('El agente no respondió a tiempo.');
+      const timeoutErr = new Error('El agente no respondió a tiempo.');
+      timeoutErr.isTimeout = true;
+      throw timeoutErr;
     }
     if (err instanceof TypeError) {
-      throw new Error('No se detecta el agente en esta computadora.');
+      const netErr = new Error('No se detecta el agente en esta computadora.');
+      netErr.isNetworkError = true;
+      throw netErr;
     }
     throw err;
   } finally {
@@ -101,17 +155,228 @@ async function agentFetch(path, options = {}, timeoutMs = 3000) {
   }
 }
 
-export async function checkPrintAgent() {
+async function agentFetch(path, options = {}, {
+  timeoutMs = 5000,
+  retries = 1,
+  retryDelayMs = 450,
+  retryOnTimeout = false,
+} = {}) {
+  const hosts = orderedHosts();
+  let lastError = null;
+  const maxAttempts = Math.max(1, retries);
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    for (let i = 0; i < hosts.length; i++) {
+      try {
+        return await singleHostFetch(hosts[i], path, options, timeoutMs);
+      } catch (err) {
+        lastError = err;
+        if (!err?.isNetworkError) {
+          break;
+        }
+      }
+    }
+
+    const canRetry = lastError?.isNetworkError || (retryOnTimeout && lastError?.isTimeout);
+    if (!canRetry || attempt + 1 >= maxAttempts) {
+      throw lastError;
+    }
+    await delay(retryDelayMs * (attempt + 1));
+  }
+
+  throw lastError;
+}
+
+export async function checkPrintAgent({ retries = 2, retryDelayMs = 500, timeoutMs = 5000 } = {}) {
   try {
-    const data = await agentFetch('/health');
-    return { ok: true, ...data };
+    const data = await agentFetch('/health', {}, {
+      timeoutMs,
+      retries,
+      retryDelayMs,
+      retryOnTimeout: true,
+    });
+    const result = { ok: true, ...data };
+    emitStatus({
+      status: 'ok',
+      version: String(data?.version || ''),
+      printersCount: Number(data?.printers || 0),
+      error: '',
+      lastCheckedAt: Date.now(),
+      waking: false,
+    });
+    return result;
   } catch (err) {
-    return { ok: false, error: err?.message || 'No se detecta el agente.' };
+    const errorMessage = err?.message || 'No se detecta el agente.';
+    emitStatus({
+      status: 'error',
+      error: errorMessage,
+      lastCheckedAt: Date.now(),
+    });
+    return { ok: false, error: errorMessage };
   }
 }
 
+export function refreshPrintAgentStatus({ retries = 2, retryDelayMs = 600, silent = false } = {}) {
+  if (inflightRefresh) return inflightRefresh;
+  if (!silent && statusState.status !== 'ok') {
+    emitStatus({ status: 'checking', error: '' });
+  }
+  inflightRefresh = checkPrintAgent({ retries, retryDelayMs })
+    .finally(() => {
+      inflightRefresh = null;
+    });
+  return inflightRefresh;
+}
+
+export async function wakePrintAgent({ maxWaitMs = 7000 } = {}) {
+  emitStatus({ status: 'checking', waking: true, error: '' });
+
+  try {
+    if (typeof document !== 'undefined' && document.body) {
+      const iframe = document.createElement('iframe');
+      iframe.style.display = 'none';
+      iframe.src = PRINT_AGENT_WAKE_URL;
+      document.body.appendChild(iframe);
+      setTimeout(() => {
+        try { iframe.remove(); } catch {}
+      }, 1500);
+    } else if (typeof window !== 'undefined') {
+      window.location.href = PRINT_AGENT_WAKE_URL;
+    }
+  } catch {
+    // Algunos navegadores bloquean el iframe; el polling igual detectará si el usuario lo abre.
+  }
+
+  const deadline = Date.now() + maxWaitMs;
+  let lastResult = { ok: false, error: 'No se detecta el agente en esta computadora.' };
+
+  while (Date.now() < deadline) {
+    await delay(900);
+    lastResult = await checkPrintAgent({ retries: 1, timeoutMs: 2500 });
+    if (lastResult.ok) {
+      emitStatus({ waking: false });
+      return lastResult;
+    }
+  }
+
+  emitStatus({ waking: false, status: 'error', error: lastResult.error });
+  return lastResult;
+}
+
+let monitorConsumers = 0;
+let monitorCleanup = null;
+
+export function startPrintAgentMonitor({ isDesktop = true } = {}) {
+  if (!isDesktop || typeof window === 'undefined') {
+    return () => {};
+  }
+
+  monitorConsumers += 1;
+  if (monitorConsumers === 1) {
+    let pollTimer = null;
+    let lastFocusCheckAt = 0;
+
+    const clearPoll = () => {
+      if (pollTimer) {
+        clearTimeout(pollTimer);
+        pollTimer = null;
+      }
+    };
+
+    const scheduleNext = () => {
+      clearPoll();
+      const cfg = getPrintAgentConfig();
+      if (!cfg.enabled) return;
+      const intervalMs = statusState.status === 'ok' ? 120000 : 20000;
+      pollTimer = setTimeout(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          scheduleNext();
+          return;
+        }
+        runCheck({ retries: 1, silent: true });
+      }, intervalMs);
+    };
+
+    const runCheck = ({ retries = 2, retryDelayMs = 700, silent = false } = {}) => {
+      clearPoll();
+      refreshPrintAgentStatus({ retries, retryDelayMs, silent })
+        .finally(() => {
+          scheduleNext();
+        });
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState !== 'visible') return;
+      const cfg = getPrintAgentConfig();
+      if (!cfg.enabled) return;
+      if (Date.now() - lastFocusCheckAt < 8000 && statusState.status === 'ok') return;
+      lastFocusCheckAt = Date.now();
+      runCheck({ retries: 2, retryDelayMs: 500, silent: statusState.status === 'ok' });
+    };
+
+    const handleFocus = () => {
+      const cfg = getPrintAgentConfig();
+      if (!cfg.enabled) return;
+      if (statusState.status === 'ok' && Date.now() - lastFocusCheckAt < 15000) return;
+      lastFocusCheckAt = Date.now();
+      runCheck({ retries: 2, retryDelayMs: 500, silent: statusState.status === 'ok' });
+    };
+
+    const handleOnline = () => {
+      const cfg = getPrintAgentConfig();
+      if (!cfg.enabled) return;
+      runCheck({ retries: 2, retryDelayMs: 600, silent: true });
+    };
+
+    const handleConfigChanged = (event) => {
+      const next = event?.detail || getPrintAgentConfig();
+      if (next.enabled) {
+        runCheck({ retries: 2, retryDelayMs: 500, silent: false });
+      } else {
+        clearPoll();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', handleFocus);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('mg-print-agent-changed', handleConfigChanged);
+
+    const initialConfig = getPrintAgentConfig();
+    if (initialConfig.enabled) {
+      runCheck({ retries: 3, retryDelayMs: 900, silent: false });
+    } else {
+      refreshPrintAgentStatus({ retries: 1, retryDelayMs: 400, silent: true });
+    }
+
+    monitorCleanup = () => {
+      clearPoll();
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('mg-print-agent-changed', handleConfigChanged);
+    };
+  }
+
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    monitorConsumers = Math.max(0, monitorConsumers - 1);
+    if (monitorConsumers === 0 && monitorCleanup) {
+      monitorCleanup();
+      monitorCleanup = null;
+    }
+  };
+}
+
 export async function listPrintAgentPrinters() {
-  const data = await agentFetch('/printers');
+  const data = await agentFetch('/printers', {}, {
+    timeoutMs: 8000,
+    retries: 2,
+    retryDelayMs: 500,
+    retryOnTimeout: true,
+  });
   return Array.isArray(data?.printers) ? data.printers : [];
 }
 
@@ -143,16 +408,34 @@ export async function sendPrintJobs(jobs, { dryRun = false } = {}) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ dryRun, jobs: preparedJobs }),
-    }, 15000);
+    }, {
+      timeoutMs: 25000,
+      retries: 2,
+      retryDelayMs: 450,
+      retryOnTimeout: false,
+    });
     const results = Array.isArray(data?.results) ? data.results : [];
     const failed = results.find((item) => !item.ok);
+    emitStatus({
+      status: 'ok',
+      error: '',
+      lastCheckedAt: Date.now(),
+    });
     return {
       ok: !!data?.ok,
       results,
       error: failed?.error || (data?.ok ? '' : 'No se pudo imprimir.'),
     };
   } catch (err) {
-    return { ok: false, error: err?.message || 'No se pudo conectar con el agente.' };
+    const errorMessage = err?.message || 'No se pudo conectar con el agente.';
+    if (err?.isNetworkError || err?.isTimeout) {
+      emitStatus({
+        status: 'error',
+        error: errorMessage,
+        lastCheckedAt: Date.now(),
+      });
+    }
+    return { ok: false, error: errorMessage };
   }
 }
 

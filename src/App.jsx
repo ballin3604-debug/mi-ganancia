@@ -20,6 +20,7 @@ import {
 } from './services/cashRegister';
 import { capturePendingJoinCode, evaluateMobileCashierAccess } from './utils/mobileAccess';
 import { isSupabaseConfigured, supabaseConfigError } from './services/supabaseClient';
+import { startPrintAgentMonitor } from './services/printAgent';
 import Layout from './components/Layout';
 import Login from './pages/Login';
 import Setup from './pages/Setup';
@@ -154,6 +155,11 @@ export default function App() {
   );
   const ownerUnlockedOnTerminal = !!isOwnerUnlockedFor?.(businessId);
   const terminalGateActive = !!(effectiveDeviceAuthorized && !isLocalCashier && !ownerUnlockedOnTerminal);
+
+  useEffect(() => {
+    if (!desktopAllowed) return undefined;
+    return startPrintAgentMonitor({ isDesktop: true });
+  }, [desktopAllowed]);
 
   useEffect(() => {
     if (!desktopAllowed || !businessId || isDeviceAuthorizedFor(businessId)) return;

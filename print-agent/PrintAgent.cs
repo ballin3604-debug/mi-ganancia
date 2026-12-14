@@ -13,6 +13,7 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace MiGanancia.PrintAgent
 {
@@ -21,14 +22,37 @@ namespace MiGanancia.PrintAgent
         private const string MutexName = "MiGananciaPrintAgent_SingleInstance";
 
         [STAThread]
-        private static void Main()
+        private static void Main(string[] args)
         {
+            bool silent = false;
+            bool noRegister = false;
+            if (args != null)
+            {
+                foreach (string arg in args)
+                {
+                    if (string.Equals(arg, "--silent", StringComparison.OrdinalIgnoreCase) ||
+                        (arg != null && arg.StartsWith("miganancia-print:", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        silent = true;
+                    }
+                    else if (string.Equals(arg, "--no-register", StringComparison.OrdinalIgnoreCase))
+                    {
+                        noRegister = true;
+                    }
+                }
+            }
+
             bool createdNew;
             using (Mutex mutex = new Mutex(true, MutexName, out createdNew))
             {
                 if (!createdNew)
                 {
                     return;
+                }
+
+                if (!noRegister)
+                {
+                    WindowsIntegration.EnsureRegistered();
                 }
 
                 Application.EnableVisualStyles();
@@ -44,7 +68,7 @@ namespace MiGanancia.PrintAgent
 
                 try
                 {
-                    using (AgentContext context = new AgentContext())
+                    using (AgentContext context = new AgentContext(silent))
                     {
                         Application.Run(context);
                     }
@@ -52,13 +76,74 @@ namespace MiGanancia.PrintAgent
                 catch (Exception ex)
                 {
                     Log.Write("No se pudo iniciar el agente: " + ex);
-                    MessageBox.Show(
-                        "No se pudo iniciar el agente de impresión.\n\n" + ex.Message +
-                        "\n\nRevisá el archivo print-agent.log en la carpeta del programa.",
-                        "Mi Ganancia · Impresión",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Error);
+                    if (!silent)
+                    {
+                        MessageBox.Show(
+                            "No se pudo iniciar el agente de impresión.\n\n" + ex.Message +
+                            "\n\nRevisá el archivo print-agent.log en la carpeta del programa.",
+                            "Mi Ganancia · Impresión",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Error);
+                    }
                 }
+            }
+        }
+    }
+
+    internal static class WindowsIntegration
+    {
+        public static void EnsureRegistered()
+        {
+            try
+            {
+                string exePath = Application.ExecutablePath;
+                if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath))
+                {
+                    return;
+                }
+
+                string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string installDir = Path.Combine(localAppData, "MiGananciaPrintAgent");
+                bool isInstalledLocation = exePath.StartsWith(installDir, StringComparison.OrdinalIgnoreCase);
+                if (!isInstalledLocation)
+                {
+                    return;
+                }
+
+                using (RegistryKey runKey = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
+                {
+                    if (runKey != null)
+                    {
+                        runKey.SetValue("MiGananciaPrintAgent", "\"" + exePath + "\" --silent");
+                    }
+                }
+
+                using (RegistryKey protoKey = Registry.CurrentUser.CreateSubKey(@"Software\Classes\miganancia-print"))
+                {
+                    if (protoKey != null)
+                    {
+                        protoKey.SetValue("", "URL:Mi Ganancia Print Agent");
+                        protoKey.SetValue("URL Protocol", "");
+                        using (RegistryKey iconKey = protoKey.CreateSubKey("DefaultIcon"))
+                        {
+                            if (iconKey != null)
+                            {
+                                iconKey.SetValue("", "\"" + exePath + "\",0");
+                            }
+                        }
+                        using (RegistryKey cmdKey = protoKey.CreateSubKey(@"shell\open\command"))
+                        {
+                            if (cmdKey != null)
+                            {
+                                cmdKey.SetValue("", "\"" + exePath + "\" \"%1\"");
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Write("No se pudo actualizar el registro de inicio/protocolo: " + ex.Message);
             }
         }
     }
@@ -134,11 +219,13 @@ namespace MiGanancia.PrintAgent
         private readonly AgentServer server;
         private NotifyIcon tray;
 
-        public AgentContext()
+        public AgentContext(bool silent)
         {
             config = AgentConfig.Load();
             server = new AgentServer(config);
             server.Start();
+
+            SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
             tray = new NotifyIcon();
             tray.Icon = SystemIcons.Application;
@@ -151,6 +238,10 @@ namespace MiGanancia.PrintAgent
             status.Enabled = false;
             menu.Items.Add(status);
             menu.Items.Add(new ToolStripSeparator());
+
+            ToolStripMenuItem restart = new ToolStripMenuItem("Reiniciar servicio");
+            restart.Click += delegate { RestartService(); };
+            menu.Items.Add(restart);
 
             ToolStripMenuItem openPanel = new ToolStripMenuItem("Abrir panel de estado");
             openPanel.Click += delegate { OpenUrl("http://127.0.0.1:" + config.port + "/"); };
@@ -170,13 +261,62 @@ namespace MiGanancia.PrintAgent
             menu.Items.Add(exit);
 
             tray.ContextMenuStrip = menu;
-            tray.ShowBalloonTip(3500, "Mi Ganancia · Impresión",
-                "Agente listo en el puerto " + config.port + ".", ToolTipIcon.Info);
+            if (!silent)
+            {
+                tray.ShowBalloonTip(3500, "Mi Ganancia · Impresión",
+                    "Agente listo en el puerto " + config.port + ".", ToolTipIcon.Info);
+            }
+        }
+
+        private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+        {
+            if (e.Mode != PowerModes.Resume)
+            {
+                return;
+            }
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    Thread.Sleep(1500);
+                    Log.Write("Equipo reanudado desde suspensión: reiniciando escucha.");
+                    server.Restart();
+                }
+                catch (Exception ex)
+                {
+                    Log.Write("No se pudo reiniciar tras suspensión: " + ex.Message);
+                }
+            });
+        }
+
+        private void RestartService()
+        {
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    server.Restart();
+                    if (tray != null)
+                    {
+                        tray.ShowBalloonTip(3000, "Mi Ganancia · Impresión",
+                            "Servicio reiniciado en el puerto " + config.port + ".", ToolTipIcon.Info);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Write("No se pudo reiniciar el servicio: " + ex.Message);
+                    if (tray != null)
+                    {
+                        tray.ShowBalloonTip(4000, "Mi Ganancia · Impresión",
+                            "Error al reiniciar: " + ex.Message, ToolTipIcon.Error);
+                    }
+                }
+            });
         }
 
         private void ShowStatus()
         {
-            int count = AgentServer.GetPrinters().Count;
+            int count = AgentServer.GetPrinterCount();
             tray.ShowBalloonTip(4000, "Mi Ganancia · Impresión",
                 "Activo en 127.0.0.1:" + config.port + " · " + count + " impresora(s) instalada(s).",
                 ToolTipIcon.Info);
@@ -213,6 +353,8 @@ namespace MiGanancia.PrintAgent
         {
             if (disposing)
             {
+                try { SystemEvents.PowerModeChanged -= OnPowerModeChanged; }
+                catch { }
                 if (tray != null)
                 {
                     tray.Visible = false;
@@ -232,12 +374,20 @@ namespace MiGanancia.PrintAgent
     {
         private const int MaxBodyBytes = 8 * 1024 * 1024;
         private const int MaxHeaderBytes = 32 * 1024;
+        private const int SamePrinterCutDelayMs = 250;
         private static readonly Encoding Cp850 = GetCp850();
+        private static readonly object PrintGate = new object();
+
+        [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool GetDefaultPrinter(StringBuilder pszBuffer, ref int pcchBuffer);
 
         private readonly AgentConfig config;
         private readonly DateTime startedAt;
+        private readonly object listenerGate = new object();
         private TcpListener listener;
+        private TcpListener ipv6Listener;
         private Thread thread;
+        private Thread ipv6Thread;
         private volatile bool running;
 
         public AgentServer(AgentConfig config)
@@ -248,28 +398,86 @@ namespace MiGanancia.PrintAgent
 
         public void Start()
         {
-            try
+            lock (listenerGate)
             {
-                listener = new TcpListener(IPAddress.Loopback, config.port);
-                listener.Server.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-                listener.Start();
+                StartListenersInternal();
             }
-            catch (Exception ex)
+        }
+
+        public void Restart()
+        {
+            lock (listenerGate)
+            {
+                StopListenersInternal();
+                Thread.Sleep(250);
+                StartListenersInternal();
+            }
+        }
+
+        private void StartListenersInternal()
+        {
+            Exception lastError = null;
+            TcpListener boundV4 = null;
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                try
+                {
+                    TcpListener candidate = new TcpListener(IPAddress.Loopback, config.port);
+                    candidate.Server.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                    candidate.Start();
+                    boundV4 = candidate;
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    lastError = ex;
+                    Thread.Sleep(500);
+                }
+            }
+
+            if (boundV4 == null)
             {
                 throw new InvalidOperationException(
                     "No se pudo abrir el puerto " + config.port +
-                    ". Puede que otra copia del agente ya esté abierta o el puerto esté ocupado.", ex);
+                    ". Puede que otra copia del agente ya esté abierta o el puerto esté ocupado.", lastError);
             }
 
+            listener = boundV4;
             running = true;
-            thread = new Thread(AcceptLoop);
+            thread = new Thread(delegate() { AcceptLoop(boundV4, false); });
             thread.IsBackground = true;
-            thread.Name = "MiGananciaPrintAgent";
+            thread.Name = "MiGananciaPrintAgentV4";
             thread.Start();
-            Log.Write("Agente iniciado en 127.0.0.1:" + config.port);
+
+            try
+            {
+                TcpListener boundV6 = new TcpListener(IPAddress.IPv6Loopback, config.port);
+                boundV6.Server.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                boundV6.Start();
+                ipv6Listener = boundV6;
+                ipv6Thread = new Thread(delegate() { AcceptLoop(boundV6, true); });
+                ipv6Thread.IsBackground = true;
+                ipv6Thread.Name = "MiGananciaPrintAgentV6";
+                ipv6Thread.Start();
+            }
+            catch
+            {
+                ipv6Listener = null;
+            }
+
+            Log.Write("Agente iniciado en 127.0.0.1:" + config.port + (ipv6Listener != null ? " y [::1]:" + config.port : ""));
         }
 
         public void Stop()
+        {
+            lock (listenerGate)
+            {
+                StopListenersInternal();
+            }
+            Log.Write("Agente detenido.");
+        }
+
+        private void StopListenersInternal()
         {
             running = false;
             try
@@ -277,21 +485,34 @@ namespace MiGanancia.PrintAgent
                 if (listener != null)
                 {
                     listener.Stop();
+                    listener = null;
                 }
             }
             catch
             {
             }
-            Log.Write("Agente detenido.");
+            try
+            {
+                if (ipv6Listener != null)
+                {
+                    ipv6Listener.Stop();
+                    ipv6Listener = null;
+                }
+            }
+            catch
+            {
+            }
         }
 
-        private void AcceptLoop()
+        private void AcceptLoop(TcpListener activeListener, bool isIpv6)
         {
+            int consecutiveErrors = 0;
             while (running)
             {
                 try
                 {
-                    TcpClient client = listener.AcceptTcpClient();
+                    TcpClient client = activeListener.AcceptTcpClient();
+                    consecutiveErrors = 0;
                     ThreadPool.QueueUserWorkItem(new WaitCallback(HandleClient), client);
                 }
                 catch (Exception ex)
@@ -300,8 +521,29 @@ namespace MiGanancia.PrintAgent
                     {
                         break;
                     }
-                    Log.Write("Error aceptando conexión: " + ex.Message);
-                    Thread.Sleep(200);
+                    consecutiveErrors++;
+                    Log.Write("Error aceptando conexión" + (isIpv6 ? " (IPv6)" : "") + ": " + ex.Message);
+                    if (consecutiveErrors >= 5)
+                    {
+                        if (!isIpv6)
+                        {
+                            Log.Write("Reintentando reiniciar escucha tras errores consecutivos.");
+                            ThreadPool.QueueUserWorkItem(delegate
+                            {
+                                try
+                                {
+                                    Thread.Sleep(500);
+                                    Restart();
+                                }
+                                catch (Exception restartEx)
+                                {
+                                    Log.Write("Error reiniciando escucha: " + restartEx.Message);
+                                }
+                            });
+                        }
+                        break;
+                    }
+                    Thread.Sleep(250);
                 }
             }
         }
@@ -310,15 +552,18 @@ namespace MiGanancia.PrintAgent
         {
             TcpClient client = (TcpClient)state;
             string origin = null;
-            bool privateNetwork = false;
+            string requestedHeaders = null;
 
-            try
+            using (client)
             {
-                client.ReceiveTimeout = 10000;
-                client.SendTimeout = 10000;
-                using (client)
-                using (NetworkStream stream = client.GetStream())
+                NetworkStream stream = null;
+                try
                 {
+                    client.NoDelay = true;
+                    client.ReceiveTimeout = 15000;
+                    client.SendTimeout = 15000;
+                    stream = client.GetStream();
+
                     string headerText = ReadHeaders(stream);
                     if (headerText == null)
                     {
@@ -330,7 +575,7 @@ namespace MiGanancia.PrintAgent
                     string[] requestParts = requestLine.Split(' ');
                     if (requestParts.Length < 2)
                     {
-                        WriteJson(stream, 400, "Bad Request", ErrorPayload("Solicitud HTTP inválida."), null, false);
+                        WriteJson(stream, 400, "Bad Request", ErrorPayload("Solicitud HTTP inválida."), null, null);
                         return;
                     }
 
@@ -347,28 +592,27 @@ namespace MiGanancia.PrintAgent
                     {
                         origin = headers["origin"];
                     }
-                    if (headers.ContainsKey("access-control-request-private-network") &&
-                        string.Equals(headers["access-control-request-private-network"], "true", StringComparison.OrdinalIgnoreCase))
+                    if (headers.ContainsKey("access-control-request-headers"))
                     {
-                        privateNetwork = true;
+                        requestedHeaders = headers["access-control-request-headers"];
                     }
 
                     if (origin != null && !IsOriginAllowed(origin))
                     {
                         Log.Write("Origen rechazado: " + origin);
-                        WriteJson(stream, 403, "Forbidden", ErrorPayload("Origen no autorizado."), null, false);
+                        WriteJson(stream, 403, "Forbidden", ErrorPayload("Origen no autorizado."), null, null);
                         return;
                     }
 
                     if (method == "OPTIONS")
                     {
-                        WriteEmpty(stream, 204, "No Content", origin, privateNetwork);
+                        WriteEmpty(stream, 204, "No Content", origin, requestedHeaders);
                         return;
                     }
 
                     if (method == "GET" && (path == "/" || path == "/index.html"))
                     {
-                        WriteHtml(stream, BuildStatusHtml(), origin, privateNetwork);
+                        WriteHtml(stream, BuildStatusHtml(), origin, requestedHeaders);
                         return;
                     }
 
@@ -377,12 +621,12 @@ namespace MiGanancia.PrintAgent
                         Dictionary<string, object> health = new Dictionary<string, object>();
                         health["ok"] = true;
                         health["app"] = "MiGananciaPrintAgent";
-                        health["version"] = "1.0.1";
+                        health["version"] = "1.1.0";
                         health["port"] = config.port;
                         health["machine"] = Environment.MachineName;
                         health["startedAt"] = startedAt.ToString("o");
-                        health["printers"] = GetPrinters().Count;
-                        WriteJson(stream, 200, "OK", health, origin, privateNetwork);
+                        health["printers"] = GetPrinterCount();
+                        WriteJson(stream, 200, "OK", health, origin, requestedHeaders);
                         return;
                     }
 
@@ -391,38 +635,43 @@ namespace MiGanancia.PrintAgent
                         Dictionary<string, object> payload = new Dictionary<string, object>();
                         payload["ok"] = true;
                         payload["printers"] = GetPrinters();
-                        WriteJson(stream, 200, "OK", payload, origin, privateNetwork);
+                        WriteJson(stream, 200, "OK", payload, origin, requestedHeaders);
                         return;
                     }
 
                     if (method == "POST" && path == "/print")
                     {
-                        HandlePrint(stream, headers, origin, privateNetwork);
+                        HandlePrint(stream, headers, origin, requestedHeaders);
                         return;
                     }
 
-                    WriteJson(stream, 404, "Not Found", ErrorPayload("Ruta no encontrada."), origin, privateNetwork);
+                    WriteJson(stream, 404, "Not Found", ErrorPayload("Ruta no encontrada."), origin, requestedHeaders);
                 }
-            }
-            catch (Exception ex)
-            {
-                Log.Write("Error atendiendo solicitud: " + ex);
-                try
+                catch (IOException)
                 {
-                    using (client)
-                    using (NetworkStream stream = client.GetStream())
+                }
+                catch (SocketException)
+                {
+                }
+                catch (Exception ex)
+                {
+                    Log.Write("Error atendiendo solicitud: " + ex);
+                    try
                     {
-                        WriteJson(stream, 500, "Internal Server Error",
-                            ErrorPayload("Error interno del agente: " + ex.Message), origin, privateNetwork);
+                        if (stream != null && stream.CanWrite)
+                        {
+                            WriteJson(stream, 500, "Internal Server Error",
+                                ErrorPayload("Error interno del agente: " + ex.Message), origin, requestedHeaders);
+                        }
                     }
-                }
-                catch
-                {
+                    catch
+                    {
+                    }
                 }
             }
         }
 
-        private void HandlePrint(NetworkStream stream, Dictionary<string, string> headers, string origin, bool privateNetwork)
+        private void HandlePrint(NetworkStream stream, Dictionary<string, string> headers, string origin, string requestedHeaders)
         {
             int contentLength = 0;
             if (headers.ContainsKey("content-length"))
@@ -431,25 +680,25 @@ namespace MiGanancia.PrintAgent
             }
             if (contentLength <= 0)
             {
-                WriteJson(stream, 411, "Length Required", ErrorPayload("Falta el contenido del trabajo de impresión."), origin, privateNetwork);
+                WriteJson(stream, 411, "Length Required", ErrorPayload("Falta el contenido del trabajo de impresión."), origin, requestedHeaders);
                 return;
             }
             if (contentLength > MaxBodyBytes)
             {
-                WriteJson(stream, 413, "Payload Too Large", ErrorPayload("El trabajo de impresión es demasiado grande."), origin, privateNetwork);
+                WriteJson(stream, 413, "Payload Too Large", ErrorPayload("El trabajo de impresión es demasiado grande."), origin, requestedHeaders);
                 return;
             }
             if (headers.ContainsKey("transfer-encoding") &&
                 headers["transfer-encoding"].IndexOf("chunked", StringComparison.OrdinalIgnoreCase) >= 0)
             {
-                WriteJson(stream, 411, "Length Required", ErrorPayload("Usá Content-Length en la solicitud."), origin, privateNetwork);
+                WriteJson(stream, 411, "Length Required", ErrorPayload("Usá Content-Length en la solicitud."), origin, requestedHeaders);
                 return;
             }
 
             byte[] body = ReadExact(stream, contentLength);
             if (body == null)
             {
-                WriteJson(stream, 400, "Bad Request", ErrorPayload("No se pudo leer el cuerpo de la solicitud."), origin, privateNetwork);
+                WriteJson(stream, 400, "Bad Request", ErrorPayload("No se pudo leer el cuerpo de la solicitud."), origin, requestedHeaders);
                 return;
             }
 
@@ -462,76 +711,87 @@ namespace MiGanancia.PrintAgent
             }
             catch (Exception ex)
             {
-                WriteJson(stream, 400, "Bad Request", ErrorPayload("JSON inválido: " + ex.Message), origin, privateNetwork);
+                WriteJson(stream, 400, "Bad Request", ErrorPayload("JSON inválido: " + ex.Message), origin, requestedHeaders);
                 return;
             }
 
             if (request == null || request.jobs == null || request.jobs.Count == 0)
             {
-                WriteJson(stream, 400, "Bad Request", ErrorPayload("No se recibió ningún trabajo de impresión."), origin, privateNetwork);
+                WriteJson(stream, 400, "Bad Request", ErrorPayload("No se recibió ningún trabajo de impresión."), origin, requestedHeaders);
                 return;
             }
             if (request.jobs.Count > 8)
             {
-                WriteJson(stream, 400, "Bad Request", ErrorPayload("Máximo 8 trabajos por solicitud."), origin, privateNetwork);
+                WriteJson(stream, 400, "Bad Request", ErrorPayload("Máximo 8 trabajos por solicitud."), origin, requestedHeaders);
                 return;
             }
 
             List<Dictionary<string, object>> results = new List<Dictionary<string, object>>();
             bool allOk = true;
 
-            foreach (PrintJob job in request.jobs)
+            lock (PrintGate)
             {
-                Dictionary<string, object> result = new Dictionary<string, object>();
-                result["printer"] = job.printer;
-                try
+                string previousPrinter = null;
+                foreach (PrintJob job in request.jobs)
                 {
-                    string printerName = ResolvePrinter(job.printer);
-                    if (printerName == null)
+                    Dictionary<string, object> result = new Dictionary<string, object>();
+                    result["printer"] = job.printer;
+                    try
                     {
-                        throw new Exception("No se encontró la impresora \"" + (job.printer ?? "") + "\" en Windows.");
-                    }
-
-                    int paperWidth = job.paperWidth == 80 ? 80 : 58;
-                    int columns = job.chars > 0 ? job.chars : (paperWidth == 80 ? 48 : 32);
-                    string mode = string.IsNullOrEmpty(job.mode) ? "raw" : job.mode.ToLowerInvariant();
-
-                    if (mode == "driver")
-                    {
-                        DriverPrinter.Print(job, printerName, paperWidth, request.dryRun);
-                        result["mode"] = "driver";
-                    }
-                    else
-                    {
-                        byte[] data = TicketRenderer.BuildRaw(job, paperWidth, columns);
-                        if (!request.dryRun)
+                        string printerName = ResolvePrinter(job.printer);
+                        if (printerName == null)
                         {
-                            RawPrinter.Send(printerName, data, "Mi Ganancia · Ticket");
+                            throw new Exception("No se encontró la impresora \"" + (job.printer ?? "") + "\" en Windows.");
                         }
-                        result["mode"] = "raw";
-                        result["bytes"] = data.Length;
-                    }
 
-                    result["ok"] = true;
-                    result["printer"] = printerName;
-                    result["dryRun"] = request.dryRun;
-                    Log.Write("Trabajo " + (request.dryRun ? "simulado" : "enviado") + ": " + printerName + " (" + mode + ").");
+                        if (!request.dryRun && previousPrinter != null &&
+                            string.Equals(previousPrinter, printerName, StringComparison.OrdinalIgnoreCase))
+                        {
+                            Thread.Sleep(SamePrinterCutDelayMs);
+                        }
+
+                        int paperWidth = job.paperWidth == 80 ? 80 : 58;
+                        int columns = job.chars > 0 ? job.chars : (paperWidth == 80 ? 48 : 32);
+                        string mode = string.IsNullOrEmpty(job.mode) ? "raw" : job.mode.ToLowerInvariant();
+
+                        if (mode == "driver")
+                        {
+                            DriverPrinter.Print(job, printerName, paperWidth, request.dryRun);
+                            result["mode"] = "driver";
+                        }
+                        else
+                        {
+                            byte[] data = TicketRenderer.BuildRaw(job, paperWidth, columns);
+                            if (!request.dryRun)
+                            {
+                                RawPrinter.Send(printerName, data, "Mi Ganancia · Ticket");
+                            }
+                            result["mode"] = "raw";
+                            result["bytes"] = data.Length;
+                        }
+
+                        previousPrinter = printerName;
+                        result["ok"] = true;
+                        result["printer"] = printerName;
+                        result["dryRun"] = request.dryRun;
+                        Log.Write("Trabajo " + (request.dryRun ? "simulado" : "enviado") + ": " + printerName + " (" + mode + ").");
+                    }
+                    catch (Exception ex)
+                    {
+                        allOk = false;
+                        result["ok"] = false;
+                        result["error"] = ex.Message;
+                        Log.Write("Error de impresión en \"" + job.printer + "\": " + ex.Message);
+                    }
+                    results.Add(result);
                 }
-                catch (Exception ex)
-                {
-                    allOk = false;
-                    result["ok"] = false;
-                    result["error"] = ex.Message;
-                    Log.Write("Error de impresión en \"" + job.printer + "\": " + ex.Message);
-                }
-                results.Add(result);
             }
 
             Dictionary<string, object> response = new Dictionary<string, object>();
             response["ok"] = allOk;
             response["dryRun"] = request.dryRun;
             response["results"] = results;
-            WriteJson(stream, 200, "OK", response, origin, privateNetwork);
+            WriteJson(stream, 200, "OK", response, origin, requestedHeaders);
         }
 
         private static string ReadHeaders(NetworkStream stream)
@@ -641,27 +901,27 @@ namespace MiGanancia.PrintAgent
             return false;
         }
 
-        private void WriteJson(NetworkStream stream, int status, string reason, object payload, string origin, bool privateNetwork)
+        private void WriteJson(NetworkStream stream, int status, string reason, object payload, string origin, string requestedHeaders)
         {
             JavaScriptSerializer serializer = new JavaScriptSerializer();
             serializer.MaxJsonLength = MaxBodyBytes;
             byte[] body = Encoding.UTF8.GetBytes(serializer.Serialize(payload));
-            WriteResponse(stream, status, reason, "application/json; charset=utf-8", body, origin, privateNetwork);
+            WriteResponse(stream, status, reason, "application/json; charset=utf-8", body, origin, requestedHeaders);
         }
 
-        private void WriteHtml(NetworkStream stream, string html, string origin, bool privateNetwork)
+        private void WriteHtml(NetworkStream stream, string html, string origin, string requestedHeaders)
         {
             byte[] body = Encoding.UTF8.GetBytes(html);
-            WriteResponse(stream, 200, "OK", "text/html; charset=utf-8", body, origin, privateNetwork);
+            WriteResponse(stream, 200, "OK", "text/html; charset=utf-8", body, origin, requestedHeaders);
         }
 
-        private void WriteEmpty(NetworkStream stream, int status, string reason, string origin, bool privateNetwork)
+        private void WriteEmpty(NetworkStream stream, int status, string reason, string origin, string requestedHeaders)
         {
-            WriteResponse(stream, status, reason, "text/plain; charset=utf-8", new byte[0], origin, privateNetwork);
+            WriteResponse(stream, status, reason, "text/plain; charset=utf-8", new byte[0], origin, requestedHeaders);
         }
 
         private void WriteResponse(NetworkStream stream, int status, string reason, string contentType,
-            byte[] body, string origin, bool privateNetwork)
+            byte[] body, string origin, string requestedHeaders)
         {
             StringBuilder head = new StringBuilder();
             head.Append("HTTP/1.1 ").Append(status).Append(' ').Append(reason).Append("\r\n");
@@ -673,15 +933,13 @@ namespace MiGanancia.PrintAgent
 
             if (!string.IsNullOrEmpty(origin))
             {
+                string allowHeaders = string.IsNullOrEmpty(requestedHeaders) ? "Content-Type, Accept" : requestedHeaders;
                 head.Append("Access-Control-Allow-Origin: ").Append(origin).Append("\r\n");
                 head.Append("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n");
-                head.Append("Access-Control-Allow-Headers: Content-Type\r\n");
+                head.Append("Access-Control-Allow-Headers: ").Append(allowHeaders).Append("\r\n");
+                head.Append("Access-Control-Allow-Private-Network: true\r\n");
                 head.Append("Access-Control-Max-Age: 600\r\n");
                 head.Append("Vary: Origin\r\n");
-                if (privateNetwork)
-                {
-                    head.Append("Access-Control-Allow-Private-Network: true\r\n");
-                }
             }
 
             head.Append("\r\n");
@@ -702,30 +960,55 @@ namespace MiGanancia.PrintAgent
             return payload;
         }
 
+        private static string GetDefaultPrinterName()
+        {
+            try
+            {
+                int size = 0;
+                GetDefaultPrinter(null, ref size);
+                if (size <= 0)
+                {
+                    return null;
+                }
+                StringBuilder buffer = new StringBuilder(size);
+                if (GetDefaultPrinter(buffer, ref size))
+                {
+                    return buffer.ToString();
+                }
+            }
+            catch
+            {
+            }
+            return null;
+        }
+
+        public static int GetPrinterCount()
+        {
+            try
+            {
+                return PrinterSettings.InstalledPrinters.Count;
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
         public static List<Dictionary<string, object>> GetPrinters()
         {
             List<Dictionary<string, object>> printers = new List<Dictionary<string, object>>();
             try
             {
+                string defaultPrinter = GetDefaultPrinterName();
                 foreach (string name in PrinterSettings.InstalledPrinters)
                 {
-                    bool isDefault = false;
-                    bool isValid = true;
-                    try
-                    {
-                        PrinterSettings settings = new PrinterSettings();
-                        settings.PrinterName = name;
-                        isDefault = settings.IsDefaultPrinter;
-                        isValid = settings.IsValid;
-                    }
-                    catch
-                    {
-                    }
+                    bool isDefault = !string.IsNullOrEmpty(defaultPrinter) &&
+                        string.Equals(name, defaultPrinter, StringComparison.OrdinalIgnoreCase);
 
                     Dictionary<string, object> item = new Dictionary<string, object>();
                     item["name"] = name;
                     item["default"] = isDefault;
-                    item["valid"] = isValid;
+                    item["valid"] = true;
                     printers.Add(item);
                 }
             }

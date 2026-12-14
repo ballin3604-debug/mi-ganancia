@@ -8,6 +8,7 @@ import { useBusiness } from '../context/BusinessContext';
 import { getCashSessions, isSessionOwnedByActor, subscribeCashSessions } from '../services/cashRegister';
 import { useSyncStatus } from '../hooks/useSyncStatus';
 import { usePlan } from '../hooks/usePlan';
+import { usePrintAgentStatus } from '../hooks/usePrintAgentStatus';
 import { SyncErrorPanel } from './SyncErrorPanel';
 import { LogoutModal } from './LogoutModal';
 import { AppIcon } from './icons';
@@ -212,6 +213,7 @@ export default function Layout() {
   const hasReceivables = !!sectorConfig?.features?.receivables;
   const hasCustomers = !!sectorConfig?.features?.customers;
   const { online, pendingCount, errorCount } = useSyncStatus();
+  const printAgent = usePrintAgentStatus({ isDesktop: desktopAllowed, autoStart: desktopAllowed });
   const { can } = usePlan();
   const location = useLocation();
   const [showMenuDrawer, setShowMenuDrawer] = useState(false);
@@ -471,6 +473,80 @@ export default function Layout() {
               </div>
             )}
           </div>
+          {desktopAllowed && printAgent.config.enabled && (
+            sidebarOpen ? (
+              printAgent.status === 'error' ? (
+                <div className="mt-3 rounded-xl border border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] px-2.5 py-2">
+                  <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wide text-[var(--mg-danger)]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-current shrink-0" />
+                    Agente sin conexión
+                  </p>
+                  <div className="mt-1.5 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => printAgent.wake()}
+                      className="flex-1 rounded-lg bg-[var(--mg-danger)] px-2 py-1 text-[10px] font-black text-white transition hover:brightness-95 active:scale-95"
+                    >
+                      Abrir agente
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => printAgent.refresh()}
+                      className="rounded-lg border border-[var(--mg-danger-border)] bg-[var(--mg-bg-surface)] px-2 py-1 text-[10px] font-bold text-[var(--mg-danger)] transition hover:brightness-95 active:scale-95"
+                    >
+                      Reintentar
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => printAgent.refresh()}
+                  title="Estado del agente de impresión (clic para verificar)"
+                  className={`mt-2.5 w-full flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-[10px] font-bold transition hover:brightness-95 ${
+                    printAgent.status === 'ok'
+                      ? 'border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]'
+                      : 'border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5 truncate">
+                    <span className={`h-1.5 w-1.5 rounded-full bg-current shrink-0 ${printAgent.status !== 'ok' ? 'animate-pulse' : ''}`} />
+                    <span className="truncate">
+                      {printAgent.waking
+                        ? 'Abriendo agente…'
+                        : (printAgent.status === 'ok' ? 'Impresión lista' : 'Buscando agente…')}
+                    </span>
+                  </span>
+                  <AppIcon name="recibo" size={12} className="shrink-0 opacity-80" />
+                </button>
+              )
+            ) : (
+              <div className="mt-2.5 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => (printAgent.status === 'error' ? printAgent.wake() : printAgent.refresh())}
+                  title={
+                    printAgent.status === 'ok'
+                      ? 'Agente de impresión conectado (clic para verificar)'
+                      : (printAgent.status === 'error'
+                        ? 'Agente de impresión sin conexión (clic para abrir)'
+                        : 'Buscando agente de impresión…')
+                  }
+                  aria-label="Estado del agente de impresión"
+                  className={`relative flex h-8 w-8 items-center justify-center rounded-xl border transition active:scale-95 ${
+                    printAgent.status === 'ok'
+                      ? 'border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]'
+                      : (printAgent.status === 'error'
+                        ? 'border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] text-[var(--mg-danger)]'
+                        : 'border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]')
+                  }`}
+                >
+                  <AppIcon name="recibo" size={14} />
+                  <span className={`absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-current ${printAgent.status !== 'ok' ? 'animate-pulse' : ''}`} />
+                </button>
+              </div>
+            )
+          )}
         </div>
 
         <nav aria-label="Navegación principal" className="flex-1 px-2.5 py-3 space-y-0.5 overflow-y-auto overflow-x-hidden">
