@@ -251,4 +251,29 @@ describe('Sales carrito Mesa y Para llevar', () => {
     expect(within(table).queryByText('Mesa · Patio Bar')).not.toBeInTheDocument();
     expect(within(table).queryByText('Para llevar')).not.toBeInTheDocument();
   });
+
+  it('permite escribir una nota adicional opcional para cocina y la guarda en la venta', async () => {
+    render(
+      <MemoryRouter initialEntries={['/ventas']}>
+        <Sales />
+      </MemoryRouter>
+    );
+
+    const [productBtn] = await screen.findAllByText('ALITAS CRSPY');
+    fireEvent.click(productBtn);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Para llevar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Efectivo' }));
+
+    const noteInput = screen.getByLabelText('Nota adicional para cocina');
+    fireEvent.change(noteInput, { target: { value: 'Sin ensalada, sin arroz' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cobrar' }));
+
+    await waitFor(() => {
+      expect(mocks.registerSale).toHaveBeenCalledTimes(1);
+    });
+    const extraFields = mocks.registerSale.mock.calls[0][7];
+    expect(extraFields.saleNotes).toBe('Sin ensalada, sin arroz');
+  });
 });

@@ -239,5 +239,43 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
     expect(orderMetaLine).toBeTruthy();
     expect(orderMetaLine.text).toContain('Pedido #0055 - ');
     expect(orderMetaLine.text).not.toContain('·');
+    expect(kitchenTexts.some((t) => t.includes('NOTA COCINA'))).toBe(false);
+  });
+
+  it('imprime la nota adicional para cocina solo en el ticket de cocina cuando existe', () => {
+    const sale = {
+      id: 'sale-note-1',
+      total: 37,
+      clientName: 'Mesa · Sala Comedor — Ana',
+      clientNit: '0',
+      sellerName: 'Alan',
+      paymentMethod: 'cash',
+      restaurantMode: true,
+      saleNotes: 'Sin ensalada, sin arroz',
+      date: new Date('2026-12-14T13:30:00'),
+    };
+    const items = [
+      { quantity: 1, productName: 'PIQUE MACHO', presentation: 'Plato', price: 37, subtotal: 37 },
+    ];
+
+    const kitchenLines = buildKitchenTicket({
+      business: { name: 'FOO BAR' },
+      sale,
+      items,
+      saleNumber: 1,
+    });
+    const kitchenTexts = kitchenLines.map((l) => l.text || '');
+    expect(kitchenTexts).toContain('NOTA COCINA:');
+    expect(kitchenTexts).toContain('Sin ensalada, sin arroz');
+
+    const customerLines = buildCustomerTicket({
+      business: { name: 'FOO BAR' },
+      settings: {},
+      sale,
+      items,
+      saleNumber: 1,
+    });
+    const customerTexts = customerLines.map((l) => l.text || `${l.left || ''}${l.right || ''}`);
+    expect(customerTexts.some((t) => t.includes('Sin ensalada, sin arroz'))).toBe(false);
   });
 });

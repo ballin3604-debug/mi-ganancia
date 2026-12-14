@@ -115,6 +115,12 @@ export default function OrderTicketCard({
           {items.length > 3 ? (
             <p className="text-[10px] font-medium text-[var(--mg-text-muted)]">+{items.length - 3} productos más</p>
           ) : null}
+          {String(sale.saleNotes || sale.sale_notes || '').trim() ? (
+            <p className="mt-1.5 flex items-start gap-1 rounded-lg border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-2 py-1 text-[10px] font-bold text-[var(--mg-gold-text)]">
+              <AppIcon name="texto" size={11} className="mt-0.5 shrink-0" />
+              <span className="line-clamp-2">Cocina: {String(sale.saleNotes || sale.sale_notes).trim()}</span>
+            </p>
+          ) : null}
         </div>
 
         <div className="mt-2.5 flex w-full justify-end">

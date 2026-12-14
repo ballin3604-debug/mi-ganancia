@@ -186,4 +186,27 @@ describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
     expect(onlyCashier).not.toContain('class="kitchen-sheet"');
     expect(onlyCashier).not.toContain('<div class="cut-separator">');
   });
+
+  it('refleja la nota adicional para cocina únicamente en el ticket de cocina', () => {
+    const html = buildReceiptHtml({
+      business: { name: 'FOO BAR' },
+      settings: {},
+      saleId: 'sale-note-html',
+      saleNumber: 2,
+      items: [{ quantity: 1, productName: 'SILPANCHO', price: 35, subtotal: 35 }],
+      total: 35,
+      date: new Date('2026-12-14T13:30:00'),
+      clientName: 'Para llevar — Pedro',
+      clientNit: '0',
+      paymentMethod: 'cash',
+      restaurantMode: true,
+      saleNotes: 'Sin ensalada ni arroz',
+    }).html;
+
+    const [cajaHtml, cocinaHtml] = html.split('<div class="cut-separator">');
+    expect(cajaHtml).not.toContain('NOTA COCINA:');
+    expect(cajaHtml).not.toContain('Sin ensalada ni arroz');
+    expect(cocinaHtml).toContain('NOTA COCINA:');
+    expect(cocinaHtml).toContain('Sin ensalada ni arroz');
+  });
 });

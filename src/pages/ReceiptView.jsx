@@ -172,6 +172,7 @@ export default function ReceiptView() {
           cambio: sale.cambio,
           montoEfectivo: sale.montoEfectivo,
           montoQR: sale.montoQR,
+          saleNotes: sale.saleNotes || sale.sale_notes || '',
           restaurantMode: isRestaurantReceipt,
           isReprint: true,
         },
@@ -208,6 +209,7 @@ export default function ReceiptView() {
       cambio: sale.cambio,
       montoEfectivo: sale.montoEfectivo,
       montoQR: sale.montoQR,
+      saleNotes: sale.saleNotes || sale.sale_notes || '',
       restaurantMode: isRestaurantReceipt,
       isReprint: true,
       includeKitchen: !skipKitchenInBrowser,
@@ -365,6 +367,12 @@ export default function ReceiptView() {
             ))}
           </div>
         )}
+
+        {isRestaurantReceipt && String(sale.saleNotes || sale.sale_notes || '').trim() ? (
+          <div className="mt-2.5 rounded-lg border border-dashed border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-2.5 py-2 text-[11px] font-bold text-[var(--mg-gold-text)]">
+            Nota cocina: {String(sale.saleNotes || sale.sale_notes).trim()}
+          </div>
+        ) : null}
 
         <div className="mt-2 space-y-0.5 text-right">
           {isRestaurantReceipt ? (

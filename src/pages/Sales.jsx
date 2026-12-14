@@ -243,6 +243,7 @@ export default function Sales() {
   const [dueDate, setDueDate] = useState('');
   const [saleDocType, setSaleDocType] = useState(() => (isWholesaleSector ? 'proforma' : 'ticket'));
   const [proformaNotes, setProformaNotes] = useState('');
+  const [kitchenNote, setKitchenNote] = useState('');
   const [showQuickCustomerModal, setShowQuickCustomerModal] = useState(false);
   const [showCartModal, setShowCartModal] = useState(false);
   const [showQrConfirmModal, setShowQrConfirmModal] = useState(false);
@@ -321,7 +322,7 @@ export default function Sales() {
   const draftStateRef = useRef(null);
   draftStateRef.current = {
     cart, paymentMethod, orderServiceMode, tableArea, selectedCustomer, typedClientName, typedClientNit, isCustomClient,
-    cashReceived, mixedCash, mixedQr, clientPhone, dueDate,
+    cashReceived, mixedCash, mixedQr, clientPhone, dueDate, kitchenNote,
   };
 
   function buildDraftPayload(s) {
@@ -339,6 +340,7 @@ export default function Sales() {
       mixedQr: s.mixedQr,
       clientPhone: s.clientPhone,
       dueDate: s.dueDate,
+      kitchenNote: s.kitchenNote || '',
     };
   }
 
@@ -417,6 +419,7 @@ export default function Sales() {
           setMixedQr(draft.mixedQr || '');
           setClientPhone(draft.clientPhone || '');
           setDueDate(draft.dueDate || '');
+          setKitchenNote(draft.kitchenNote || '');
         }
 
         if (linkedCustomer) {
@@ -449,7 +452,7 @@ export default function Sales() {
       saveCartDraft(businessId, user.uid, buildDraftPayload(draftStateRef.current));
     }, 500);
     return () => clearTimeout(timer);
-  }, [businessId, user?.uid, cart, paymentMethod, orderServiceMode, tableArea, selectedCustomer, typedClientName, typedClientNit, isCustomClient, cashReceived, mixedCash, mixedQr, clientPhone, dueDate]);
+  }, [businessId, user?.uid, cart, paymentMethod, orderServiceMode, tableArea, selectedCustomer, typedClientName, typedClientNit, isCustomClient, cashReceived, mixedCash, mixedQr, clientPhone, dueDate, kitchenNote]);
 
   useEffect(() => {
     if (!businessId || !user?.uid) return;
@@ -1946,6 +1949,7 @@ export default function Sales() {
           cambio: sale.cambio,
           montoEfectivo: sale.montoEfectivo,
           montoQR: sale.montoQR,
+          saleNotes: sale.saleNotes || sale.sale_notes || '',
           restaurantMode: isRestaurantMode,
           isReprint: true,
         },
@@ -1982,6 +1986,7 @@ export default function Sales() {
       cambio: sale.cambio,
       montoEfectivo: sale.montoEfectivo,
       montoQR: sale.montoQR,
+      saleNotes: sale.saleNotes || sale.sale_notes || '',
       restaurantMode: isRestaurantMode,
       isReprint: true,
       includeKitchen: !skipKitchenInBrowser,
@@ -2422,7 +2427,7 @@ export default function Sales() {
         proformaNumber,
         clientPhone: (clientPhone || customerRecord?.phone || '').trim(),
         clientAddress: (customerRecord?.address || '').trim(),
-        saleNotes: proformaNotes.trim(),
+        saleNotes: isRestaurantMode ? kitchenNote.trim() : proformaNotes.trim(),
       };
       if (paymentMethod === 'qr' && isQrConfirmed) {
         extraFields.confirmadoPor = user?.displayName || user?.email || 'Vendedor';
@@ -2547,6 +2552,7 @@ export default function Sales() {
             cambio: saleDetails.cambio,
             montoEfectivo: saleDetails.montoEfectivo,
             montoQR: saleDetails.montoQR,
+            saleNotes: extraFields.saleNotes,
             restaurantMode: isRestaurantMode,
           },
           items: printItems,
@@ -2579,6 +2585,7 @@ export default function Sales() {
               cambio: saleDetails.cambio,
               montoEfectivo: saleDetails.montoEfectivo,
               montoQR: saleDetails.montoQR,
+              saleNotes: extraFields.saleNotes,
               includeKitchen: false,
               ...receiptDefaults,
               ...(!isWholesaleSector ? { format: 'thermal' } : {}),
@@ -2738,6 +2745,7 @@ export default function Sales() {
     setClientPhone('');
     setDueDate('');
     setProformaNotes('');
+    setKitchenNote('');
     setSaleDocType(isWholesaleSector ? 'proforma' : 'ticket');
     setShowCartModal(false);
     clearCartDraft(businessId, user.uid);
@@ -2797,6 +2805,7 @@ export default function Sales() {
           cambio: showSuccessModal.cambio,
           montoEfectivo: showSuccessModal.montoEfectivo,
           montoQR: showSuccessModal.montoQR,
+          saleNotes: showSuccessModal.saleNotes || '',
           restaurantMode: isRestaurantMode,
         },
         items: printItems,
@@ -2841,6 +2850,7 @@ export default function Sales() {
       cambio: showSuccessModal.cambio,
       montoEfectivo: showSuccessModal.montoEfectivo,
       montoQR: showSuccessModal.montoQR,
+      saleNotes: showSuccessModal.saleNotes || '',
       includeKitchen: !skipKitchenInBrowser,
       ...receiptDefaults,
       ...(!isWholesaleSector ? { format: 'thermal' } : {}),
@@ -3145,6 +3155,30 @@ export default function Sales() {
                 >
                   <AppIcon name="agregar" size={14} />
                 </button>
+              </div>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--mg-text-muted)]">
+                  <AppIcon name="texto" size={13} />
+                </span>
+                <input
+                  type="text"
+                  value={kitchenNote}
+                  onChange={(e) => setKitchenNote(e.target.value)}
+                  placeholder="Nota para cocina (opcional, ej: sin ensalada, sin arroz)"
+                  aria-label="Nota adicional para cocina"
+                  maxLength={160}
+                  className="mg-input w-full py-2 pl-8 pr-8 text-xs font-medium min-w-0"
+                />
+                {kitchenNote ? (
+                  <button
+                    type="button"
+                    onClick={() => setKitchenNote('')}
+                    aria-label="Limpiar nota para cocina"
+                    className="absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]"
+                  >
+                    <AppIcon name="cerrar" size={11} />
+                  </button>
+                ) : null}
               </div>
               {matchedClientRecord && (
                 <div className="flex flex-wrap items-center gap-1.5 px-1">
@@ -4318,6 +4352,7 @@ export default function Sales() {
           setPaymentMethod('');
           setOrderServiceMode('');
           setTableArea('');
+          setKitchenNote('');
           setPaymentRequiredHint(false);
           setServiceModeRequiredHint(false);
           setTableAreaRequiredHint(false);

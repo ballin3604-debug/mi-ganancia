@@ -280,6 +280,13 @@ export function buildKitchenTicket({
     lines.push({ type: 'feed', lines: 1 });
   });
 
+  const kitchenNote = String(sale?.saleNotes || sale?.sale_notes || sale?.kitchenNote || '').trim();
+  if (kitchenNote) {
+    lines.push({ type: 'divider' });
+    lines.push({ type: 'text', text: 'NOTA COCINA:', align: 'left', bold: true, big: true });
+    lines.push({ type: 'text', text: kitchenNote, align: 'left', bold: true, big: true });
+  }
+
   lines.push({ type: 'feed', lines: 2 });
   return lines;
 }

@@ -66,10 +66,11 @@ function splitKitchenItemName(item) {
 
 function buildKitchenHtmlSection({
   items, receiptNum, orderNumber, day, month, year, time,
-  clientName,
+  clientName, kitchenNote = '',
 }) {
   const parsedService = parseOrderService(clientName);
   const cleanClient = String(clientName || '').trim();
+  const cleanNote = String(kitchenNote || '').trim();
   const kitchenCustomer = parsedService
     ? parsedService.customerName
     : (cleanClient && cleanClient !== 'S/N' && cleanClient !== 'Consumidor Final' ? cleanClient : '');
@@ -118,6 +119,12 @@ function buildKitchenHtmlSection({
       </div>`;
       }).join('')}
     </div>
+    ${cleanNote ? `
+    <div class="separator"></div>
+    <div class="kitchen-note">
+      <p class="kitchen-note-label">NOTA COCINA:</p>
+      <p class="kitchen-note-text">${escapeHtml(cleanNote)}</p>
+    </div>` : ''}
   </div>`;
 }
 
@@ -129,7 +136,7 @@ function buildThermalHtml(ctx) {
     business, settings, isPurchase, items, total, receiptNum, day, month, year, time,
     clientName, clientNit, sellerName, supplier, payLabel,
     montoRecibido, cambio, cleanExtraRows, productsSubtotal, orderNumber,
-    isRestaurant, montoEfectivo, montoQR, paymentMethod, isReprint, discount = 0, includeKitchen = true,
+    isRestaurant, montoEfectivo, montoQR, paymentMethod, isReprint, discount = 0, includeKitchen = true, kitchenNote = '',
   } = ctx;
   const legalName = settings?.legal_name || settings?.legalName || '';
   const bizNit = settings?.nit || '';
@@ -229,6 +236,25 @@ function buildThermalHtml(ctx) {
       word-break: break-word;
       overflow-wrap: anywhere;
       letter-spacing: 0.2px;
+    }
+    .kitchen-note {
+      margin-top: 2mm;
+      padding: 2mm;
+      border: 1.5px dashed #000;
+      text-align: left;
+    }
+    .kitchen-note-label {
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      margin-bottom: 1mm;
+    }
+    .kitchen-note-text {
+      font-size: 15px;
+      font-weight: 900;
+      line-height: 1.35;
+      word-break: break-word;
+      overflow-wrap: anywhere;
     }
     @media print {
       body {
@@ -405,7 +431,7 @@ function buildThermalHtml(ctx) {
   </div>
   ${!isPurchase && isRestaurant && includeKitchen ? buildKitchenHtmlSection({
     items, receiptNum, orderNumber, day, month, year, time,
-    clientName,
+    clientName, kitchenNote,
   }) : ''}
 ${AUTO_PRINT_SCRIPT}
 </body>
@@ -824,6 +850,8 @@ export function buildReceiptHtml({
   restaurantMode,
   isReprint = false,
   includeKitchen = true,
+  saleNotes = '',
+  kitchenNote = '',
   supplier,
   extraCostRows,
   discount = 0,
@@ -859,6 +887,7 @@ export function buildReceiptHtml({
     montoRecibido, cambio, cleanExtraRows, productsSubtotal,
     isRestaurant, montoEfectivo, montoQR, paymentMethod, isReprint: !!isReprint,
     includeKitchen: includeKitchen !== false,
+    kitchenNote: String(kitchenNote || saleNotes || '').trim(),
     discount: Math.max(0, Number(discount) || 0),
   };
 
