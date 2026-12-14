@@ -383,9 +383,10 @@ function formatAttendanceStamp(value) {
 
 function MemberCard({ m, isCurrentUser, busy, now, openSession, lastSession, onShift, onPerms, onEdit, onRole, onStatus, onRemove }) {
   const isSuspended = m.status === 'suspended';
+  const isOwner = m.role !== 'cashier';
   const status = getShiftStatus(m.shift, now);
   return (
-    <article className={`flex flex-col rounded-2xl border bg-[var(--mg-bg-surface)] p-4 shadow-xs transition-colors ${isSuspended ? 'border-[var(--mg-border)] opacity-75' : status.active ? 'border-[var(--mg-success-border)]' : 'border-[var(--mg-border)]'}`}>
+    <article className={`flex flex-col rounded-2xl border bg-[var(--mg-bg-surface)] p-4 shadow-xs transition-colors ${isSuspended ? 'border-[var(--mg-border)] opacity-75' : (isOwner || status.active) ? 'border-[var(--mg-success-border)]' : 'border-[var(--mg-border)]'}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2.5">
           <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--mg-brand)] text-sm font-black text-[var(--mg-brand-contrast)]">
@@ -412,44 +413,60 @@ function MemberCard({ m, isCurrentUser, busy, now, openSession, lastSession, onS
             </div>
           </div>
         </div>
-        {status.active ? (
+        {!isSuspended && isOwner ? (
+          <span className="shrink-0 rounded-full bg-[var(--mg-success-bg)] px-2 py-1 text-[9px] font-black uppercase tracking-wide text-[var(--mg-success-text)]">24/7</span>
+        ) : status.active ? (
           <span className="shrink-0 rounded-full bg-[var(--mg-success-bg)] px-2 py-1 text-[9px] font-black uppercase tracking-wide text-[var(--mg-success-text)]">En turno</span>
         ) : null}
       </div>
 
-      <div className={`mt-3 rounded-xl border p-3 ${m.shift ? 'border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]' : 'border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)]'}`}>
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <ShiftChip shift={m.shift} now={now} />
-          {m.shift ? (
-            <span className="text-[10px] font-bold text-[var(--mg-text-muted)]">{formatShiftDays(m.shift.days)}</span>
-          ) : (
-            <span className="text-[10px] font-bold text-[var(--mg-gold-text)]">
-              {m.role === 'cashier' ? 'No podrá abrir caja' : 'Horario no asignado'}
+      {isOwner ? (
+        <div className="mt-3 rounded-xl border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)]/50 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--mg-success-border)] bg-[var(--mg-bg-surface)] px-2 py-0.5 text-[10px] font-black text-[var(--mg-success-text)]">
+              <AppIcon name="reloj" size={11} /> Turno ilimitado
             </span>
-          )}
-        </div>
-        {m.shift ? (
+            <span className="text-[10px] font-bold text-[var(--mg-success-text)]">Todos los días · 24/7</span>
+          </div>
           <p className="mt-1.5 text-[11px] font-semibold text-[var(--mg-text-secondary)]">
-            {status.active
-              ? `Trabajando hasta las ${status.windowEnd ? status.windowEnd.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', hour12: false }) : m.shift.end}`
-              : status.nextStart
-                ? `Próximo turno: ${status.nextStart.toLocaleDateString('es-BO', { weekday: 'short', day: '2-digit', month: 'short' })} a las ${status.nextStart.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', hour12: false })}`
-                : 'Fuera de turno'}
+            Acceso sin restricción de horario como dueño.
           </p>
-        ) : null}
-        {openSession ? (
-          <p className="mt-1 text-[10px] font-black text-[var(--mg-success-text)]">
-            En caja · Entrada registrada: {formatAttendanceStamp(openSession.check_in_at || openSession.opened_at)}
-          </p>
-        ) : lastSession ? (
-          <p className="mt-1 text-[10px] font-semibold text-[var(--mg-text-muted)]">
-            Último registro · Entrada: {formatAttendanceStamp(lastSession.check_in_at || lastSession.opened_at)} · Salida: {formatAttendanceStamp(lastSession.check_out_at || lastSession.closed_at)}
-          </p>
-        ) : null}
-      </div>
+        </div>
+      ) : (
+        <div className={`mt-3 rounded-xl border p-3 ${m.shift ? 'border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]' : 'border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)]'}`}>
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <ShiftChip shift={m.shift} now={now} />
+            {m.shift ? (
+              <span className="text-[10px] font-bold text-[var(--mg-text-muted)]">{formatShiftDays(m.shift.days)}</span>
+            ) : (
+              <span className="text-[10px] font-bold text-[var(--mg-gold-text)]">
+                No podrá abrir caja
+              </span>
+            )}
+          </div>
+          {m.shift ? (
+            <p className="mt-1.5 text-[11px] font-semibold text-[var(--mg-text-secondary)]">
+              {status.active
+                ? `Trabajando hasta las ${status.windowEnd ? status.windowEnd.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', hour12: false }) : m.shift.end}`
+                : status.nextStart
+                  ? `Próximo turno: ${status.nextStart.toLocaleDateString('es-BO', { weekday: 'short', day: '2-digit', month: 'short' })} a las ${status.nextStart.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', hour12: false })}`
+                  : 'Fuera de turno'}
+            </p>
+          ) : null}
+          {openSession ? (
+            <p className="mt-1 text-[10px] font-black text-[var(--mg-success-text)]">
+              En caja · Entrada registrada: {formatAttendanceStamp(openSession.check_in_at || openSession.opened_at)}
+            </p>
+          ) : lastSession ? (
+            <p className="mt-1 text-[10px] font-semibold text-[var(--mg-text-muted)]">
+              Último registro · Entrada: {formatAttendanceStamp(lastSession.check_in_at || lastSession.opened_at)} · Salida: {formatAttendanceStamp(lastSession.check_out_at || lastSession.closed_at)}
+            </p>
+          ) : null}
+        </div>
+      )}
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        <ActionButton icon="reloj" label="Turno" tone="brand" onClick={onShift} disabled={busy} />
+        {!isOwner ? <ActionButton icon="reloj" label="Turno" tone="brand" onClick={onShift} disabled={busy} /> : null}
         <ActionButton icon="permisos" label="Permisos" onClick={onPerms} disabled={busy} />
         <ActionButton icon="editar" label="Nombre" onClick={onEdit} disabled={busy} />
         {!isCurrentUser ? (
@@ -530,7 +547,7 @@ export function TeamSection({
   const activeCount = members.filter((m) => m.status !== 'suspended').length;
   const cashiers = members.filter((m) => m.role === 'cashier' && m.status !== 'suspended');
   const cashiersWithoutShift = cashiers.filter((m) => !m.shift).length;
-  const activeShifts = members.filter((m) => m.status !== 'suspended' && getShiftStatus(m.shift, now).active).length;
+  const activeShifts = members.filter((m) => m.status !== 'suspended' && (m.role !== 'cashier' || getShiftStatus(m.shift, now).active)).length;
   const emailInvites = invites.filter((i) => i.email);
   const activeCodes = (joinCode ? 1 : 0) + (ownerCode ? 1 : 0) + emailInvites.length;
   const usagePct = Math.min(100, Math.round((members.length / maxMembers) * 100));
@@ -552,10 +569,11 @@ export function TeamSection({
     const okRole = roleFilter === 'all'
       || (roleFilter === 'owner' ? m.role !== 'cashier' : m.role === 'cashier');
     let okShift = true;
-    if (shiftFilter === 'none') okShift = !m.shift;
-    else if (shiftFilter === 'active') okShift = getShiftStatus(m.shift, now).active;
-    else if (shiftFilter === 'custom') okShift = Boolean(m.shift) && !SHIFT_LABELS.includes(m.shift.label);
-    else if (shiftFilter !== 'all') okShift = m.shift?.label === shiftFilter;
+    const isOwner = m.role !== 'cashier';
+    if (shiftFilter === 'none') okShift = !isOwner && !m.shift;
+    else if (shiftFilter === 'active') okShift = isOwner ? m.status !== 'suspended' : getShiftStatus(m.shift, now).active;
+    else if (shiftFilter === 'custom') okShift = !isOwner && Boolean(m.shift) && !SHIFT_LABELS.includes(m.shift.label);
+    else if (shiftFilter !== 'all') okShift = !isOwner && m.shift?.label === shiftFilter;
     return okSearch && okRole && okShift;
   });
 

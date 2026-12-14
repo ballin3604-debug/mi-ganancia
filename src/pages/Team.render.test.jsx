@@ -151,6 +151,9 @@ describe('Team (Cajeros solo PC y Cajeros en Móvil Google)', () => {
 
     expect(screen.getByText('¿Cuándo pueden entrar tus cajeros desde su móvil?')).toBeTruthy();
     expect(screen.getByText('María Móvil')).toBeTruthy();
+    expect(screen.getByText('Turno ilimitado')).toBeTruthy();
+    expect(screen.getByText('Todos los días · 24/7')).toBeTruthy();
+    expect(screen.queryByText('Horario no asignado')).toBeNull();
     expect(screen.getByText('pedro@gmail.com')).toBeTruthy();
     expect(screen.getByText('TIE123')).toBeTruthy();
 
