@@ -26,6 +26,7 @@ import {
   saveSalesCatalogSortLocal,
 } from '../utils/salesCatalogView';
 import { AppIcon } from '../components/icons';
+import PasswordInput from '../components/PasswordInput';
 import { TicketPreview } from '../components/settings/TicketPreview';
 import { ThemePicker } from '../components/settings/ThemePicker';
 import { SalesCatalogViewPicker } from '../components/settings/SalesCatalogViewPicker';
@@ -1170,14 +1171,14 @@ export default function Settings() {
               Tu inventario actual (productos, precios y stock por sucursal), sucursales y tu cuenta de dueño permanecen intactos.
             </div>
 
-            <input
-              type="password"
+            <PasswordInput
               value={resetPassword}
               onChange={(e) => setResetPassword(e.target.value)}
               placeholder="Contraseña de dueño o clave maestra"
               {...noRememberPasswordProps('settings-reset-entry')}
               autoFocus
               className="mg-input min-h-[44px] !rounded-xl text-sm font-bold"
+              iconSize={17}
             />
 
             {resetError ? (

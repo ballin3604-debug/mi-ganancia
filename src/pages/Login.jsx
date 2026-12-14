@@ -11,6 +11,7 @@ import {
 } from '../services/auth';
 import { supabase, isSupabaseConfigured, supabaseConfigError } from '../services/supabaseClient';
 import { AppIcon } from '../components/icons';
+import PasswordInput from '../components/PasswordInput';
 import { normalizeBolivianPhone, formatPhoneDisplay } from '../utils/phone';
 import { capturePendingJoinCode } from '../utils/mobileAccess';
 import { noRememberPasswordProps } from '../utils/noRememberPassword';
@@ -495,27 +496,21 @@ export default function Login({ onShowOnboarding } = {}) {
                   </button>
                 )}
               </div>
-              <div className="relative">
-                <input
-                  id="clave"
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={isRegister ? 'Mínimo 6 caracteres' : 'Tu contraseña'}
-                  {...noRememberPasswordProps('mg-auth-entry')}
-                  required
-                  minLength={isRegister ? 6 : undefined}
-                  className="h-[58px] w-full rounded-[15px] border border-[#d4dad6] bg-white px-4 pr-12 text-[16px] text-[#18201b] outline-none transition placeholder:text-[#a3aaa5] focus:border-[#168266] focus:ring-4 focus:ring-[#168266]/10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                  className="absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border-0 bg-transparent text-[#858b87] hover:bg-[#f3f6f4]"
-                >
-                  <AppIcon name={showPassword ? 'ocultar' : 'ver'} size={18} color="#707873" />
-                </button>
-              </div>
+              <PasswordInput
+                id="clave"
+                visible={showPassword}
+                onVisibleChange={setShowPassword}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={isRegister ? 'Mínimo 6 caracteres' : 'Tu contraseña'}
+                {...noRememberPasswordProps('mg-auth-entry')}
+                required
+                minLength={isRegister ? 6 : undefined}
+                className="h-[58px] w-full rounded-[15px] border border-[#d4dad6] bg-white px-4 pr-12 text-[16px] text-[#18201b] outline-none transition placeholder:text-[#a3aaa5] focus:border-[#168266] focus:ring-4 focus:ring-[#168266]/10"
+                buttonClassName="absolute right-2 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border-0 bg-transparent text-[#858b87] hover:bg-[#f3f6f4]"
+                iconSize={18}
+                iconColor="#707873"
+              />
               {isRegister && <p className="mt-2 text-[13px] text-[#858b87]">Usa 6 o más caracteres para proteger tu cuenta.</p>}
             </div>
           )}

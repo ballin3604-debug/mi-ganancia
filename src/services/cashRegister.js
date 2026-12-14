@@ -246,14 +246,12 @@ export async function syncLatestCashSessions(businessId) {
     const livePendingIds = await getLivePendingRecordIds();
     await db.transaction('rw', db.cash_sessions, async () => {
       const serverById = new Map(data.map((row) => [row.id, row]));
-      if (data.length > 0) {
-        const localRows = await db.cash_sessions.where('business_id').equals(businessId).toArray();
-        const staleOpenIds = localRows
-          .filter((row) => row.status === 'open' && !livePendingIds.has(row.id) && !serverById.has(row.id))
-          .map((row) => row.id);
-        if (staleOpenIds.length > 0) {
-          await db.cash_sessions.bulkDelete(staleOpenIds);
-        }
+      const localRows = await db.cash_sessions.where('business_id').equals(businessId).toArray();
+      const staleOpenIds = localRows
+        .filter((row) => row.status === 'open' && !livePendingIds.has(row.id) && !serverById.has(row.id))
+        .map((row) => row.id);
+      if (staleOpenIds.length > 0) {
+        await db.cash_sessions.bulkDelete(staleOpenIds);
       }
       const toPut = data.filter((row) => !livePendingIds.has(row.id));
       if (toPut.length > 0) {

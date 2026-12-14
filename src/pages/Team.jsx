@@ -7,6 +7,7 @@ import { useTerminal } from '../context/TerminalContext';
 import { usePlan } from '../hooks/usePlan';
 import PageHeader from '../components/ui/PageHeader';
 import { AppIcon } from '../components/icons';
+import PasswordInput from '../components/PasswordInput';
 import { TeamSection } from '../components/settings/TeamSection';
 import CashSessionPanel from '../components/CashSessionPanel';
 import {
@@ -79,6 +80,9 @@ export default function Team() {
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm());
+  const [showCashierPassword, setShowCashierPassword] = useState(false);
+  const [showOwnerPin, setShowOwnerPin] = useState(false);
+  const [showRevokePassword, setShowRevokePassword] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [ownerPinInput, setOwnerPinInput] = useState('');
@@ -115,7 +119,7 @@ export default function Team() {
   useEffect(() => {
     if (!businessId) return undefined;
     setLoading(true);
-    getLocalCashiers(businessId).then(setCashiers).catch(console.error).finally(() => setLoading(false));
+    getLocalCashiers(businessId, { fresh: true }).then(setCashiers).catch(console.error).finally(() => setLoading(false));
     return subscribeLocalCashiers(businessId, (rows) => { setCashiers(rows); setLoading(false); });
   }, [businessId]);
 
@@ -170,6 +174,7 @@ export default function Team() {
   function startCreate() {
     setEditingId(null);
     setForm(emptyForm());
+    setShowCashierPassword(false);
     setError('');
     setMessage('');
   }
@@ -189,6 +194,7 @@ export default function Team() {
       roleLabel: 'Dueño',
       username: 'dueno',
     });
+    setShowCashierPassword(false);
     setError('');
     setMessage('');
   }
@@ -203,6 +209,7 @@ export default function Team() {
       branchId: Array.isArray(cashier.branchIds) && cashier.branchIds[0] ? cashier.branchIds[0] : '',
       isOwner: cashier.isOwner === true,
     });
+    setShowCashierPassword(false);
     setError('');
     setMessage('');
   }
@@ -234,6 +241,7 @@ export default function Team() {
         setForm(emptyForm());
       }
       setEditingId(null);
+      setShowCashierPassword(false);
       if (editingId) setForm(emptyForm());
     } catch (err) {
       setError(err?.message || 'No se pudo guardar el cajero.');
@@ -325,6 +333,7 @@ export default function Team() {
       }));
       refreshSettings({ sector_config: nextSector, sectorConfig: nextSector });
       setOwnerPinInput('');
+      setShowOwnerPin(false);
       setPinMessage('Contraseña de dueño guardada. Protege el acceso al panel y la desautorización de esta PC.');
     } catch (err) {
       setPinError(err?.message || 'No se pudo guardar la contraseña.');
@@ -384,6 +393,7 @@ export default function Team() {
     if (!isAccountOwner) return;
     if (deviceAuthorized) {
       setRevokePassword('');
+      setShowRevokePassword(false);
       setRevokeError('');
       setRevokeModalOpen(true);
       return;
@@ -744,22 +754,25 @@ export default function Team() {
 
             <form onSubmit={handleSaveOwnerPin} autoComplete="off" className="flex flex-wrap items-end gap-3 border-t border-[var(--mg-separator)] pt-3.5">
               <div className="min-w-[220px] flex-1 max-w-sm">
-                <label className="block">
-                  <span className="mb-1 flex items-center gap-2 text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">
+                <div className="block">
+                  <label htmlFor="team-owner-pin-input" className="mb-1 flex items-center gap-2 text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">
                     Contraseña de dueño (PC autorizada)
                     <span className={`rounded-full px-2 py-0.5 text-[9px] font-black ${hasOwnerPin ? 'bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]' : 'bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]'}`}>
                       {hasOwnerPin ? 'Configurada' : 'Sin configurar'}
                     </span>
-                  </span>
-                  <input
-                    type="password"
+                  </label>
+                  <PasswordInput
+                    id="team-owner-pin-input"
+                    visible={showOwnerPin}
+                    onVisibleChange={setShowOwnerPin}
                     value={ownerPinInput}
                     onChange={(e) => setOwnerPinInput(e.target.value)}
                     placeholder={hasOwnerPin ? 'Nueva contraseña (4+ caracteres)' : 'Crea tu contraseña (4+ caracteres)'}
                     className="mg-input min-h-[40px] !rounded-xl text-xs font-bold"
+                    iconSize={16}
                     {...noRememberPasswordProps('team-owner-entry')}
                   />
-                </label>
+                </div>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button type="submit" disabled={pinSaving} className="min-h-[40px] rounded-xl border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] px-3.5 text-xs font-black text-[var(--mg-brand-text)] disabled:opacity-50">
@@ -881,10 +894,20 @@ export default function Team() {
                   <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Usuario</span>
                   <input value={form.username} onChange={(e) => setForm((p) => ({ ...p, username: e.target.value }))} className="mg-input min-h-[42px] !rounded-xl text-sm font-bold" placeholder="ej. ana.caja" autoComplete="off" />
                 </label>
-                <label className="block">
-                  <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">{editingId ? 'Nueva contraseña (opcional)' : 'Contraseña'}</span>
-                  <input type="password" value={form.password} onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))} className="mg-input min-h-[42px] !rounded-xl text-sm font-bold" placeholder={editingId ? 'Dejar vacío para no cambiar' : 'Mínimo 4 caracteres'} {...noRememberPasswordProps('team-cashier-entry')} />
-                </label>
+                <div className="block">
+                  <label htmlFor="team-cashier-password-input" className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">{editingId ? 'Nueva contraseña (opcional)' : 'Contraseña'}</label>
+                  <PasswordInput
+                    id="team-cashier-password-input"
+                    visible={showCashierPassword}
+                    onVisibleChange={setShowCashierPassword}
+                    value={form.password}
+                    onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
+                    className="mg-input min-h-[42px] !rounded-xl text-sm font-bold"
+                    placeholder={editingId ? 'Dejar vacío para no cambiar' : 'Mínimo 4 caracteres'}
+                    iconSize={17}
+                    {...noRememberPasswordProps('team-cashier-entry')}
+                  />
+                </div>
                 {branches.length > 0 ? (
                   <label className="block">
                     <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Sucursal (opcional)</span>
@@ -1029,14 +1052,16 @@ export default function Team() {
                 ✕
               </button>
             </div>
-            <input
-              type="password"
+            <PasswordInput
+              visible={showRevokePassword}
+              onVisibleChange={setShowRevokePassword}
               value={revokePassword}
               onChange={(e) => setRevokePassword(e.target.value)}
               placeholder="Contraseña de dueño"
               {...noRememberPasswordProps('team-revoke-entry')}
               autoFocus
               className="mg-input min-h-[42px] !rounded-xl text-sm font-bold"
+              iconSize={17}
             />
             {revokeError ? <p role="alert" className="text-xs font-bold text-[var(--mg-danger)]">{revokeError}</p> : null}
             <div className="flex gap-2">

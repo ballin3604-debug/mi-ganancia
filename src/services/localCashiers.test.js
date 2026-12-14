@@ -73,4 +73,21 @@ describe('localCashiers', () => {
     expect(await verifyLocalSecret('4321', password_hash, password_salt)).toBe(true);
     expect(await verifyLocalSecret('0000', password_hash, password_salt)).toBe(false);
   });
+
+  it('tolera espacios accidentales al inicio o final de la contraseña del cajero', async () => {
+    const businessId = generateUUID();
+    const userId = generateUUID();
+
+    const created = await createLocalCashier(businessId, {
+      displayName: 'Jannet Cadima',
+      username: 'jannet',
+      password: ' 5678 ',
+    }, userId);
+
+    const authedExact = await authenticateLocalCashierById(businessId, created.id, '5678');
+    expect(authedExact.id).toBe(created.id);
+
+    const authedPadded = await authenticateLocalCashierById(businessId, created.id, ' 5678 ');
+    expect(authedPadded.id).toBe(created.id);
+  });
 });

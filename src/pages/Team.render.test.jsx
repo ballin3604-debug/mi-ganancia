@@ -221,4 +221,23 @@ describe('Team (Cajeros solo PC y Cajeros en Móvil Google)', () => {
     expect(screen.queryByRole('button', { name: 'Quitar autorización de esta PC' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Autorizar PC y abrir Acceso de Cajeros' })).toBeNull();
   });
+
+  it('permite mostrar y ocultar contraseñas con el ojito en dueño y nuevo cajero', () => {
+    renderTeam();
+
+    const ownerInput = screen.getByPlaceholderText('Crea tu contraseña (4+ caracteres)');
+    const cashierInput = screen.getByPlaceholderText('Mínimo 4 caracteres');
+    expect(ownerInput.type).toBe('password');
+    expect(cashierInput.type).toBe('password');
+
+    const toggles = screen.getAllByRole('button', { name: 'Mostrar contraseña' });
+    expect(toggles.length).toBeGreaterThanOrEqual(2);
+
+    fireEvent.click(toggles[0]);
+    expect(ownerInput.type).toBe('text');
+    expect(cashierInput.type).toBe('password');
+
+    fireEvent.click(toggles[1]);
+    expect(cashierInput.type).toBe('text');
+  });
 });

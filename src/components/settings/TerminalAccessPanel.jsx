@@ -16,6 +16,7 @@ import {
 } from '../../services/terminalSession';
 import { noRememberPasswordProps } from '../../utils/noRememberPassword';
 import { AppIcon } from '../icons';
+import PasswordInput from '../PasswordInput';
 
 export function TerminalAccessPanel() {
   const navigate = useNavigate();
@@ -33,6 +34,7 @@ export function TerminalAccessPanel() {
 
   const [modal, setModal] = useState(null);
   const [secret, setSecret] = useState('');
+  const [showSecret, setShowSecret] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,6 +43,7 @@ export function TerminalAccessPanel() {
 
   function openModal(kind) {
     setSecret('');
+    setShowSecret(false);
     setError('');
     setModal(kind);
   }
@@ -49,6 +52,7 @@ export function TerminalAccessPanel() {
     if (busy) return;
     setModal(null);
     setSecret('');
+    setShowSecret(false);
     setError('');
   }
 
@@ -226,14 +230,16 @@ export function TerminalAccessPanel() {
               </button>
             </div>
 
-            <input
-              type="password"
+            <PasswordInput
+              visible={showSecret}
+              onVisibleChange={setShowSecret}
               value={secret}
               onChange={(e) => setSecret(e.target.value)}
               placeholder={hasOwnerPin ? 'Contraseña de dueño' : modal === 'revoke' ? 'Clave maestra o contraseña de dueño' : 'Contraseña de dueño (4+ caracteres)'}
               {...noRememberPasswordProps('settings-terminal-access')}
               autoFocus
               className="mg-input min-h-[44px] !rounded-xl text-sm font-bold"
+              iconSize={17}
             />
 
             {error ? <p role="alert" className="text-xs font-bold text-[var(--mg-danger)]">{error}</p> : null}

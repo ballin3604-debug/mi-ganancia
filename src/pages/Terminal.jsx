@@ -5,12 +5,14 @@ import { useBusiness } from '../context/BusinessContext';
 import { useBranches } from '../context/BranchContext';
 import { useTerminal } from '../context/TerminalContext';
 import { AppIcon } from '../components/icons';
+import PasswordInput from '../components/PasswordInput';
 import {
   authenticateLocalCashierById,
+  getLocalCashiers,
   recordLocalCashierLogin,
   subscribeLocalCashiers,
 } from '../services/localCashiers';
-import { getCashSessions, openCashSession } from '../services/cashRegister';
+import { getCashSessions, openCashSession, subscribeCashSessions } from '../services/cashRegister';
 import {
   DEFAULT_TERMINAL_OPENING_CASH,
   getOrCreateTerminalDeviceId,
@@ -31,22 +33,6 @@ function firstWord(name) {
   return cleaned ? cleaned.split(' ')[0] : 'Cajero';
 }
 
-function EyeIcon({ visible }) {
-  if (visible) {
-    return (
-      <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M3 3l18 18M10.58 10.58a2 2 0 002.83 2.83M9.88 4.24A9.77 9.77 0 0112 4c4.48 0 8.27 2.94 9.54 7a9.77 9.77 0 01-1.92 3.36M6.61 6.61A9.8 9.8 0 002.46 11c1.27 4.06 5.06 7 9.54 7 1.6 0 3.12-.38 4.46-1.05" />
-      </svg>
-    );
-  }
-  return (
-    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M2.46 12C3.73 7.94 7.52 5 12 5s8.27 2.94 9.54 7c-1.27 4.06-5.06 7-9.54 7s-8.27-2.94-9.54-7z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  );
-}
-
 function ProfileAvatar({ name, index }) {
   const tone = AVATAR_TONES[index % AVATAR_TONES.length];
   return (
@@ -61,7 +47,7 @@ export default function Terminal() {
   const { businessId, user, sellerName, accountRole, role, admin, isLocalCashier } = useAuth();
   const isAccountOwner = !isLocalCashier && ((accountRole ? accountRole === 'owner' : role !== 'cashier') || !!admin);
   const { business, settings } = useBusiness();
-  const { branches, activeBranchId, selectBranch } = useBranches();
+  const { branches, activeBranchId, selectBranch, loading: branchesLoading } = useBranches();
   const {
     desktopAllowed,
     isDeviceAuthorizedFor,
@@ -73,6 +59,7 @@ export default function Terminal() {
   } = useTerminal();
 
   const [cashiers, setCashiers] = useState([]);
+  const [cashSessions, setCashSessions] = useState([]);
   const [selectedCashierId, setSelectedCashierId] = useState(null);
   const [selectedBranchId, setSelectedBranchId] = useState('');
   const [password, setPassword] = useState('');
@@ -84,6 +71,7 @@ export default function Terminal() {
   const [ownerModalAction, setOwnerModalAction] = useState(null);
   const [ownerTargetPath, setOwnerTargetPath] = useState('/');
   const [ownerPassword, setOwnerPassword] = useState('');
+  const [showOwnerPassword, setShowOwnerPassword] = useState(false);
   const [ownerError, setOwnerError] = useState('');
   const [ownerChecking, setOwnerChecking] = useState(false);
 
@@ -99,9 +87,28 @@ export default function Terminal() {
 
   useEffect(() => {
     if (!businessId) return undefined;
-    return subscribeLocalCashiers(businessId, (rows) => {
-      setCashiers(rows);
+    let alive = true;
+    const unsubCashiers = subscribeLocalCashiers(businessId, (rows) => {
+      if (alive) setCashiers(rows);
     });
+    if (typeof getLocalCashiers === 'function') {
+      getLocalCashiers(businessId, { fresh: true })
+        .then((rows) => { if (alive && Array.isArray(rows)) setCashiers(rows); })
+        .catch(() => {});
+    }
+    const unsubSessions = typeof subscribeCashSessions === 'function'
+      ? subscribeCashSessions(businessId, (rows) => {
+        if (alive) setCashSessions(Array.isArray(rows) ? rows : []);
+      })
+      : () => {};
+    getCashSessions(businessId, { fresh: true })
+      .then((rows) => { if (alive && Array.isArray(rows)) setCashSessions(rows); })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      unsubCashiers();
+      unsubSessions();
+    };
   }, [businessId]);
 
   const activeCashiers = useMemo(() => cashiers.filter((c) => c.active), [cashiers]);
@@ -155,6 +162,34 @@ export default function Terminal() {
   const terminalOpeningCash = Number.isFinite(rawOpening) && rawOpening >= 0
     ? rawOpening
     : DEFAULT_TERMINAL_OPENING_CASH;
+
+  const openSessionsByCashierId = useMemo(() => {
+    const map = new Map();
+    for (const session of cashSessions) {
+      if (session?.status === 'open' && session.local_cashier_id) {
+        map.set(session.local_cashier_id, session);
+      }
+    }
+    return map;
+  }, [cashSessions]);
+
+  const effectiveTargetBranchId = selectedBranchId || availableBranchesForCashier[0]?.id || activeBranchId || branches[0]?.id || '';
+  const openSessionInTargetBranch = useMemo(
+    () => cashSessions.find((session) => session?.status === 'open' && session.branch_id === effectiveTargetBranchId) || null,
+    [cashSessions, effectiveTargetBranchId]
+  );
+  const selectedCashierHasOpenSession = !!(
+    selectedCashier
+    && openSessionInTargetBranch
+    && openSessionInTargetBranch.local_cashier_id === selectedCashier.id
+  );
+  const otherCashierOpenSession = !!(
+    selectedCashier
+    && openSessionInTargetBranch
+    && openSessionInTargetBranch.local_cashier_id !== selectedCashier.id
+  )
+    ? openSessionInTargetBranch
+    : null;
 
   function handleSelectCashier(cashierId) {
     setSelectedCashierId(cashierId);
@@ -242,6 +277,7 @@ export default function Terminal() {
     setOwnerModalAction('enterOwner');
     setOwnerTargetPath(targetPath);
     setOwnerPassword('');
+    setShowOwnerPassword(false);
     setOwnerError('');
   }
 
@@ -343,6 +379,7 @@ export default function Terminal() {
                 {activeCashiers.map((cashier, idx) => {
                   const selected = selectedCashier?.id === cashier.id;
                   const subtitle = cashier.roleLabel ? ` (${cashier.roleLabel})` : '';
+                  const hasOpen = openSessionsByCashierId.has(cashier.id);
                   return (
                     <button
                       key={cashier.id}
@@ -359,6 +396,11 @@ export default function Terminal() {
                       <span className="min-w-0 flex-1 truncate text-[15px] font-bold">
                         {cashier.displayName}{subtitle}
                       </span>
+                      {hasOpen ? (
+                        <span className="shrink-0 rounded-full border border-[#1b7a58]/30 bg-[#e2f3ea] px-2 py-0.5 text-[10px] font-black text-[#125a41]">
+                          En caja
+                        </span>
+                      ) : null}
                     </button>
                   );
                 })}
@@ -435,30 +477,36 @@ export default function Terminal() {
                   </label>
                 ) : null}
 
-                <div className="relative">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Contraseña"
-                    {...noRememberPasswordProps('terminal-cashier-entry')}
-                    autoFocus
-                    className="h-[52px] w-full rounded-xl border border-[#c8d3cc] bg-white pl-4 pr-12 text-[15px] font-medium text-[#14261f] placeholder:text-[#8fa097] focus:border-[#113f32] focus:outline-none focus:ring-2 focus:ring-[#113f32]/15"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-lg text-[#6a7d74] hover:bg-[#f0f5f2] hover:text-[#113f32]"
-                  >
-                    <EyeIcon visible={showPassword} />
-                  </button>
-                </div>
+                <PasswordInput
+                  visible={showPassword}
+                  onVisibleChange={setShowPassword}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Contraseña"
+                  {...noRememberPasswordProps('terminal-cashier-entry')}
+                  autoFocus
+                  className="h-[52px] w-full rounded-xl border border-[#c8d3cc] bg-white pl-4 pr-12 text-[15px] font-medium text-[#14261f] placeholder:text-[#8fa097] focus:border-[#113f32] focus:outline-none focus:ring-2 focus:ring-[#113f32]/15"
+                  buttonClassName="absolute right-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg border-0 bg-transparent text-[#6a7d74] hover:bg-[#f0f5f2] hover:text-[#113f32]"
+                  iconSize={19}
+                />
 
-                <p className="flex items-center gap-1.5 text-xs font-medium text-[#587065]">
-                  <AppIcon name="caja" size={14} color="#17664f" />
-                  Al ingresar se registra tu entrada y entras a Ventas con caja de {formatBs(terminalOpeningCash)}. Tu salida se registra al cerrar caja.
-                </p>
+                {otherCashierOpenSession ? (
+                  <div className="rounded-xl border border-[#e7c589] bg-[#fff8eb] px-3.5 py-2.5 text-xs font-semibold text-[#7a4b00]">
+                    <p className="font-bold">
+                      Caja abierta por {otherCashierOpenSession.cashier_name || 'otro cajero'}.
+                    </p>
+                    <p className="mt-0.5 text-[11px]">
+                      Debe cerrar su caja antes de iniciar otro turno en esta sucursal.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-[#587065]">
+                    <AppIcon name="caja" size={14} color="#17664f" />
+                    {selectedCashierHasOpenSession
+                      ? 'Tienes una caja abierta en esta sucursal. Ingresa tu contraseña para continuar tu turno.'
+                      : `Al ingresar se registra tu entrada y entras a Ventas con caja de ${formatBs(terminalOpeningCash)}. Tu salida se registra al cerrar caja.`}
+                  </p>
+                )}
 
                 {error ? (
                   <p role="alert" className="rounded-xl border border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] px-3.5 py-2.5 text-xs font-bold text-[var(--mg-danger)]">
@@ -469,10 +517,10 @@ export default function Terminal() {
                 <div className="space-y-2.5 pt-1">
                   <button
                     type="submit"
-                    disabled={loading}
+                    disabled={loading || branchesLoading}
                     className="flex min-h-[50px] w-full items-center justify-center rounded-full bg-[#113f32] px-5 text-[15px] font-bold text-white transition hover:bg-[#0c352a] active:scale-[0.99] disabled:opacity-60"
                   >
-                    {loading ? 'Ingresando…' : 'Ingresar al sistema'}
+                    {loading ? 'Ingresando…' : branchesLoading ? 'Cargando sucursales…' : 'Ingresar al sistema'}
                   </button>
                   <button
                     type="button"
@@ -535,14 +583,17 @@ export default function Terminal() {
               </button>
             </div>
 
-            <input
-              type="password"
+            <PasswordInput
+              visible={showOwnerPassword}
+              onVisibleChange={setShowOwnerPassword}
               value={ownerPassword}
               onChange={(e) => setOwnerPassword(e.target.value)}
               placeholder="Contraseña de dueño"
               {...noRememberPasswordProps('terminal-owner-entry')}
               autoFocus
-              className="h-11 w-full rounded-xl border border-[#c8d3cc] px-3.5 text-sm font-bold text-[#14261f] focus:border-[#113f32] focus:outline-none"
+              className="h-11 w-full rounded-xl border border-[#c8d3cc] bg-white pl-3.5 text-sm font-bold text-[#14261f] focus:border-[#113f32] focus:outline-none"
+              buttonClassName="absolute right-2 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg border-0 bg-transparent text-[#6a7d74] hover:bg-[#f0f5f2] hover:text-[#113f32]"
+              iconSize={17}
             />
 
             {ownerError ? (

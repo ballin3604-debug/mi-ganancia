@@ -1,5 +1,7 @@
 import { db, generateUUID } from './localDb';
-import { buildOutboxOp, refreshOutboxState } from './syncEngine';
+import { supabase, isSupabaseConfigured } from './supabaseClient';
+import { buildOutboxOp, getLivePendingRecordIds, refreshOutboxState } from './syncEngine';
+import { withTimeout } from '../utils/withTimeout';
 
 const PBKDF2_ITERATIONS = 100000;
 const HASH_BYTES = 32;
@@ -46,7 +48,7 @@ function validateUsername(username) {
 }
 
 function validatePassword(password) {
-  const value = String(password || '');
+  const value = String(password ?? '').trim();
   if (value.length < 4) throw new Error('La contraseña debe tener al menos 4 caracteres.');
   if (value.length > 64) throw new Error('La contraseña es demasiado larga.');
   return value;
@@ -75,7 +77,15 @@ export async function verifyLocalSecret(secret, hash, saltBase64) {
 }
 
 export async function verifyLocalCashierPassword(cashier, password) {
-  return verifyLocalSecret(password, cashier?.password_hash, cashier?.password_salt);
+  const raw = String(password ?? '');
+  if (await verifyLocalSecret(raw, cashier?.password_hash, cashier?.password_salt)) {
+    return true;
+  }
+  const trimmed = raw.trim();
+  if (trimmed && trimmed !== raw) {
+    return verifyLocalSecret(trimmed, cashier?.password_hash, cashier?.password_salt);
+  }
+  return false;
 }
 
 function mapLocalCashier(row) {
@@ -104,8 +114,47 @@ async function notifyLocalCashiers(businessId) {
   window.dispatchEvent(new CustomEvent('tuganancia-local-cashiers-changed', { detail: { businessId } }));
 }
 
-export async function getLocalCashiers(businessId) {
+export async function syncLocalCashiers(businessId) {
   if (!businessId) return [];
+  if (!isSupabaseConfigured || !supabase) return getLocalCashiers(businessId);
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return getLocalCashiers(businessId);
+  try {
+    const { data, error } = await withTimeout(
+      supabase
+        .from('local_cashiers')
+        .select('*')
+        .eq('business_id', businessId),
+      4000,
+      'local cashiers sync timeout',
+    );
+    if (error || !Array.isArray(data)) return getLocalCashiers(businessId);
+    const livePendingIds = await getLivePendingRecordIds();
+    await db.transaction('rw', db.local_cashiers, async () => {
+      const serverById = new Map(data.map((row) => [row.id, row]));
+      const localRows = await db.local_cashiers.where('business_id').equals(businessId).toArray();
+      const staleIds = localRows
+        .filter((row) => !livePendingIds.has(row.id) && !serverById.has(row.id))
+        .map((row) => row.id);
+      if (staleIds.length > 0) {
+        await db.local_cashiers.bulkDelete(staleIds);
+      }
+      const toPut = data.filter((row) => !livePendingIds.has(row.id));
+      if (toPut.length > 0) {
+        await db.local_cashiers.bulkPut(toPut);
+      }
+    });
+    notifyLocalCashiers(businessId);
+  } catch {
+    return getLocalCashiers(businessId);
+  }
+  return getLocalCashiers(businessId);
+}
+
+export async function getLocalCashiers(businessId, options = {}) {
+  if (!businessId) return [];
+  if (options?.fresh) {
+    return syncLocalCashiers(businessId);
+  }
   const rows = await db.local_cashiers.where('business_id').equals(businessId).toArray();
   return rows
     .map(mapLocalCashier)
@@ -246,13 +295,28 @@ async function verifyMatchedLocalCashier(found, password, notFoundMessage) {
 
 export async function authenticateLocalCashier(businessId, username, password) {
   const usernameNormalized = normalizeUsername(username);
-  const cashiers = await db.local_cashiers.where('business_id').equals(businessId).toArray();
-  const found = cashiers.find((c) => c.username_normalized === usernameNormalized);
+  let cashiers = await db.local_cashiers.where('business_id').equals(businessId).toArray();
+  let found = cashiers.find((c) => c.username_normalized === usernameNormalized);
+  if (found && found.active !== false && await verifyLocalCashierPassword(found, password)) {
+    return mapLocalCashier(found);
+  }
+  if (isSupabaseConfigured && supabase && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+    await syncLocalCashiers(businessId);
+    cashiers = await db.local_cashiers.where('business_id').equals(businessId).toArray();
+    found = cashiers.find((c) => c.username_normalized === usernameNormalized);
+  }
   return verifyMatchedLocalCashier(found, password, 'Usuario o contraseña incorrectos.');
 }
 
 export async function authenticateLocalCashierById(businessId, cashierId, password) {
-  const found = await db.local_cashiers.get(cashierId);
+  let found = await db.local_cashiers.get(cashierId);
+  if (found && found.business_id === businessId && found.active !== false && await verifyLocalCashierPassword(found, password)) {
+    return mapLocalCashier(found);
+  }
+  if (isSupabaseConfigured && supabase && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+    await syncLocalCashiers(businessId);
+    found = await db.local_cashiers.get(cashierId);
+  }
   if (!found || found.business_id !== businessId) {
     throw new Error('Cajero no encontrado.');
   }

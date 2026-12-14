@@ -63,6 +63,7 @@ vi.mock('../services/auth', () => ({
 }));
 
 vi.mock('../services/localCashiers', () => ({
+  getLocalCashiers: vi.fn(async () => state.cashiers),
   subscribeLocalCashiers: vi.fn((businessId, cb) => {
     cb(state.cashiers);
     return () => {};
@@ -74,6 +75,10 @@ vi.mock('../services/localCashiers', () => ({
 
 vi.mock('../services/cashRegister', () => ({
   getCashSessions: vi.fn(async () => state.sessions),
+  subscribeCashSessions: vi.fn((businessId, cb) => {
+    cb(state.sessions);
+    return () => {};
+  }),
   openCashSession: vi.fn(async (businessId, userId, userName, data) => ({
     id: 'cs-auto-200',
     branch_id: data.branchId,
@@ -201,6 +206,11 @@ describe('Terminal (Paso 2: Acceso de Cajeros)', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'Contraseña de dueño' });
     const input = within(dialog).getByPlaceholderText('Contraseña de dueño');
+    expect(input.type).toBe('password');
+    fireEvent.click(within(dialog).getByLabelText('Mostrar contraseña'));
+    expect(input.type).toBe('text');
+    fireEvent.click(within(dialog).getByLabelText('Ocultar contraseña'));
+    expect(input.type).toBe('password');
     expect(input.getAttribute('autocomplete')).toBe('one-time-code');
     expect(input.getAttribute('data-lpignore')).toBe('true');
     fireEvent.change(input, { target: { value: 'mala' } });
