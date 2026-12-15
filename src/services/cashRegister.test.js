@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, generateUUID } from './localDb';
 import {
   calculateCashMovements,
+  closeCashSessionWithoutArqueo,
   createCashArqueo,
   ensureMobileCashierSession,
   getArqueoSalesBreakdown,
+  getCashArqueos,
   getSalePaymentBreakdown,
   openCashSession,
 } from './cashRegister';
@@ -366,5 +368,68 @@ describe('cash register arqueos', () => {
     expect(result.totalQr).toBe(92.5);
     expect(result.totalAmount).toBe(210);
     expect(result.counts).toEqual({ all: 3, cash: 2, qr: 2, mixto: 1, other: 0 });
+  });
+
+  it('rechaza crear un arqueo sin ventas en el turno y permite cerrar la sesión sin arqueo', async () => {
+    const businessId = generateUUID();
+    const userId = generateUUID();
+    const branchId = generateUUID();
+    const cashierId = generateUUID();
+
+    await expect(createCashArqueo(businessId, userId, 'Dueño', {
+      branchId,
+      periodStart: '2026-12-15T00:00:00.000Z',
+      openingCash: 0,
+      cashSales: 0,
+      qrSales: 0,
+      expectedCash: 0,
+      countedCash: 0,
+      salesCount: 0,
+    })).rejects.toThrow('debe haber al menos una venta');
+
+    const session = await openCashSession(businessId, userId, 'Dueño', {
+      branchId,
+      cashierId,
+      cashierName: 'Cajera Sin Ventas',
+      openingCash: 0,
+    });
+
+    const closed = await closeCashSessionWithoutArqueo(businessId, userId, 'Dueño', session.id);
+    expect(closed.closedWithoutArqueo).toBe(true);
+    const updatedSession = await db.cash_sessions.get(session.id);
+    expect(updatedSession.status).toBe('closed');
+    expect(updatedSession.closed_arqueo_id).toBeNull();
+    expect(await db.cash_arqueos.where('business_id').equals(businessId).count()).toBe(0);
+  });
+
+  it('filtra arqueos 0/0 en getCashArqueos aunque existan en caché local', async () => {
+    const businessId = generateUUID();
+    const branchId = generateUUID();
+    await db.cash_arqueos.bulkAdd([
+      {
+        id: generateUUID(),
+        business_id: businessId,
+        branch_id: branchId,
+        closed_at: '2026-12-15T01:00:00.000Z',
+        cash_sales: 0,
+        qr_sales: 0,
+        expected_cash: 0,
+        counted_cash: 0,
+      },
+      {
+        id: generateUUID(),
+        business_id: businessId,
+        branch_id: branchId,
+        closed_at: '2026-12-15T02:00:00.000Z',
+        cash_sales: 150,
+        qr_sales: 50,
+        expected_cash: 150,
+        counted_cash: 150,
+      },
+    ]);
+
+    const arqueos = await getCashArqueos(businessId);
+    expect(arqueos).toHaveLength(1);
+    expect(arqueos[0].expected_cash).toBe(150);
   });
 });

@@ -4,7 +4,6 @@ import '@testing-library/jest-dom/vitest';
 import { DashboardHeader } from './DashboardHeader';
 import { MagicMetricCards } from './MagicMetricCards';
 import OrderChangesCard from '../OrderChangesCard';
-import { TopProductsCard } from './TopProductsCard';
 import { DashboardCharts } from './DashboardCharts';
 
 const exportMock = vi.fn();
@@ -168,7 +167,7 @@ describe('Rediseño del Inicio', () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
-  it('renderiza TopProductsCard sin duplicar unidades y DashboardCharts limpio con resumen de pico', () => {
+  it('integra el desglose de productos sin duplicar unidades y muestra el resumen de pico', () => {
     const slots = Array.from({ length: 48 }, (_, i) => ({
       slot: i,
       label: `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 === 0 ? '00' : '30'}`,
@@ -176,31 +175,27 @@ describe('Rediseño del Inicio', () => {
     }));
 
     render(
-      <div className="grid grid-cols-1 lg:grid-cols-3">
-        <TopProductsCard
-          data={[
-            { label: 'COCA COLA MINI', value: 4, revenue: 16 },
-            { label: 'AMERICANA', value: 3, revenue: 120 },
-          ]}
-        />
-        <DashboardCharts
-          categorySalesChartData={[
-            { label: 'Platos', value: 317, color: '#0F9675' },
-            { label: 'Bebidas', value: 18, color: '#1E523C' },
-          ]}
-          hourlyTrendData={slots}
-        />
-      </div>
+      <DashboardCharts
+        categorySalesChartData={[
+          { label: 'Platos', value: 317, color: '#0F9675' },
+          { label: 'Bebidas', value: 18, color: '#1E523C' },
+        ]}
+        allSoldProducts={[
+          { label: 'COCA COLA MINI', value: 4, revenue: 16 },
+          { label: 'AMERICANA', value: 3, revenue: 120 },
+        ]}
+        hourlyTrendData={slots}
+      />
     );
 
-    expect(screen.getByText('Productos más vendidos')).toBeInTheDocument();
-    expect(screen.getByText('Top 5')).toBeInTheDocument();
+    expect(screen.getByText('Desglose de productos')).toBeInTheDocument();
+    expect(screen.queryByText('Top 5')).not.toBeInTheDocument();
     expect(screen.getByText('COCA COLA MINI')).toBeInTheDocument();
     expect(screen.getByText('4 ud.')).toBeInTheDocument();
     expect(screen.getByText('Bs 16.00')).toBeInTheDocument();
     expect(screen.queryByText(/4 ud\.\s*·/)).not.toBeInTheDocument();
 
-    expect(screen.getByText('Ventas por categoría')).toBeInTheDocument();
+    expect(screen.getAllByText('Ventas por subcategoría')).toHaveLength(2);
     expect(screen.getByText('Bs 335')).toBeInTheDocument();
     expect(screen.queryByText('100% Total')).not.toBeInTheDocument();
     expect(screen.getByText('Platos')).toBeInTheDocument();
@@ -250,7 +245,6 @@ describe('Rediseño del Inicio', () => {
           selectedDate="2026-11-25"
           onNavigate={onNavigate}
         />
-        <TopProductsCard data={[]} isToday={false} />
         <DashboardCharts categorySalesChartData={[]} hourlyTrendData={[]} isToday={false} />
       </>
     );
@@ -266,11 +260,11 @@ describe('Rediseño del Inicio', () => {
     expect(onNavigate).toHaveBeenCalledWith(expect.stringContaining('start=2026-11-25&end=2026-11-25'));
 
     expect(screen.getByText('No hay productos vendidos en esta fecha.')).toBeInTheDocument();
-    expect(screen.getByText('Sin datos de categorías en esta fecha.')).toBeInTheDocument();
+    expect(screen.getByText('Sin datos de subcategorías en esta fecha.')).toBeInTheDocument();
     expect(screen.getByText('No hay ventas en esta fecha para mostrar la curva.')).toBeInTheDocument();
   });
 
-  it('muestra ventas por categorías con sus subcategorías y permite alternar a vista Subcategorías', () => {
+  it('muestra las subcategorías con sus porcentajes y filtra los productos al elegir una', async () => {
     render(
       <DashboardCharts
         categorySalesChartData={[
@@ -290,30 +284,37 @@ describe('Rediseño del Inicio', () => {
             subcategories: [],
           },
         ]}
+        allSoldProducts={[
+          { label: 'Hamburguesa clásica', value: 2, revenue: 600 },
+          { label: 'Alitas BBQ', value: 1, revenue: 300 },
+          { label: 'Coca Cola', value: 1, revenue: 100 },
+        ]}
+        productsBySubcategory={{
+          'Platos::Hamburguesas': [
+            { label: 'Hamburguesa clásica', value: 2, revenue: 600 },
+          ],
+          'Platos::Alitas': [
+            { label: 'Alitas BBQ', value: 1, revenue: 300 },
+          ],
+        }}
         hourlyTrendData={[]}
       />
     );
 
-    expect(screen.getByText('Ventas por categoría')).toBeInTheDocument();
+    expect(screen.getAllByText('Ventas por subcategoría')).toHaveLength(2);
     expect(screen.getByText('Bs 1,000')).toBeInTheDocument();
-    expect(screen.getByText('Platos')).toBeInTheDocument();
-    expect(screen.getByText('90.0%')).toBeInTheDocument();
     expect(screen.getByText('Hamburguesas')).toBeInTheDocument();
     expect(screen.getByText('60.0%')).toBeInTheDocument();
-    expect(screen.getByText('Bs 600.00')).toBeInTheDocument();
+    expect(screen.getAllByText('Bs 600.00').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Alitas')).toBeInTheDocument();
     expect(screen.getByText('30.0%')).toBeInTheDocument();
-    expect(screen.getByText('Bs 300.00')).toBeInTheDocument();
+    expect(screen.getAllByText('Bs 300.00').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Bebidas')).toBeInTheDocument();
+    expect(screen.getByText('Coca Cola')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ocultar subcategorías de Platos' }));
-    expect(screen.queryByText('Hamburguesas')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Subcategorías' }));
-    expect(screen.getByText('Hamburguesas')).toBeInTheDocument();
-    expect(screen.getByText('Alitas')).toBeInTheDocument();
-    expect(screen.getAllByText('Platos')).toHaveLength(2);
-    expect(screen.getByText('Bebidas')).toBeInTheDocument();
-    expect(screen.getByText('Bs 1,000')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Hamburguesas/i }));
+    expect(screen.getByText('Hamburguesa clásica')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Alitas BBQ')).not.toBeInTheDocument());
+    expect(screen.queryByText('Coca Cola')).not.toBeInTheDocument();
   });
 });

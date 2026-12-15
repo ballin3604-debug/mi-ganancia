@@ -5,15 +5,18 @@ import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext';
 import { subscribeToSales, subscribeToSaleChanges, getSaleItems, getSaleNumber, syncSalesForDate } from '../services/sales';
 import { toLocalISODate } from '../utils/dateRanges';
+import { belongsToOperationalDay, getExtraSyncDatesForOperationalDay } from '../utils/operationalDay';
 import { isSaleOwnedByActor } from '../utils/saleWindow';
 import { getProducts, subscribeToProducts, subscribeToReplenishments } from '../services/products';
 import { subscribeToExpenses, snoozeExpenseAlert, dismissExpenseAlert } from '../services/expenses';
+import { getCashSessions, subscribeCashArqueos, subscribeCashSessions } from '../services/cashRegister';
+import { subscribeCajaChica } from '../services/cajaChica';
 import { buildFixedExpenseAlerts } from '../services/expenseAlerts';
+import { DailyShiftsCard } from '../components/dashboard/DailyShiftsCard';
 import { ExpiryAlert } from '../components/dashboard/ExpiryAlert';
 import { FixedExpenseAlerts } from '../components/dashboard/FixedExpenseAlerts';
 import { LowStockAlert } from '../components/dashboard/LowStockAlert';
 import { PurchasePriceAlerts } from '../components/dashboard/PurchasePriceAlerts';
-import { TopProductsCard } from '../components/dashboard/TopProductsCard';
 import { printReceipt } from '../components/Receipt';
 import { getPrintAgentConfig, printSaleTickets } from '../services/printAgent';
 
@@ -79,6 +82,9 @@ export default function Dashboard() {
   const [printingSaleId, setPrintingSaleId] = useState(null);
   const [replenishments, setReplenishments] = useState([]);
   const [expenses, setExpenses] = useState([]);
+  const [cashSessions, setCashSessions] = useState([]);
+  const [cashArqueos, setCashArqueos] = useState([]);
+  const [cajaChica, setCajaChica] = useState([]);
   const [alertBusyId, setAlertBusyId] = useState(null);
 
   const effectiveSelectedDate = isOwner ? selectedDate : todayISO;
@@ -140,9 +146,14 @@ export default function Dashboard() {
     }
     let active = true;
     setLoadingSelectedDay(true);
-    syncSalesForDate(businessId, effectiveSelectedDate)
-      .then((synced) => {
-        if (active && synced) setDaySyncVersion((v) => v + 1);
+    const extraDates = getExtraSyncDatesForOperationalDay({
+      selectedDate: effectiveSelectedDate,
+      cashSessions,
+    });
+    const datesToSync = [effectiveSelectedDate, ...extraDates];
+    Promise.all(datesToSync.map((dateStr) => syncSalesForDate(businessId, dateStr)))
+      .then((results) => {
+        if (active && results.some(Boolean)) setDaySyncVersion((v) => v + 1);
       })
       .catch((err) => {
         console.warn('No se pudieron cargar ventas históricas del día:', err);
@@ -151,7 +162,7 @@ export default function Dashboard() {
         if (active) setLoadingSelectedDay(false);
       });
     return () => { active = false; };
-  }, [businessId, isOwner, isSelectedToday, effectiveSelectedDate]);
+  }, [businessId, isOwner, isSelectedToday, effectiveSelectedDate, cashSessions]);
 
   // Productos en vivo: el resumen y las alertas de stock reaccionan
   // a ventas y ediciones sin recargar la pantalla.
@@ -166,19 +177,37 @@ export default function Dashboard() {
     const unsubExpenses = subscribeToExpenses(businessId, (list) => {
       setExpenses(list);
     });
+    const unsubCashSessions = subscribeCashSessions(businessId, setCashSessions);
+    const unsubCashArqueos = subscribeCashArqueos(businessId, setCashArqueos);
+    const unsubCajaChica = subscribeCajaChica(businessId, setCajaChica);
+    getCashSessions(businessId, { fresh: true }).then(setCashSessions).catch(() => {});
     return () => {
       unsubProducts();
       unsubReps();
       unsubExpenses();
+      unsubCashSessions();
+      unsubCashArqueos();
+      unsubCajaChica();
     };
   }, [businessId]);
 
+  // Sede del Inicio: filtra todo el día (resumen, análisis, en vivo).
+  const { branches } = useBranches();
+  const { can } = usePlan();
+  const canBranches = can('branches');
+  const [homeBranch, setHomeBranch] = useState('all');
+  const mainBranchId = branches.find((b) => b.isMain)?.id || branches[0]?.id || null;
+  const saleBranchId = (s) => s.branchId || s.branch_id || mainBranchId;
+
   const selectedDaySales = useMemo(
-    () => allSales.filter((s) => {
-      const d = toSaleDate(s.createdAt ?? s.created_at);
-      return d ? toLocalISODate(d) === effectiveSelectedDate : false;
-    }),
-    [allSales, effectiveSelectedDate]
+    () => allSales.filter((s) => belongsToOperationalDay({
+      timestamp: s.createdAt ?? s.created_at,
+      branchId: s.branchId || s.branch_id || mainBranchId,
+      selectedDate: effectiveSelectedDate,
+      cashSessions,
+      mainBranchId,
+    })),
+    [allSales, effectiveSelectedDate, cashSessions, mainBranchId]
   );
 
   // Ventas vigentes: las canceladas no cuentan en totales, gráficos ni reportes.
@@ -195,19 +224,15 @@ export default function Dashboard() {
   ), [isOwner, activeTodaySales, user?.uid, sellerName, isLocalCashier]);
 
   const todayOrderChanges = useMemo(() => (
-    orderChanges.filter((change) => {
-      const d = toSaleDate(change.createdAt ?? change.created_at);
-      return d ? toLocalISODate(d) === effectiveSelectedDate : false;
-    })
-  ), [orderChanges, effectiveSelectedDate]);
+    orderChanges.filter((change) => belongsToOperationalDay({
+      timestamp: change.createdAt ?? change.created_at,
+      branchId: change.branchId || change.branch_id || mainBranchId,
+      selectedDate: effectiveSelectedDate,
+      cashSessions,
+      mainBranchId,
+    }))
+  ), [orderChanges, effectiveSelectedDate, cashSessions, mainBranchId]);
 
-  // Sede del Inicio: filtra todo el día (resumen, análisis, en vivo).
-  const { branches } = useBranches();
-  const { can } = usePlan();
-  const canBranches = can('branches');
-  const [homeBranch, setHomeBranch] = useState('all');
-  const mainBranchId = branches.find((b) => b.isMain)?.id || branches[0]?.id || null;
-  const saleBranchId = (s) => s.branchId || s.branch_id || mainBranchId;
   const daySales = useMemo(() => {
     if (!isOwner || homeBranch === 'all') return visibleSales;
     return visibleSales.filter((s) => saleBranchId(s) === homeBranch);
@@ -267,45 +292,12 @@ export default function Dashboard() {
     return () => { alive = false; };
   }, [daySales, businessId, daySyncVersion]);
 
-  // Datos del gráfico de productos más vendidos (cantidades en UNIDADES BASE:
-  // los paquetes suman × su factor)
-  const topProductsChartData = useMemo(() => {
-    const productsCount = {};
-    Object.values(scopedItemsMap).flat().forEach((item) => {
-      const name = item.productName || 'Desconocido';
-      const factor = Number(item.presentation_factor ?? item.presentationFactor ?? 1);
-      if (!productsCount[name]) productsCount[name] = { value: 0, revenue: 0, image: '' };
-      productsCount[name].value += Number(item.quantity || 0) * factor;
-      productsCount[name].revenue += Number(item.subtotal || 0);
-      if (!productsCount[name].image && item.image_url) productsCount[name].image = item.image_url;
-    });
-
-    const sorted = Object.entries(productsCount)
-      .map(([label, data]) => ({ label, value: data.value, revenue: data.revenue, image: data.image || '' }))
-      .sort((a, b) => b.value - a.value);
-
-    const topLimit = 5;
-    const top = sorted.slice(0, topLimit);
-    const others = sorted.slice(topLimit);
-    if (others.length > 0) {
-      const othersSum = others.reduce((sum, item) => sum + item.value, 0);
-      top.push({ label: 'Otros', value: othersSum });
-    }
-
-    const colors = [
-      palette.brand[700],
-      palette.action[600],
-      palette.emerald[600],
-      palette.amber[600],
-      palette.red[600],
-      palette.neutral[400],
-      palette.brand[400],
-      palette.action[400],
-    ];
-    return top.map((item, i) => ({ ...item, color: colors[i % colors.length] }));
-  }, [scopedItemsMap]);
-
-  const { categorySalesChartData, subcategorySalesChartData } = useMemo(() => {
+  const {
+    categorySalesChartData,
+    subcategorySalesChartData,
+    allSoldProducts,
+    productsBySubcategory,
+  } = useMemo(() => {
     const productsById = new Map();
     const productsByName = new Map();
     products.forEach((p) => {
@@ -316,17 +308,19 @@ export default function Dashboard() {
 
     const colors = [
       palette.action[600],
-      palette.brand[600],
-      palette.amber[400],
-      palette.emerald[400],
+      palette.amber[500] || palette.amber[400],
+      '#0ea5e9',
       palette.red[600],
+      '#8b5cf6',
+      palette.brand[600],
+      '#14b8a6',
+      '#f97316',
+      palette.emerald[400],
       palette.neutral[400],
-      palette.action[400],
-      palette.brand[400],
     ];
 
     const categoryMap = {};
-    let hasAnySubcategory = false;
+    const resolvedItems = [];
 
     Object.values(scopedItemsMap).flat().forEach((item) => {
       const product =
@@ -336,19 +330,26 @@ export default function Dashboard() {
       const cat = String(item.category || product?.category || 'Otros').trim() || 'Otros';
       const rawSub = String(item.subcategory || product?.subcategory || '').trim();
       const val = Number(item.subtotal || 0);
+      const factor = Number(item.presentation_factor ?? item.presentationFactor ?? 1);
+      const units = Number(item.quantity || 0) * factor;
+      const prodName = String(item.productName || item.product_name || product?.name || 'Desconocido').trim() || 'Desconocido';
+      const image = item.image_url || product?.image_url || product?.imageUrl || '';
 
-      if (rawSub) hasAnySubcategory = true;
       if (!categoryMap[cat]) {
         categoryMap[cat] = { value: 0, subs: {} };
       }
       categoryMap[cat].value += val;
       categoryMap[cat].subs[rawSub] = (categoryMap[cat].subs[rawSub] || 0) + val;
+
+      resolvedItems.push({ cat, rawSub, prodName, units, val, image });
     });
 
+    const catHasNamedSub = {};
     const sortedCategories = Object.entries(categoryMap)
       .map(([label, data]) => {
         const subEntries = Object.entries(data.subs);
         const hasNamedSub = subEntries.some(([k]) => k !== '');
+        catHasNamedSub[label] = hasNamedSub;
         const subcategories = hasNamedSub
           ? subEntries
             .map(([subKey, subVal]) => ({
@@ -363,34 +364,33 @@ export default function Dashboard() {
       .sort((a, b) => b.value - a.value);
 
     const subRows = [];
-    if (hasAnySubcategory) {
-      sortedCategories.forEach((catEntry) => {
-        if (catEntry.subcategories.length > 0) {
-          catEntry.subcategories.forEach((sub) => {
-            subRows.push({
-              key: `${catEntry.label}::${sub.label}`,
-              label: sub.label,
-              category: catEntry.label,
-              value: sub.value,
-            });
-          });
-        } else {
+    sortedCategories.forEach((catEntry) => {
+      if (catEntry.subcategories.length > 0) {
+        catEntry.subcategories.forEach((sub) => {
           subRows.push({
-            key: `${catEntry.label}::${catEntry.label}`,
-            label: catEntry.label,
+            key: `${catEntry.label}::${sub.label}`,
+            label: sub.label,
             category: catEntry.label,
-            value: catEntry.value,
+            value: sub.value,
           });
-        }
-      });
-      subRows.sort((a, b) => b.value - a.value);
-    }
+        });
+      } else {
+        subRows.push({
+          key: `${catEntry.label}::${catEntry.label}`,
+          label: catEntry.label,
+          category: catEntry.label,
+          value: catEntry.value,
+        });
+      }
+    });
+    subRows.sort((a, b) => b.value - a.value);
 
     const subColorByKey = new Map();
     const subcategoryData = subRows.map((row, idx) => {
       const color = colors[idx % colors.length];
       subColorByKey.set(row.key, color);
       return {
+        key: row.key,
         label: row.label,
         category: row.category,
         value: row.value,
@@ -408,9 +408,40 @@ export default function Dashboard() {
       })),
     }));
 
+    const globalProductsMap = {};
+    const subProductsMap = {};
+
+    resolvedItems.forEach(({ cat, rawSub, prodName, units, val, image }) => {
+      const subLabel = catHasNamedSub[cat] ? (rawSub || 'Sin subcategoría') : cat;
+      const subKey = `${cat}::${subLabel}`;
+
+      if (!globalProductsMap[prodName]) {
+        globalProductsMap[prodName] = { label: prodName, value: 0, revenue: 0, image: '', subcategory: subLabel };
+      }
+      globalProductsMap[prodName].value += units;
+      globalProductsMap[prodName].revenue += val;
+      if (!globalProductsMap[prodName].image && image) globalProductsMap[prodName].image = image;
+
+      if (!subProductsMap[subKey]) subProductsMap[subKey] = {};
+      if (!subProductsMap[subKey][prodName]) {
+        subProductsMap[subKey][prodName] = { label: prodName, value: 0, revenue: 0, image: '', subcategory: subLabel };
+      }
+      subProductsMap[subKey][prodName].value += units;
+      subProductsMap[subKey][prodName].revenue += val;
+      if (!subProductsMap[subKey][prodName].image && image) subProductsMap[subKey][prodName].image = image;
+    });
+
+    const sortProducts = (list) => list.sort((a, b) => (b.value - a.value) || (b.revenue - a.revenue));
+    const allProductsList = sortProducts(Object.values(globalProductsMap));
+    const productsBySubKey = Object.fromEntries(
+      Object.entries(subProductsMap).map(([k, prodMap]) => [k, sortProducts(Object.values(prodMap))])
+    );
+
     return {
       categorySalesChartData: categoryData,
       subcategorySalesChartData: subcategoryData,
+      allSoldProducts: allProductsList,
+      productsBySubcategory: productsBySubKey,
     };
   }, [scopedItemsMap, products]);
 
@@ -477,22 +508,28 @@ export default function Dashboard() {
   const totalHoy = totalCash + totalQr;
   const paidSalesCount = daySales.filter((s) => s.paymentMethod !== 'fiado').length;
 
-  const isSelectedDay = (d) => {
+  const isSelectedDay = (d, itemBranchId = null) => {
     if (!(d instanceof Date) || Number.isNaN(d.getTime())) return false;
-    return toLocalISODate(d) === effectiveSelectedDate;
+    return belongsToOperationalDay({
+      timestamp: d,
+      branchId: itemBranchId || mainBranchId,
+      selectedDate: effectiveSelectedDate,
+      cashSessions,
+      mainBranchId,
+    });
   };
 
   // Compras de hoy (reposiciones del día)
   const comprasHoy = useMemo(() => {
     const list = replenishments.filter((r) => {
       const d = toSaleDate(r.createdAt ?? r.created_at);
-      return isSelectedDay(d);
+      return isSelectedDay(d, r.branchId || r.branch_id);
     });
     return {
       count: list.length,
       total: list.reduce((s, r) => s + Number(r.totalCost ?? r.total_cost ?? 0), 0),
     };
-  }, [replenishments, effectiveSelectedDate]);
+  }, [replenishments, effectiveSelectedDate, cashSessions, mainBranchId]);
 
   // Costo de lo vendido hoy (para la ganancia del día)
   const cogsHoy = useMemo(() => (
@@ -509,12 +546,12 @@ export default function Dashboard() {
     expenses
       .filter((e) => {
         const d = toSaleDate(e.createdAt ?? e.created_at);
-        if (!isSelectedDay(d)) return false;
+        if (!isSelectedDay(d, e.branch_id || e.branchId)) return false;
         if (!isOwner || homeBranch === 'all') return true;
         return (e.branch_id || mainBranchId) === homeBranch;
       })
       .reduce((s, e) => s + Number(e.amount || 0), 0)
-  ), [expenses, isOwner, homeBranch, mainBranchId, effectiveSelectedDate]);
+  ), [expenses, isOwner, homeBranch, mainBranchId, effectiveSelectedDate, cashSessions]);
 
   // Ganancia del día = ventas − costo − gastos
   const gananciaHoy = totalHoy - cogsHoy - gastosHoy;
@@ -787,6 +824,20 @@ export default function Dashboard() {
         />
       )}
 
+      {/* 4B — TURNOS DEL DÍA (desglose de caja por turno) */}
+      <DailyShiftsCard
+        cashSessions={cashSessions}
+        cashArqueos={cashArqueos}
+        sales={allSales}
+        cajaChica={cajaChica}
+        selectedDate={effectiveSelectedDate}
+        isSelectedToday={isSelectedToday}
+        branchFilter={homeBranch}
+        mainBranchId={mainBranchId}
+        title={isSelectedToday ? 'Turnos de hoy' : `Turnos del ${shortSelectedLabel}`}
+        onOpenCashRegister={() => navigate('/equipo/turnos')}
+      />
+
       {/* 5 — ALERTAS OPERATIVAS: stock y vencimientos */}
       {((showStock && lowStock.length > 0) || !isRestaurantMode) && (
         <div className="mg-grid-auto">
@@ -814,15 +865,14 @@ export default function Dashboard() {
       {/* 6 — ANÁLISIS DETALLADO (siempre visible) */}
       <section>
         <SectionHeader title={analysisTitle} />
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <TopProductsCard data={topProductsChartData} isToday={isSelectedToday} />
-          <DashboardCharts
-            categorySalesChartData={categorySalesChartData}
-            subcategorySalesChartData={subcategorySalesChartData}
-            hourlyTrendData={hourlyTrendData}
-            isToday={isSelectedToday}
-          />
-        </div>
+        <DashboardCharts
+          categorySalesChartData={categorySalesChartData}
+          subcategorySalesChartData={subcategorySalesChartData}
+          hourlyTrendData={hourlyTrendData}
+          allSoldProducts={allSoldProducts}
+          productsBySubcategory={productsBySubcategory}
+          isToday={isSelectedToday}
+        />
       </section>
       {/* MODALES */}
 

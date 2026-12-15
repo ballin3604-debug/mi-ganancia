@@ -158,6 +158,35 @@ export function getArqueoSalesBreakdown({
   };
 }
 
+export function countSalesInPeriod({
+  sales = [],
+  branchId,
+  isMainBranch = false,
+  periodStart,
+  periodEnd = new Date(),
+}) {
+  const start = dateValue(periodStart);
+  const end = dateValue(periodEnd) || new Date();
+  if (!start || !branchId) return 0;
+
+  let count = 0;
+  for (const sale of sales) {
+    if (sale.status === 'cancelled' || sale.status === 'voided') continue;
+    if (!belongsToBranch(sale, branchId, isMainBranch) || !inPeriod(sale.created_at || sale.createdAt, start, end)) continue;
+    count += 1;
+  }
+  return count;
+}
+
+export function isValidCashArqueo(arqueo) {
+  if (!arqueo) return false;
+  const cashSales = roundMoney(arqueo.cash_sales ?? arqueo.cashSales ?? 0);
+  const qrSales = roundMoney(arqueo.qr_sales ?? arqueo.qrSales ?? 0);
+  const expectedCash = roundMoney(arqueo.expected_cash ?? arqueo.expectedCash ?? 0);
+  const countedCash = roundMoney(arqueo.counted_cash ?? arqueo.countedCash ?? 0);
+  return cashSales > 0 || qrSales > 0 || expectedCash > 0 || countedCash > 0;
+}
+
 export function calculateCashMovements({
   sales = [],
   branchId,
@@ -198,7 +227,9 @@ const sessionListeners = new Set();
 export async function getCashArqueos(businessId) {
   if (!businessId) return [];
   const rows = await db.cash_arqueos.where('business_id').equals(businessId).toArray();
-  return rows.sort((a, b) => new Date(b.closed_at) - new Date(a.closed_at));
+  return rows
+    .filter(isValidCashArqueo)
+    .sort((a, b) => new Date(b.closed_at) - new Date(a.closed_at));
 }
 
 export function subscribeCashArqueos(businessId, callback) {
@@ -440,6 +471,52 @@ export async function ensureMobileCashierSession({
   return task;
 }
 
+export async function closeCashSessionWithoutArqueo(businessId, userId, userName, cashSessionId) {
+  if (!businessId || !userId || !cashSessionId) {
+    throw new Error('Falta el negocio, usuario o sesión de caja para cerrar el turno.');
+  }
+  const closedAt = new Date().toISOString();
+  let closePayload = null;
+
+  await db.transaction('rw', db.cash_sessions, db.pending_operations, async () => {
+    const session = await db.cash_sessions.get(cashSessionId);
+    if (!session || session.business_id !== businessId || session.status !== 'open') {
+      throw new Error('La sesión de caja ya no está abierta. Actualiza la pantalla e inténtalo de nuevo.');
+    }
+    closePayload = {
+      id: session.id,
+      business_id: businessId,
+      status: 'closed',
+      closed_at: closedAt,
+      check_out_at: closedAt,
+      closed_by: userId || null,
+      closed_by_name: String(userName || 'Usuario').slice(0, 100),
+      closed_arqueo_id: null,
+      updated_at: closedAt,
+    };
+    await db.cash_sessions.update(session.id, { ...closePayload, sync_status: 'local' });
+    const closeSessionOperation = buildOutboxOp('CLOSE_CASH_SESSION', closePayload, businessId, {
+      userId,
+      branchId: session.branch_id,
+      origin: 'offline',
+    });
+    await db.pending_operations.add(closeSessionOperation);
+  });
+
+  notifyCashSessions(businessId);
+  try {
+    await refreshOutboxState(businessId);
+  } catch {
+    // Offline: quedará en cola.
+  }
+  return {
+    cash_session_id: cashSessionId,
+    closed_at: closedAt,
+    difference: 0,
+    closedWithoutArqueo: true,
+  };
+}
+
 export async function createCashArqueo(businessId, userId, userName, data) {
   if (!businessId || !userId || !data?.branchId) {
     throw new Error('Falta el negocio, usuario o sucursal para guardar el arqueo.');
@@ -447,8 +524,16 @@ export async function createCashArqueo(businessId, userId, userName, data) {
   const openingCash = Number(data.openingCash ?? 0);
   const countedCash = Number(data.countedCash);
   const expectedCash = Number(data.expectedCash);
+  const cashSalesAmount = roundMoney(data.cashSales);
+  const qrSalesAmount = roundMoney(data.qrSales);
+  const salesCount = data.salesCount !== undefined && data.salesCount !== null
+    ? Number(data.salesCount)
+    : null;
   if (![openingCash, countedCash, expectedCash].every(Number.isFinite) || openingCash < 0 || countedCash < 0) {
     throw new Error('Revisa los montos del arqueo.');
+  }
+  if ((salesCount !== null && salesCount <= 0) || (salesCount === null && cashSalesAmount <= 0 && qrSalesAmount <= 0)) {
+    throw new Error('Para registrar un arqueo válido debe haber al menos una venta en el turno.');
   }
   const difference = roundMoney(countedCash - expectedCash);
   const notes = String(data.notes || '').trim();

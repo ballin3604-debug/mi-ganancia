@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AppIcon } from './icons';
-import { CASH_DENOMINATIONS, calculateCashMovements, createCashArqueo } from '../services/cashRegister';
+import {
+  CASH_DENOMINATIONS,
+  calculateCashMovements,
+  closeCashSessionWithoutArqueo,
+  countSalesInPeriod,
+  createCashArqueo,
+} from '../services/cashRegister';
 import { formatBs } from '../utils/currency';
 
 function roundMoney(value) {
@@ -82,6 +88,14 @@ export default function CashArqueoModal({
     periodEnd: new Date(),
     openingCash: 0,
   }), [sales, expenses, branch?.id, isMainBranch, periodStart]);
+  const salesCount = useMemo(() => countSalesInPeriod({
+    sales,
+    branchId: branch?.id,
+    isMainBranch,
+    periodStart,
+    periodEnd: new Date(),
+  }), [sales, branch?.id, isMainBranch, periodStart]);
+  const hasSalesInTurn = salesCount > 0;
   const totalSales = roundMoney(movements.cashSales + movements.qrSales);
   const difference = roundMoney(countedCash - movements.expectedCash);
   const hasDifference = Math.abs(difference) > 0.009;
@@ -90,6 +104,23 @@ export default function CashArqueoModal({
     event.preventDefault();
     if (saving) return;
     setError('');
+    if (!hasSalesInTurn) {
+      if (!cashSessionId) {
+        setError('No hay ventas registradas en este turno. Para que un arqueo sea válido debe haber al menos una venta.');
+        return;
+      }
+      setSaving(true);
+      try {
+        const closedResult = await closeCashSessionWithoutArqueo(businessId, userId, userName, cashSessionId);
+        onSaved(closedResult);
+        onClose();
+      } catch (closeError) {
+        setError(closeError?.message || 'No se pudo cerrar la caja.');
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     if (!Number.isFinite(countedCash) || countedCash < 0) {
       setError('El efectivo contado no es válido.');
       return;
@@ -119,6 +150,7 @@ export default function CashArqueoModal({
         cashExpenses: 0,
         expectedCash: movements.expectedCash,
         countedCash,
+        salesCount,
         difference,
         denominations,
         notes: notes.trim(),
@@ -215,7 +247,19 @@ export default function CashArqueoModal({
             </div>
           </div>
 
-          <section>
+          {!hasSalesInTurn ? (
+            <div className="rounded-2xl border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] p-4">
+              <p className="text-xs font-black text-[var(--mg-gold-text)]">Sin ventas en este turno</p>
+              <p className="mt-1 text-[11px] font-semibold leading-relaxed text-[var(--mg-text-secondary)]">
+                Para que un arqueo sea válido y quede registrado en el historial debe haber al menos una venta realizada por el cajero o dueño de turno.
+                {cashSessionId
+                  ? ' Puedes cerrar la caja para registrar la salida sin generar un arqueo en Bs 0.00.'
+                  : ''}
+              </p>
+            </div>
+          ) : (
+            <>
+              <section>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[var(--mg-text-secondary)]">Efectivo contado</p>
               <button
@@ -299,6 +343,8 @@ export default function CashArqueoModal({
             />
             <span className="mt-1 block text-right text-[10px] font-semibold text-[var(--mg-text-faint)]">{notes.length}/500</span>
           </label>
+            </>
+          )}
 
           {error ? (
             <p role="alert" className="rounded-xl border border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] px-3 py-2.5 text-xs font-bold text-[var(--mg-danger)]">{error}</p>
@@ -316,11 +362,15 @@ export default function CashArqueoModal({
           </button>
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || (!hasSalesInTurn && !cashSessionId)}
             className="flex min-h-[44px] flex-[1.4] items-center justify-center gap-2 rounded-xl bg-[var(--mg-gold)] px-4 text-xs font-black text-white shadow-[var(--mg-shadow-sm)] transition-all hover:brightness-95 active:scale-95 disabled:opacity-50 sm:flex-none"
           >
             {saving ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <AppIcon name="check" size={15} color="currentColor" />}
-            {saving ? 'Guardando…' : 'Guardar arqueo'}
+            {saving
+              ? 'Guardando…'
+              : !hasSalesInTurn
+                ? 'Cerrar caja sin arqueo'
+                : 'Guardar arqueo'}
           </button>
         </footer>
       </form>

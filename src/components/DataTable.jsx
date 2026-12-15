@@ -78,6 +78,7 @@ export default function DataTable({
   onSortChange,
   initialSort = null,
   variant = 'default',
+  defaultPageSize = 10,
   renderMobileCard,
 }) {
   const isClean = variant === 'clean';
@@ -86,10 +87,25 @@ export default function DataTable({
   const [columnState, setColumnState] = useState(() => loadColumnState(storageKey, columns));
   const visibleKeys = columnState.visible;
   const [showColumnPicker, setShowColumnPicker] = useState(false);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(() => {
+    if (storageKey) {
+      try {
+        const saved = Number(localStorage.getItem(`${storageKey}-pageSize`));
+        if (PAGE_SIZE_OPTIONS.includes(saved)) return saved;
+      } catch { /* localStorage no disponible */ }
+    }
+    return PAGE_SIZE_OPTIONS.includes(defaultPageSize) ? defaultPageSize : 10;
+  });
   const [page, setPage] = useState(1);
   const [internalSort, setInternalSort] = useState(initialSort);
   const sort = controlledSort === undefined ? internalSort : controlledSort;
+
+  useEffect(() => {
+    if (!storageKey) return;
+    try {
+      localStorage.setItem(`${storageKey}-pageSize`, String(pageSize));
+    } catch { /* localStorage no disponible */ }
+  }, [storageKey, pageSize]);
 
   useEffect(() => {
     setPage(1);
@@ -97,10 +113,12 @@ export default function DataTable({
 
   function toggleSort(col) {
     if (!col.sortable) return;
+    const firstDir = col.defaultSortDir === 'desc' ? 'desc' : 'asc';
+    const secondDir = firstDir === 'desc' ? 'asc' : 'desc';
     const next = !sort || sort.key !== col.key
-      ? { key: col.key, dir: 'asc' }
-      : sort.dir === 'asc'
-        ? { key: col.key, dir: 'desc' }
+      ? { key: col.key, dir: firstDir }
+      : sort.dir === firstDir
+        ? { key: col.key, dir: secondDir }
         : null;
     if (controlledSort === undefined) setInternalSort(next);
     onSortChange?.(next);
@@ -171,7 +189,7 @@ export default function DataTable({
   const startIdx = (safePage - 1) * pageSize;
   const pageRows = sortedRows.slice(startIdx, startIdx + pageSize);
 
-  const showPagination = rows.length > 0 && (!isClean || rows.length > pageSize);
+  const showPagination = rows.length > 0 && (!isClean || rows.length > Math.min(pageSize, defaultPageSize) || pageSize !== defaultPageSize);
 
   return (
     <div className="space-y-3">
@@ -308,7 +326,7 @@ export default function DataTable({
                     {c.sortable && (
                       <span className={`text-[10px] transition-opacity ${
                         isClean
-                          ? (isSorted ? 'opacity-100' : 'opacity-0 group-hover:opacity-50')
+                          ? (isSorted ? 'opacity-100' : 'opacity-40 group-hover:opacity-80')
                           : 'opacity-50'
                       }`}>
                         {isSorted ? (sort.dir === 'asc' ? '▲' : '▼') : '⇅'}
@@ -396,9 +414,26 @@ export default function DataTable({
       {/* Paginación */}
       {showPagination && (
         <div className="flex flex-col gap-2 text-xs sm:flex-row sm:items-center sm:justify-between">
-          <span className="font-medium text-[var(--mg-text-muted)]">
-            Mostrando {startIdx + 1}–{Math.min(startIdx + pageSize, rows.length)} de {rows.length}
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-medium text-[var(--mg-text-muted)]">
+              Mostrando {startIdx + 1}–{Math.min(startIdx + pageSize, rows.length)} de {rows.length}
+            </span>
+            {isClean && (
+              <label className="inline-flex items-center gap-1.5 text-[var(--mg-text-muted)]">
+                <span className="font-semibold">Filas</span>
+                <select
+                  value={pageSize}
+                  onChange={(e) => setPageSize(Number(e.target.value))}
+                  aria-label="Filas por página"
+                  className="cursor-pointer rounded-lg border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-2 py-1 text-xs font-bold text-[var(--mg-text-secondary)] focus:outline-none"
+                >
+                  {PAGE_SIZE_OPTIONS.map((n) => (
+                    <option key={n} value={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
           <div className="flex items-center gap-1.5 self-start sm:self-auto">
             <button
               type="button"

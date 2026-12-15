@@ -95,6 +95,13 @@ vi.mock('../services/cashRegister', () => ({
   CASH_DENOMINATIONS: [200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1],
   DEFAULT_MOBILE_OPENING_CASH: 0,
   calculateCashMovements: vi.fn(() => ({ cashSales: 50, qrSales: 80, cashExpenses: 0, expectedCash: 50 })),
+  countSalesInPeriod: vi.fn(() => 1),
+  closeCashSessionWithoutArqueo: vi.fn(async (businessId, userId, userName, cashSessionId) => ({
+    cash_session_id: cashSessionId,
+    closed_at: new Date().toISOString(),
+    difference: 0,
+    closedWithoutArqueo: true,
+  })),
   getCashSessions: vi.fn(async () => state.sessions),
   subscribeCashSessions: vi.fn((_, cb) => {
     state.sessionListener = cb;

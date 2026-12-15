@@ -1,7 +1,7 @@
 import { useId, useMemo, useRef, useState } from 'react';
-import { motion } from 'motion/react';
-import { ChevronDown } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { formatBs, formatBsShort } from '../../utils/currency';
+import { TopProductsCard } from './TopProductsCard';
 
 function buildMonotonePath(points, baselineY, minY) {
   if (points.length === 0) return '';
@@ -62,32 +62,62 @@ function getOperationalSlice(data = []) {
   return data.slice(start, end + 1);
 }
 
-export function DonutChart({ data = [], size = 148, isToday = true, showCategoryHint = false }) {
-  const [collapsed, setCollapsed] = useState({});
+export function DonutRing({
+  data = [],
+  size = 196,
+  isToday = true,
+  activeIdx = null,
+  onHoverIndex,
+  onSelectIndex,
+}) {
   const total = data.reduce((sum, item) => sum + Number(item.value || 0), 0);
 
   if (total === 0) {
     return (
-      <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] py-8 text-center">
+      <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] px-4 py-10 text-center">
         <p className="text-xs font-medium text-[var(--mg-text-muted)]">
-          {isToday ? 'Sin datos de categorías hoy.' : 'Sin datos de categorías en esta fecha.'}
+          {isToday ? 'Sin datos de subcategorías hoy.' : 'Sin datos de subcategorías en esta fecha.'}
         </p>
       </div>
     );
   }
 
-  const strokeWidth = 20;
+  const strokeWidth = 24;
+  const activeStrokeWidth = 30;
+  const pad = 10;
+  const viewSize = size + pad * 2;
+  const center = viewSize / 2;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
+  const gapPx = data.length > 1 ? 3 : 0;
+
+  const activeItem = activeIdx !== null ? data[activeIdx] || null : null;
+  const activePct = activeItem ? ((Number(activeItem.value || 0) / total) * 100).toFixed(1) : null;
+
   let offset = 0;
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-between gap-4 pt-1">
-      <div className="relative shrink-0" style={{ width: size, height: size }}>
-        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
+    <div className="flex flex-1 items-center justify-center py-2">
+      <div className="relative shrink-0" style={{ width: viewSize, height: viewSize }}>
+        <svg
+          width={viewSize}
+          height={viewSize}
+          viewBox={`0 0 ${viewSize} ${viewSize}`}
+          className="-rotate-90 overflow-visible"
+        >
           <circle
-            cx={size / 2}
-            cy={size / 2}
+            cx={center}
+            cy={center}
+            r={radius + strokeWidth / 2 + 4}
+            fill="none"
+            stroke="var(--mg-separator)"
+            strokeWidth="1"
+            strokeDasharray="2 4"
+            opacity="0.7"
+          />
+          <circle
+            cx={center}
+            cy={center}
             r={radius}
             fill="none"
             stroke="var(--mg-bg-section)"
@@ -95,141 +125,206 @@ export function DonutChart({ data = [], size = 148, isToday = true, showCategory
           />
           {data.map((item, idx) => {
             const val = Number(item.value || 0);
-            const segLen = (val / total) * circumference;
-            const currentOffset = offset;
-            offset += segLen;
+            const rawLen = (val / total) * circumference;
+            const segLen = Math.max(0, rawLen - gapPx);
+            const currentOffset = offset + gapPx / 2;
+            offset += rawLen;
+            const isHighlighted = activeIdx === idx;
+            const isDimmed = activeIdx !== null && !isHighlighted;
+
             return (
               <motion.circle
                 key={`${item.category || ''}-${item.label || idx}`}
-                cx={size / 2}
-                cy={size / 2}
+                cx={center}
+                cy={center}
                 r={radius}
                 fill="none"
                 stroke={item.color}
-                strokeWidth={strokeWidth}
-                strokeDasharray={`${segLen} ${circumference}`}
+                strokeLinecap="round"
                 strokeDashoffset={-currentOffset}
-                strokeLinecap="butt"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.45, delay: idx * 0.08 }}
+                className="cursor-pointer"
+                style={{
+                  filter: isHighlighted ? `drop-shadow(0 0 8px ${item.color}66)` : 'none',
+                }}
+                initial={{
+                  strokeDasharray: `0 ${circumference}`,
+                  strokeWidth,
+                  opacity: 0.25,
+                }}
+                animate={{
+                  strokeDasharray: `${segLen} ${circumference}`,
+                  strokeWidth: isHighlighted ? activeStrokeWidth : strokeWidth,
+                  opacity: isDimmed ? 0.35 : 1,
+                }}
+                transition={{
+                  strokeDasharray: { duration: 0.7, delay: idx * 0.06, ease: [0.22, 1, 0.36, 1] },
+                  strokeWidth: { duration: 0.2, ease: 'easeOut' },
+                  opacity: { duration: 0.2 },
+                }}
+                onMouseEnter={() => onHoverIndex && onHoverIndex(idx)}
+                onMouseLeave={() => onHoverIndex && onHoverIndex(null)}
+                onClick={() => onSelectIndex && onSelectIndex(idx)}
               />
             );
           })}
         </svg>
 
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
-          <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[var(--mg-text-muted)]">
-            Total
-          </span>
-          <span className="mt-0.5 text-xl font-black tracking-tight tabular-nums text-[var(--mg-text-primary)]">
-            Bs {formatBsShort(total)}
-          </span>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
+          <AnimatePresence mode="wait">
+            {activeItem ? (
+              <motion.div
+                key={`active-${activeItem.label}`}
+                initial={{ opacity: 0, scale: 0.92 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.92 }}
+                transition={{ duration: 0.16 }}
+                className="flex flex-col items-center"
+              >
+                <span
+                  className="max-w-[116px] truncate text-[10px] font-black uppercase tracking-wider"
+                  style={{ color: activeItem.color }}
+                >
+                  {activeItem.label}
+                </span>
+                <span className="mt-0.5 text-2xl font-black tracking-tight tabular-nums text-[var(--mg-text-primary)]">
+                  Bs {formatBsShort(activeItem.value)}
+                </span>
+                <span className="text-[11px] font-bold tabular-nums text-[var(--mg-text-secondary)]">
+                  {activePct}% del total
+                </span>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="total"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                transition={{ duration: 0.16 }}
+                className="flex flex-col items-center"
+              >
+                <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[var(--mg-text-muted)]">
+                  Total
+                </span>
+                <span className="mt-0.5 text-2xl font-black tracking-tight tabular-nums text-[var(--mg-text-primary)]">
+                  Bs {formatBsShort(total)}
+                </span>
+                <span className="mt-0.5 text-[10px] font-semibold text-[var(--mg-text-faint)]">
+                  Toca un segmento
+                </span>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
-      </div>
-
-      <div className="w-full space-y-2">
-        {data.map((item, idx) => {
-          const val = Number(item.value || 0);
-          const pct = ((val / total) * 100).toFixed(1);
-          const subs = Array.isArray(item.subcategories) ? item.subcategories : [];
-          const hasSubs = subs.length > 0;
-          const rowKey = `${item.category || ''}-${item.label || idx}`;
-          const isExpanded = !collapsed[rowKey];
-          const showParent = showCategoryHint && item.category && item.category !== item.label;
-
-          return (
-            <div
-              key={rowKey}
-              className="rounded-xl border border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] px-3.5 py-2 text-xs"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span
-                    className="h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: item.color }}
-                  />
-                  <span className="truncate font-bold text-[var(--mg-text-primary)]">
-                    {item.label}
-                  </span>
-                  {showParent && (
-                    <span className="shrink-0 rounded-md bg-[var(--mg-bg-section)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--mg-text-muted)]">
-                      {item.category}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex shrink-0 items-center gap-2 tabular-nums">
-                  <span className="rounded-md bg-[var(--mg-bg-section)] px-2 py-0.5 text-[10px] font-bold text-[var(--mg-text-muted)]">
-                    {pct}%
-                  </span>
-                  <span className="font-black text-[var(--mg-text-primary)]">
-                    {formatBs(val)}
-                  </span>
-                  {hasSubs && (
-                    <button
-                      type="button"
-                      onClick={() => setCollapsed((prev) => ({ ...prev, [rowKey]: !prev[rowKey] }))}
-                      aria-label={isExpanded ? `Ocultar subcategorías de ${item.label}` : `Ver subcategorías de ${item.label}`}
-                      className="flex h-5 w-5 items-center justify-center rounded-md text-[var(--mg-text-muted)] transition-colors hover:bg-[var(--mg-bg-section)] hover:text-[var(--mg-text-primary)]"
-                    >
-                      <ChevronDown className={`h-3.5 w-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {hasSubs && isExpanded && (
-                <div className="mt-2 space-y-1.5 border-t border-[var(--mg-separator)] pt-2 pl-3">
-                  {subs.map((sub, subIdx) => {
-                    const subVal = Number(sub.value || 0);
-                    const subPct = ((subVal / total) * 100).toFixed(1);
-                    return (
-                      <div
-                        key={`${rowKey}-sub-${sub.label || subIdx}`}
-                        className="flex items-center justify-between gap-2 text-[11px]"
-                      >
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span
-                            className="h-2 w-2 shrink-0 rounded-full"
-                            style={{ backgroundColor: sub.color || item.color }}
-                          />
-                          <span className="truncate font-semibold text-[var(--mg-text-secondary)]">
-                            {sub.label}
-                          </span>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2 tabular-nums">
-                          <span className="rounded bg-[var(--mg-bg-section)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--mg-text-muted)]">
-                            {subPct}%
-                          </span>
-                          <span className="font-bold text-[var(--mg-text-primary)]">
-                            {formatBs(subVal)}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        })}
       </div>
     </div>
   );
 }
 
-export function LineChart({ data = [], isToday = true }) {
+export function SubcategoryDetailList({
+  data = [],
+  isToday = true,
+  activeIdx = null,
+  selectedIdx = null,
+  onHoverIndex,
+  onSelectIndex,
+  showCategoryHint = true,
+}) {
+  const total = data.reduce((sum, item) => sum + Number(item.value || 0), 0);
+
+  if (total === 0) {
+    return (
+      <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] px-4 py-10 text-center">
+        <p className="text-xs font-medium text-[var(--mg-text-muted)]">
+          {isToday ? 'Aún no hay ventas registradas hoy.' : 'No hay ventas registradas en esta fecha.'}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full space-y-1.5">
+      {data.map((item, idx) => {
+        const val = Number(item.value || 0);
+        const pctNum = (val / total) * 100;
+        const pct = pctNum.toFixed(1);
+        const rowKey = item.key || `${item.category || ''}-${item.label || idx}`;
+        const showParent = showCategoryHint && item.category && item.category !== item.label;
+        const isSelected = selectedIdx === idx;
+        const isHighlighted = activeIdx === idx;
+        const isDimmed = activeIdx !== null && !isHighlighted;
+
+        return (
+          <motion.button
+            type="button"
+            key={rowKey}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: isDimmed ? 0.55 : 1, y: 0 }}
+            transition={{ duration: 0.25, delay: idx * 0.03 }}
+            onMouseEnter={() => onHoverIndex && onHoverIndex(idx)}
+            onMouseLeave={() => onHoverIndex && onHoverIndex(null)}
+            onClick={() => onSelectIndex && onSelectIndex(idx)}
+            aria-pressed={isSelected}
+            className={`w-full rounded-xl border px-3 py-2 text-left text-xs transition-all ${
+              isSelected
+                ? 'border-[var(--mg-brand-border)] bg-[var(--mg-bg-surface)] ring-1 ring-[var(--mg-brand-border)] shadow-[var(--mg-shadow-sm)]'
+                : isHighlighted
+                  ? 'border-[var(--mg-border-hover)] bg-[var(--mg-bg-surface)] shadow-[var(--mg-shadow-sm)]'
+                  : 'border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] hover:border-[var(--mg-border)]'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  className={`h-2.5 w-2.5 shrink-0 rounded-full transition-transform ${isHighlighted ? 'scale-125' : ''}`}
+                  style={{ backgroundColor: item.color }}
+                />
+                <span className="truncate font-bold text-[var(--mg-text-primary)]">
+                  {item.label}
+                </span>
+                {showParent && (
+                  <span className="hidden shrink-0 rounded-md bg-[var(--mg-bg-section)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--mg-text-muted)] sm:inline">
+                    {item.category}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2 tabular-nums">
+                <span className="rounded-md bg-[var(--mg-bg-section)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--mg-text-muted)]">
+                  {pct}%
+                </span>
+                <span className="font-black text-[var(--mg-text-primary)]">
+                  {formatBs(val)}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-[var(--mg-bg-section)]">
+              <motion.div
+                className="h-full rounded-full"
+                style={{ backgroundColor: item.color }}
+                initial={{ width: 0 }}
+                animate={{ width: `${Math.max(2, pctNum)}%` }}
+                transition={{ duration: 0.6, delay: idx * 0.04, ease: [0.22, 1, 0.36, 1] }}
+              />
+            </div>
+          </motion.button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function LineChart({ data = [], isToday = true, wide = false }) {
   const hasData = data.some((d) => Number(d.total || 0) > 0);
   const [hoveredIdx, setHoveredIdx] = useState(null);
   const svgRef = useRef(null);
   const gradId = useId();
 
-  const width = 460;
-  const height = 204;
-  const padX = 20;
-  const padTop = 34;
-  const padBottom = 28;
+  const width = wide ? 720 : 460;
+  const height = wide ? 194 : 204;
+  const padX = 22;
+  const padTop = 32;
+  const padBottom = 26;
   const chartW = width - padX * 2;
   const chartH = height - padTop - padBottom;
   const baselineY = padTop + chartH;
@@ -267,7 +362,7 @@ export function LineChart({ data = [], isToday = true }) {
   const linePath = buildMonotonePath(pts, baselineY, padTop);
   const areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(2)} ${baselineY.toFixed(2)} L ${pts[0].x.toFixed(2)} ${baselineY.toFixed(2)} Z`;
 
-  const tickStep = Math.max(1, Math.ceil(pts.length / 6));
+  const tickStep = Math.max(1, Math.ceil(pts.length / (wide ? 7 : 6)));
   const hoveredPoint = hoveredIdx !== null ? pts[hoveredIdx] || null : null;
   const tooltipPoint = hoveredPoint || peakPoint;
   const tooltipX = Math.max(padX + 54, Math.min(width - padX - 54, tooltipPoint.x));
@@ -445,29 +540,40 @@ export function DashboardCharts({
   categorySalesChartData = [],
   subcategorySalesChartData = [],
   hourlyTrendData = [],
+  allSoldProducts = [],
+  productsBySubcategory = {},
   isToday = true,
 }) {
-  const [categoryView, setCategoryView] = useState('categories');
+  const [hoveredIdx, setHoveredIdx] = useState(null);
+  const [selectedSubKey, setSelectedSubKey] = useState(null);
 
   const resolvedSubcategoryData = useMemo(() => {
     if (subcategorySalesChartData.length > 0) return subcategorySalesChartData;
     const hasNested = categorySalesChartData.some(
       (cat) => Array.isArray(cat.subcategories) && cat.subcategories.length > 0
     );
-    if (!hasNested) return [];
+    if (!hasNested) {
+      return categorySalesChartData.map((cat) => ({
+        ...cat,
+        key: cat.key || `${cat.label}::${cat.label}`,
+      }));
+    }
     const flattened = [];
     categorySalesChartData.forEach((cat) => {
       if (Array.isArray(cat.subcategories) && cat.subcategories.length > 0) {
         cat.subcategories.forEach((sub) => {
+          const parent = sub.category || cat.label;
           flattened.push({
+            key: sub.key || `${parent}::${sub.label}`,
             label: sub.label,
-            category: sub.category || cat.label,
+            category: parent,
             value: sub.value,
             color: sub.color || cat.color,
           });
         });
       } else {
         flattened.push({
+          key: cat.key || `${cat.label}::${cat.label}`,
           label: cat.label,
           category: cat.label,
           value: cat.value,
@@ -478,62 +584,103 @@ export function DashboardCharts({
     return flattened.sort((a, b) => Number(b.value || 0) - Number(a.value || 0));
   }, [categorySalesChartData, subcategorySalesChartData]);
 
-  const hasSubcategories = resolvedSubcategoryData.length > 0;
-  const activeView = hasSubcategories ? categoryView : 'categories';
-  const activeDonutData = activeView === 'subcategories' ? resolvedSubcategoryData : categorySalesChartData;
+  const selectedIdx = useMemo(() => {
+    if (!selectedSubKey) return null;
+    const found = resolvedSubcategoryData.findIndex(
+      (item) => (item.key || `${item.category || ''}::${item.label}`) === selectedSubKey
+    );
+    return found >= 0 ? found : null;
+  }, [resolvedSubcategoryData, selectedSubKey]);
+
+  const activeIdx = hoveredIdx !== null ? hoveredIdx : selectedIdx;
+  const selectedSubcategory = selectedIdx !== null ? resolvedSubcategoryData[selectedIdx] || null : null;
+
+  const displayedProducts = useMemo(() => {
+    if (!selectedSubcategory) return allSoldProducts;
+    const key = selectedSubcategory.key || `${selectedSubcategory.category || ''}::${selectedSubcategory.label}`;
+    return productsBySubcategory[key] || productsBySubcategory[selectedSubcategory.label] || [];
+  }, [selectedSubcategory, productsBySubcategory, allSoldProducts]);
+
+  function handleSelectIndex(idx) {
+    const target = resolvedSubcategoryData[idx];
+    if (!target) return;
+    const key = target.key || `${target.category || ''}::${target.label}`;
+    setSelectedSubKey((prev) => (prev === key ? null : key));
+  }
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:col-span-2 lg:grid-cols-2">
-      <div className="flex h-full flex-col rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)]">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      {/* Izquierda (2 columnas): Tendencia arriba + Dona y Detalle de subcategorías abajo */}
+      <div className="flex flex-col gap-4 lg:col-span-2">
+        <div className="flex flex-col rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)]">
+          <div className="mb-3 flex items-center gap-2">
             <span className="h-3.5 w-1 rounded-full bg-[var(--mg-brand)]" aria-hidden="true" />
             <h4 className="flex items-center gap-1.5 text-sm font-black tracking-tight text-[var(--mg-text-primary)]">
-              <span>Ventas por categoría</span>
+              <span>Tendencia de ingresos por media hora</span>
             </h4>
           </div>
-          {hasSubcategories && (
-            <div className="inline-flex rounded-lg border border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] p-0.5 text-[11px] font-bold">
-              <button
-                type="button"
-                onClick={() => setCategoryView('categories')}
-                className={`rounded-md px-2 py-1 transition-colors ${
-                  activeView === 'categories'
-                    ? 'bg-[var(--mg-brand)] text-white'
-                    : 'text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)]'
-                }`}
-              >
-                Categorías
-              </button>
-              <button
-                type="button"
-                onClick={() => setCategoryView('subcategories')}
-                className={`rounded-md px-2 py-1 transition-colors ${
-                  activeView === 'subcategories'
-                    ? 'bg-[var(--mg-brand)] text-white'
-                    : 'text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)]'
-                }`}
-              >
-                Subcategorías
-              </button>
-            </div>
-          )}
+          <LineChart data={hourlyTrendData} isToday={isToday} wide />
         </div>
-        <DonutChart
-          data={activeDonutData}
-          isToday={isToday}
-          showCategoryHint={activeView === 'subcategories'}
-        />
+
+        <div className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="flex h-full flex-col rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)]">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="h-3.5 w-1 rounded-full bg-[var(--mg-brand)]" aria-hidden="true" />
+                <h4 className="text-sm font-black tracking-tight text-[var(--mg-text-primary)]">
+                  Ventas por subcategoría
+                </h4>
+              </div>
+              {resolvedSubcategoryData.length > 0 && (
+                <span className="rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-2.5 py-0.5 text-[10px] font-black text-[var(--mg-text-secondary)]">
+                  {resolvedSubcategoryData.length} {resolvedSubcategoryData.length === 1 ? 'rubro' : 'rubros'}
+                </span>
+              )}
+            </div>
+            <DonutRing
+              data={resolvedSubcategoryData}
+              isToday={isToday}
+              activeIdx={activeIdx}
+              onHoverIndex={setHoveredIdx}
+              onSelectIndex={handleSelectIndex}
+            />
+          </div>
+
+          <div className="flex h-full flex-col rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)]">
+            <div className="mb-3">
+              <div className="flex items-center gap-2">
+                <span className="h-3.5 w-1 rounded-full bg-[var(--mg-brand)]" aria-hidden="true" />
+                <h4 className="text-sm font-black tracking-tight text-[var(--mg-text-primary)]">
+                  Ventas por subcategoría
+                </h4>
+              </div>
+              <p className="mt-1 pl-3 text-[11px] font-medium text-[var(--mg-text-muted)]">
+                Detalle de ventas por subcategoría
+              </p>
+            </div>
+            <SubcategoryDetailList
+              data={resolvedSubcategoryData}
+              isToday={isToday}
+              activeIdx={activeIdx}
+              selectedIdx={selectedIdx}
+              onHoverIndex={setHoveredIdx}
+              onSelectIndex={handleSelectIndex}
+              showCategoryHint
+            />
+          </div>
+        </div>
       </div>
 
-      <div className="flex h-full flex-col rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)]">
-        <div className="mb-3 flex items-center gap-2">
-          <span className="h-3.5 w-1 rounded-full bg-[var(--mg-brand)]" aria-hidden="true" />
-          <h4 className="flex items-center gap-1.5 text-sm font-black tracking-tight text-[var(--mg-text-primary)]">
-            <span>Tendencia de ingresos por media hora</span>
-          </h4>
+      {/* Derecha (1 columna, alto completo de las 2 filas): Desglose de productos vendidos */}
+      <div className="min-h-[420px] lg:relative">
+        <div className="h-full lg:absolute lg:inset-0">
+          <TopProductsCard
+            data={displayedProducts}
+            selectedSubcategory={selectedSubcategory}
+            onClearSubcategory={() => setSelectedSubKey(null)}
+            isToday={isToday}
+          />
         </div>
-        <LineChart data={hourlyTrendData} isToday={isToday} />
       </div>
     </div>
   );

@@ -27,7 +27,7 @@ import Setup from './pages/Setup';
 import Dashboard from './pages/Dashboard';
 import Sales from './pages/Sales';
 import CashRegister from './pages/CashRegister';
-import CashHistory from './pages/CashHistory';
+import CashierShifts from './pages/CashierShifts';
 import Compras from './pages/Compras';
 import Inventory from './pages/Inventory';
 import Supplies from './pages/Supplies';
@@ -393,8 +393,8 @@ export default function App() {
             <Route path="/" element={<Layout />}>
               <Route index element={<Dashboard />} />
               <Route path="ventas" element={<Sales />} />
-              <Route path="arqueo" element={<Navigate to="/equipo/arqueo" replace />} />
-              <Route path="arqueo/historial" element={<Navigate to="/equipo/arqueo/historial" replace />} />
+              <Route path="arqueo" element={<Navigate to="/equipo/turnos" replace />} />
+              <Route path="arqueo/historial" element={<Navigate to="/equipo/turnos" replace />} />
               <Route path="compras" element={<Compras />} />
               <Route path="inventario" element={<Inventory />} />
               <Route path="insumos" element={<Supplies />} />
@@ -404,9 +404,10 @@ export default function App() {
               <Route path="configuracion" element={<Settings />} />
               <Route path="sucursales" element={<Branches />} />
               <Route path="equipo" element={<Team />} />
+              <Route path="equipo/turnos" element={<CashierShifts />} />
 
               <Route path="equipo/arqueo" element={<CashRegister />} />
-              <Route path="equipo/arqueo/historial" element={<CashHistory />} />
+              <Route path="equipo/arqueo/historial" element={<Navigate to="/equipo/turnos" replace />} />
               <Route path="clientes" element={<Customers />} />
               <Route path="cxc" element={<Debts />} />
               <Route path="recibo/:saleId" element={<ReceiptView />} />
@@ -461,8 +462,8 @@ export default function App() {
           <Route path="/" element={<Layout />}>
             <Route index element={<Dashboard />} />
             <Route path="ventas" element={<Sales />} />
-            <Route path="arqueo" element={<Navigate to="/equipo/arqueo" replace />} />
-            <Route path="arqueo/historial" element={<Navigate to="/equipo/arqueo/historial" replace />} />
+            <Route path="arqueo" element={<Navigate to="/equipo/turnos" replace />} />
+            <Route path="arqueo/historial" element={<Navigate to="/equipo/turnos" replace />} />
             <Route path="compras" element={<Compras />} />
             <Route path="inventario" element={<Inventory />} />
             <Route path="insumos" element={<Supplies />} />
@@ -472,9 +473,10 @@ export default function App() {
             <Route path="configuracion" element={<Settings />} />
             <Route path="sucursales" element={<Branches />} />
             <Route path="equipo" element={<Team />} />
+            <Route path="equipo/turnos" element={<CashierShifts />} />
 
             <Route path="equipo/arqueo" element={<CashRegister />} />
-            <Route path="equipo/arqueo/historial" element={<CashHistory />} />
+            <Route path="equipo/arqueo/historial" element={<Navigate to="/equipo/turnos" replace />} />
             <Route path="clientes" element={<Customers />} />
             <Route path="cxc" element={<Debts />} />
             <Route path="recibo/:saleId" element={<ReceiptView />} />

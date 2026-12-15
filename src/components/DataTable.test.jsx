@@ -48,4 +48,33 @@ describe('DataTable', () => {
 
     expect(onSortChange).toHaveBeenCalledWith({ key: 'stock', dir: 'desc' });
   });
+
+  it('ordena de mayor a menor primero cuando la columna usa defaultSortDir desc', () => {
+    const dateColumns = [
+      { key: 'fecha', label: 'Fecha', sortable: true, defaultSortDir: 'desc', sortValue: (row) => row.ts },
+      { key: 'nombre', label: 'Nombre', sortable: true },
+    ];
+    const datedRows = [
+      { id: '1', fecha: '12/12/2026', ts: 100, nombre: 'Antigua' },
+      { id: '2', fecha: '14/12/2026', ts: 300, nombre: 'Reciente' },
+      { id: '3', fecha: '13/12/2026', ts: 200, nombre: 'Media' },
+    ];
+
+    render(<DataTable variant="clean" columns={dateColumns} rows={datedRows} getRowKey={(row) => row.id} />);
+
+    // Indicador de orden visible incluso sin orden activo
+    expect(screen.getByText('Fecha').closest('th')?.textContent).toContain('⇅');
+
+    // Primer clic: mayor a menor (más reciente primero)
+    fireEvent.click(screen.getByText('Fecha'));
+    expect(productNames()).toEqual(['14/12/2026', '13/12/2026', '12/12/2026']);
+
+    // Segundo clic: menor a mayor
+    fireEvent.click(screen.getByText('Fecha'));
+    expect(productNames()).toEqual(['12/12/2026', '13/12/2026', '14/12/2026']);
+
+    // Tercer clic: sin orden
+    fireEvent.click(screen.getByText('Fecha'));
+    expect(productNames()).toEqual(['12/12/2026', '14/12/2026', '13/12/2026']);
+  });
 });

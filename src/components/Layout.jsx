@@ -157,9 +157,8 @@ const NAV_ITEMS = [
     label: 'Equipo', Icon: UsersIcon, ownerOnly: true, key: 'team', basePath: '/equipo',
     children: [
       { to: '/equipo', label: 'Cajeros y accesos', key: 'team-list' },
+      { to: '/equipo/turnos', label: 'Turnos de cajeros', key: 'team-shifts' },
       { to: '/terminal', label: 'Modo Terminal (PC)', key: 'team-terminal' },
-      { to: '/equipo/arqueo', label: 'Arqueo de caja', key: 'team-cash-register' },
-      { to: '/equipo/arqueo/historial', label: 'Historial de cierres', key: 'team-cash-history' },
     ],
   },
   {
@@ -301,7 +300,7 @@ export default function Layout() {
     setExpandedGroups((prev) => ({ ...prev, [key]: !prev[key] }));
   }
 
-  const OWNER_ONLY_PATHS = ['/configuracion', '/inventario', '/insumos', '/promociones', '/reportes', '/sucursales', '/equipo', '/terminal', '/arqueo', '/arqueo/historial', '/equipo/arqueo', '/equipo/arqueo/historial', '/clientes', '/cxc'];
+  const OWNER_ONLY_PATHS = ['/configuracion', '/inventario', '/insumos', '/promociones', '/reportes', '/sucursales', '/equipo', '/equipo/turnos', '/terminal', '/arqueo', '/arqueo/historial', '/equipo/arqueo', '/equipo/arqueo/historial', '/clientes', '/cxc'];
   if (isCashier && OWNER_ONLY_PATHS.includes(location.pathname)) {
     return <Navigate to="/" replace />;
   }

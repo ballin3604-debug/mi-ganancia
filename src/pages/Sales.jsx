@@ -830,7 +830,7 @@ export default function Sales() {
       detail,
       amountDelta: Number(change.amountDelta || 0),
       reason: change.reason || '',
-      actorName: memberNameById[change.createdBy] || sale?.sellerName || sale?.seller_name || '—',
+      actorName: sale?.sellerName || sale?.seller_name || memberNameById[change.createdBy] || '—',
       branchName: branchNameById[change.branchId || sale?.branchId || sale?.branch_id || mainBranchId] || '—',
     };
   }), [bitacoraChanges, salesById, saleNumberById, memberNameById, branchNameById, mainBranchId]);
@@ -1181,7 +1181,7 @@ export default function Sales() {
   const rowDate = (r) => (r.createdAt?.toDate ? r.createdAt.toDate() : new Date(r.createdAt));
   const detailColumns = [
     {
-      key: 'fecha', label: 'Fecha', align: 'center', width: 'w-28', sortable: true,
+      key: 'fecha', label: 'Fecha', align: 'center', width: 'w-28', sortable: true, defaultSortDir: 'desc',
       sortValue: (r) => { const d = rowDate(r); return d instanceof Date && !Number.isNaN(d.getTime()) ? d.getTime() : 0; },
       render: (r) => {
         const d = rowDate(r);
@@ -1271,7 +1271,7 @@ export default function Sales() {
   // Columnas de la vista "Por ticket": una fila por venta completa.
   const ticketColumns = [
     {
-      key: 'fecha', label: 'Fecha', align: 'left', width: 'w-24', sortable: true,
+      key: 'fecha', label: 'Fecha', align: 'left', width: 'w-24', sortable: true, defaultSortDir: 'desc',
       sortValue: (r) => { const d = rowDate(r); return d instanceof Date && !Number.isNaN(d.getTime()) ? d.getTime() : 0; },
       render: (r) => {
         const d = rowDate(r);
@@ -1377,6 +1377,7 @@ export default function Sales() {
     return (
       <DataTable
         variant="clean"
+        defaultPageSize={25}
         storageKey="mg-reporte-ventas-items-columns-v2"
         getRowKey={(r) => r.rowKey}
         emptyMessage={emptyMessage}
@@ -1453,6 +1454,7 @@ export default function Sales() {
     return (
       <DataTable
         variant="clean"
+        defaultPageSize={25}
         storageKey="mg-reporte-ventas-tickets-columns-v1"
         getRowKey={(r) => r.id}
         emptyMessage={emptyMessage}
@@ -1568,7 +1570,7 @@ export default function Sales() {
       },
       {
         key: 'responsable',
-        label: 'Responsable',
+        label: 'Vendedor',
         width: 'w-36',
         render: (row) => (
           <div className="min-w-[100px]">
@@ -1600,6 +1602,7 @@ export default function Sales() {
     return (
       <DataTable
         variant="clean"
+        defaultPageSize={25}
         storageKey="mg-registro-cambios-columns-v1"
         getRowKey={(row) => row.rowKey}
         emptyMessage={emptyMessage}
@@ -1717,7 +1720,7 @@ export default function Sales() {
       { label: 'Detalle' },
       { label: 'Monto', align: 'right' },
       { label: 'Motivo' },
-      { label: 'Responsable' },
+      { label: 'Vendedor' },
       { label: 'Sede' },
     ];
     const rows = filteredBitacoraRows.map((row) => {
