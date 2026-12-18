@@ -49,7 +49,8 @@
       (function () {
         try {
           var themeColors = { blackgold: '#0A0908', gourmet: '#0E0E0E', yuzen: '#070B19', pastel: '#FAFAFA', veterinaria: '#552D98', navidad: '#0B1A14' };
-          var stored = localStorage.getItem('mg-theme');
+          var lastBiz = localStorage.getItem('mg_last_business_id');
+          var stored = (lastBiz && localStorage.getItem('mg-theme:' + lastBiz)) || localStorage.getItem('mg-theme');
           if (stored && themeColors[stored]) {
             document.documentElement.setAttribute('data-theme', stored);
             var meta = document.querySelector('meta[name="theme-color"]');

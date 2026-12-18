@@ -8,13 +8,17 @@ import {
   wakePrintAgent,
 } from '../services/printAgent';
 
-export function usePrintAgentStatus({ isDesktop = false, autoStart = false } = {}) {
-  const [config, setConfig] = useState(() => getPrintAgentConfig());
+export function usePrintAgentStatus({ isDesktop = false, autoStart = false, businessId = null } = {}) {
+  const [config, setConfig] = useState(() => getPrintAgentConfig(businessId));
   const [agent, setAgent] = useState(() => getPrintAgentStatus());
 
   useEffect(() => {
+    setConfig(getPrintAgentConfig(businessId));
+  }, [businessId]);
+
+  useEffect(() => {
     const syncConfig = (event) => {
-      setConfig(event?.detail || getPrintAgentConfig());
+      setConfig(event?.detail || getPrintAgentConfig(businessId));
     };
     window.addEventListener('mg-print-agent-changed', syncConfig);
     window.addEventListener('storage', syncConfig);
@@ -22,7 +26,7 @@ export function usePrintAgentStatus({ isDesktop = false, autoStart = false } = {
       window.removeEventListener('mg-print-agent-changed', syncConfig);
       window.removeEventListener('storage', syncConfig);
     };
-  }, []);
+  }, [businessId]);
 
   useEffect(() => subscribePrintAgentStatus(setAgent), []);
 

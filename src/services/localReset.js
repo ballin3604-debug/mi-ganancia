@@ -98,6 +98,7 @@ export async function applyLocalDataReset(businessId, token) {
   try {
     localStorage.setItem(`${RESET_KEY_PREFIX}${businessId}`, String(token));
     localStorage.removeItem('mg-product-form-draft');
+    localStorage.removeItem(`mg-product-form-draft:${businessId}`);
   } catch {
     return false;
   }

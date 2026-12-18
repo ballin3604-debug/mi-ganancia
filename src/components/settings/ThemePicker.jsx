@@ -1,4 +1,4 @@
-import { useAppTheme } from '../../context/ThemeContext';
+﻿import { useAppTheme } from '../../context/ThemeContext';
 
 function ThemePreview({ theme }) {
   const p = theme.preview || {};
@@ -73,7 +73,7 @@ export function ThemePicker({ bare = false }) {
             >
               {theme.seasonal && (
                 <span className="absolute -top-2.5 left-4 z-10 rounded-full border border-[#E6B84F]/60 bg-[#C8102E] px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white shadow-sm">
-                  🎄 Temporada
+                  ðŸŽ„ Temporada
                 </span>
               )}
               <ThemePreview theme={theme} />
@@ -91,7 +91,7 @@ export function ThemePicker({ bare = false }) {
                     ? 'border-[var(--mg-accent)] bg-[var(--mg-accent)] text-[var(--mg-accent-contrast)]'
                     : 'border-[var(--mg-border-hover)] text-transparent'
                 }`}>
-                  ✓
+                  âœ“
                 </span>
               </span>
               <span className="mt-2 flex items-center gap-1.5">
@@ -108,8 +108,9 @@ export function ThemePicker({ bare = false }) {
         })}
       </div>
       <p className="mt-2.5 px-1 text-[11px] font-medium text-[var(--mg-text-muted)]">
-        El tema se guarda en este dispositivo y se aplica al instante.
+        El tema se guarda para este negocio y se aplica al instante.
       </p>
     </div>
   );
 }
+

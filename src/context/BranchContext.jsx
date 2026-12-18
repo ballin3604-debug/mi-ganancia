@@ -1,28 +1,29 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+﻿import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { useAuth } from './AuthContext';
 import { usePlan } from '../hooks/usePlan';
 import { getBranches } from '../services/branches';
+import { readScopedStorage, writeScopedStorage, removeScopedStorage } from '../utils/businessScopedStorage';
 
 const BranchContext = createContext(null);
 const LS_KEY = 'mg-active-branch';
 
-function lsGet() {
-  try { return localStorage.getItem(LS_KEY); } catch { return null; }
+function lsGet(businessId) {
+  try { return readScopedStorage(LS_KEY, businessId); } catch { return null; }
 }
-function lsSet(v) {
+function lsSet(v, businessId) {
   try {
-    if (v) localStorage.setItem(LS_KEY, v);
-    else localStorage.removeItem(LS_KEY);
+    if (v) writeScopedStorage(LS_KEY, businessId, v);
+    else removeScopedStorage(LS_KEY, businessId);
   } catch { /* ignore */ }
 }
 
-// Sede operativa actual (sucursal o almacén). Se recuerda por dispositivo.
+// Sede operativa actual (sucursal o almacén). Se recuerda por negocio en este dispositivo.
 // Fase 1: organiza las VENTAS por sede (stock global). Fase 2: stock por sede.
 export function BranchProvider({ children }) {
   const { businessId, role, memberBranches } = useAuth();
   const { can } = usePlan();
   const [branches, setBranches] = useState([]);
-  const [activeBranchId, setActiveBranchId] = useState(() => lsGet());
+  const [activeBranchId, setActiveBranchId] = useState(() => lsGet(businessId));
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
@@ -51,7 +52,7 @@ export function BranchProvider({ children }) {
   }, [businessId]);
 
   useEffect(() => {
-    setActiveBranchId(lsGet());
+    setActiveBranchId(lsGet(businessId));
     fetchBranches();
   }, [businessId, fetchBranches]);
 
@@ -76,14 +77,14 @@ export function BranchProvider({ children }) {
     if (!visibleBranches.some((b) => b.id === activeBranchId)) {
       const main = visibleBranches.find((b) => b.isMain) || visibleBranches[0];
       setActiveBranchId(main.id);
-      lsSet(main.id);
+      lsSet(main.id, businessId);
     }
-  }, [visibleBranches, loading, activeBranchId]);
+  }, [visibleBranches, loading, activeBranchId, businessId]);
 
   function selectBranch(id) {
     if (role === 'cashier' && Array.isArray(memberBranches) && memberBranches.length > 0 && !memberBranches.includes(id)) return;
     setActiveBranchId(id);
-    lsSet(id);
+    lsSet(id, businessId);
   }
 
   const activeBranch = visibleBranches.find((b) => b.id === activeBranchId)

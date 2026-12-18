@@ -5,16 +5,17 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import Layout from './Layout';
 import { DemoModeProvider } from '../context/DemoModeContext';
 
-vi.mock('../context/AuthContext', () => ({
-  useAuth: () => ({
+vi.mock('../context/AuthContext', () => {
+  const value = ({
     user: { uid: 'owner-1', displayName: 'Alan', email: 'alan@test.com' },
     businessId: 'biz-1',
     role: 'owner',
     sellerName: 'Alan',
     isLocalCashier: false,
     localCashierId: null,
-  }),
-}));
+  });
+  return { AuthContext: { Provider: ({children}) => children }, useAuth: () => value, useAuthOptional: () => value };
+});
 
 vi.mock('../context/BranchContext', () => ({
   useBranches: () => ({ activeBranchId: 'b1' }),
@@ -72,7 +73,7 @@ function renderDemoLayout(initialEntry = '/modulos') {
 describe('Layout en modo demo', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    window.localStorage.setItem('mg_demo_mode', '1');
+    window.localStorage.setItem('mg_demo_mode:biz-1', '1');
     window.localStorage.removeItem('mg-sidebar-open');
   });
 

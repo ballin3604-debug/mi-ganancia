@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+﻿import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
@@ -63,7 +63,7 @@ export default function Dashboard() {
   // Restaurante: sin compras ni vencimientos en el inicio.
   const isRestaurantMode = !!sectorConfig?.features?.dishes;
   const isVetMode = !!sectorConfig?.features?.veterinary;
-  // El dueño puede ocultar existencias y alertas de stock desde Ajustes.
+  // El dueÃ±o puede ocultar existencias y alertas de stock desde Ajustes.
   const showStock = sectorConfig?.features?.stock !== false;
   const expiryWarningDays = getExpiryWarningDays(sectorConfig);
   const navigate = useNavigate();
@@ -183,7 +183,7 @@ export default function Dashboard() {
         if (active && results.some(Boolean)) setDaySyncVersion((v) => v + 1);
       })
       .catch((err) => {
-        console.warn('No se pudieron cargar ventas del día:', err);
+        console.warn('No se pudieron cargar ventas del dÃ­a:', err);
       })
       .finally(() => {
         if (active) setLoadingSelectedDay(false);
@@ -218,7 +218,7 @@ export default function Dashboard() {
     };
   }, [businessId]);
 
-  // Sede del Inicio: filtra todo el día (resumen, análisis, en vivo).
+  // Sede del Inicio: filtra todo el dÃ­a (resumen, anÃ¡lisis, en vivo).
   const { branches } = useBranches();
   const { can } = usePlan();
   const canBranches = can('branches');
@@ -237,13 +237,13 @@ export default function Dashboard() {
     [allSales, effectiveSelectedDate, cashSessions, mainBranchId]
   );
 
-  // Ventas vigentes: las canceladas no cuentan en totales, gráficos ni reportes.
+  // Ventas vigentes: las canceladas no cuentan en totales, grÃ¡ficos ni reportes.
   const activeTodaySales = useMemo(
     () => selectedDaySales.filter((s) => s.status !== 'cancelled'),
     [selectedDaySales]
   );
 
-  // Ventas visibles según rol (dueño ve todas, cajero solo las suyas)
+  // Ventas visibles segÃºn rol (dueÃ±o ve todas, cajero solo las suyas)
   const visibleSales = useMemo(() => (
     isOwner
       ? activeTodaySales
@@ -281,7 +281,7 @@ export default function Dashboard() {
     return todayOrderChanges.filter((change) => ids.has(change.saleId || change.sale_id));
   }, [homeOrderSales, todayOrderChanges]);
 
-  // Ítems solo de las ventas del día/sede visible
+  // Ãtems solo de las ventas del dÃ­a/sede visible
   const scopedItemsMap = useMemo(() => {
     const ids = new Set(daySales.map((s) => s.id));
     const out = {};
@@ -297,7 +297,7 @@ export default function Dashboard() {
 
 
 
-  // Cargar los ítems de cada venta visible (gráficos)
+  // Cargar los Ã­tems de cada venta visible (grÃ¡ficos)
   useEffect(() => {
     if (!businessId || daySales.length === 0) return;
     let alive = true;
@@ -380,7 +380,7 @@ export default function Dashboard() {
         const subcategories = hasNamedSub
           ? subEntries
             .map(([subKey, subVal]) => ({
-              label: subKey || 'Sin subcategoría',
+              label: subKey || 'Sin subcategorÃ­a',
               value: subVal,
               category: label,
             }))
@@ -439,7 +439,7 @@ export default function Dashboard() {
     const subProductsMap = {};
 
     resolvedItems.forEach(({ cat, rawSub, prodName, units, val, image }) => {
-      const subLabel = catHasNamedSub[cat] ? (rawSub || 'Sin subcategoría') : cat;
+      const subLabel = catHasNamedSub[cat] ? (rawSub || 'Sin subcategorÃ­a') : cat;
       const subKey = `${cat}::${subLabel}`;
 
       if (!globalProductsMap[prodName]) {
@@ -492,7 +492,7 @@ export default function Dashboard() {
     return trend;
   }, [daySales]);
 
-  // Productos que necesitan reposición (de la sede elegida si hay filtro)
+  // Productos que necesitan reposiciÃ³n (de la sede elegida si hay filtro)
   const lowStock = useMemo(() => {
     if (isOwner && homeBranch !== 'all' && branchStockRows.length > 0) {
       const byId = Object.fromEntries(products.map((p) => [p.id, p]));
@@ -508,7 +508,7 @@ export default function Dashboard() {
     return products.filter((p) => p.stock <= (p.minStock || 5));
   }, [products, homeBranch, branchStockRows, isOwner]);
 
-  // Pagos fijos con aviso activo, según la sede elegida en Inicio.
+  // Pagos fijos con aviso activo, segÃºn la sede elegida en Inicio.
   const fixedAlerts = useMemo(() => {
     const scoped = !isOwner || homeBranch === 'all'
       ? expenses
@@ -516,7 +516,7 @@ export default function Dashboard() {
     return buildFixedExpenseAlerts(scoped);
   }, [expenses, isOwner, homeBranch, mainBranchId]);
 
-  // Totales por método de pago (con soporte para mixtos)
+  // Totales por mÃ©todo de pago (con soporte para mixtos)
   const totalQr = daySales.reduce((sum, s) => {
     if (s.paymentMethod === 'qr') return sum + (s.total || 0);
     if (s.paymentMethod === 'mixto') return sum + (s.montoQR || 0);
@@ -546,7 +546,7 @@ export default function Dashboard() {
     });
   };
 
-  // Compras de hoy (reposiciones del día)
+  // Compras de hoy (reposiciones del dÃ­a)
   const comprasHoy = useMemo(() => {
     const list = replenishments.filter((r) => {
       const d = toSaleDate(r.createdAt ?? r.created_at);
@@ -558,7 +558,7 @@ export default function Dashboard() {
     };
   }, [replenishments, effectiveSelectedDate, cashSessions, mainBranchId]);
 
-  // Costo de lo vendido hoy (para la ganancia del día)
+  // Costo de lo vendido hoy (para la ganancia del dÃ­a)
   const cogsHoy = useMemo(() => (
     Object.values(scopedItemsMap).flat().reduce((sum, it) => {
       const cost = it.supplier_price ?? it.supplierPrice ?? null;
@@ -580,7 +580,7 @@ export default function Dashboard() {
       .reduce((s, e) => s + Number(e.amount || 0), 0)
   ), [expenses, isOwner, homeBranch, mainBranchId, effectiveSelectedDate, cashSessions]);
 
-  // Ganancia del día = ventas − costo − gastos
+  // Ganancia del dÃ­a = ventas âˆ’ costo âˆ’ gastos
   const gananciaHoy = totalHoy - cogsHoy - gastosHoy;
   const margenHoy = totalHoy > 0 ? (gananciaHoy / totalHoy) * 100 : 0;
 
@@ -640,9 +640,9 @@ export default function Dashboard() {
       }));
       const receiptItems = printItems.map((it) => ({
         ...it,
-        productName: it.presentation ? `${it.productName} · ${it.presentation}` : it.productName,
+        productName: it.presentation ? `${it.productName} Â· ${it.presentation}` : it.productName,
       }));
-      const agentConfig = getPrintAgentConfig();
+      const agentConfig = getPrintAgentConfig(businessId);
       let skipKitchenInBrowser = false;
       if (agentConfig.enabled) {
         const result = await printSaleTickets({
@@ -745,9 +745,9 @@ export default function Dashboard() {
   }).replace('.', '');
   const selectedBranchName = (branches.find((b) => b.id === homeBranch)?.name) || 'Sucursal';
   const summaryTitle = isSelectedToday
-    ? (homeBranch !== 'all' ? `Resumen del día · ${selectedBranchName}` : 'Resumen del día')
-    : (homeBranch !== 'all' ? `Resumen del ${shortSelectedLabel} · ${selectedBranchName}` : `Resumen del ${shortSelectedLabel}`);
-  const analysisTitle = isSelectedToday ? 'Análisis del día' : `Análisis del ${shortSelectedLabel}`;
+    ? (homeBranch !== 'all' ? `Resumen del dÃ­a Â· ${selectedBranchName}` : 'Resumen del dÃ­a')
+    : (homeBranch !== 'all' ? `Resumen del ${shortSelectedLabel} Â· ${selectedBranchName}` : `Resumen del ${shortSelectedLabel}`);
+  const analysisTitle = isSelectedToday ? 'AnÃ¡lisis del dÃ­a' : `AnÃ¡lisis del ${shortSelectedLabel}`;
 
   if (loading) {
     return <DashboardSkeleton />;
@@ -824,10 +824,10 @@ export default function Dashboard() {
         />
       </section>
 
-      {/* 3 — ALTERACIONES DE PRECIOS DE COMPRA */}
+      {/* 3 â€” ALTERACIONES DE PRECIOS DE COMPRA */}
       <PurchasePriceAlerts products={products} onNavigate={navigate} />
 
-      {/* 3 — PAGOS FIJOS */}
+      {/* 3 â€” PAGOS FIJOS */}
       <FixedExpenseAlerts
         alerts={fixedAlerts}
         onOpen={() => navigate('/egresos?tipo=fixed')}
@@ -836,7 +836,7 @@ export default function Dashboard() {
         busyId={alertBusyId}
       />
 
-      {/* 4 — PEDIDOS CON CAMBIOS (solo restaurante) */}
+      {/* 4 â€” PEDIDOS CON CAMBIOS (solo restaurante) */}
       {isRestaurantMode && (
         <OrderChangesCard
           changes={homeOrderChanges}
@@ -851,7 +851,7 @@ export default function Dashboard() {
         />
       )}
 
-      {/* 4A — AGENDA CLÍNICA (solo veterinaria) */}
+      {/* 4A â€” AGENDA CLÃNICA (solo veterinaria) */}
       {isVetMode && (
         <VetRemindersCard
           reminders={vetReminders}
@@ -870,7 +870,7 @@ export default function Dashboard() {
         />
       )}
 
-      {/* 4B — TURNOS DEL DÍA (desglose de caja por turno) */}
+      {/* 4B â€” TURNOS DEL DÃA (desglose de caja por turno) */}
       <DailyShiftsCard
         businessId={businessId}
         cashSessions={cashSessions}
@@ -885,7 +885,7 @@ export default function Dashboard() {
         onOpenCashRegister={() => navigate('/equipo/turnos')}
       />
 
-      {/* 5 — ALERTAS OPERATIVAS: stock y vencimientos */}
+      {/* 5 â€” ALERTAS OPERATIVAS: stock y vencimientos */}
       {((showStock && lowStock.length > 0) || !isRestaurantMode) && (
         <div className="mg-grid-auto">
           {showStock && (
@@ -906,10 +906,10 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* 6 — DESEMPEÑO POR SUCURSAL */}
+      {/* 6 â€” DESEMPEÃ‘O POR SUCURSAL */}
       {!isRestaurantMode && canBranches ? <OwnerPulse businessId={businessId} /> : null}
 
-      {/* 6 — ANÁLISIS DETALLADO (siempre visible) */}
+      {/* 6 â€” ANÃLISIS DETALLADO (siempre visible) */}
       <section>
         <SectionHeader title={analysisTitle} />
         <DashboardCharts
@@ -936,4 +936,5 @@ export default function Dashboard() {
     </motion.div>
   );
 }
+
 

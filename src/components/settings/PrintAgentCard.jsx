@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
+import { AuthContext } from '../../context/AuthContext';
 import { AppIcon } from '../icons';
 import {
   LATEST_PRINT_AGENT_VERSION,
@@ -71,7 +72,7 @@ function StatusBadge({ status, count, version }) {
 }
 
 export function PrintAgentCard({ businessName, settings }) {
-  const [config, setConfig] = useState(() => getPrintAgentConfig());
+  const [config, setConfig] = useState(() => getPrintAgentConfig(businessId));
   const [status, setStatus] = useState('idle');
   const [agentVersion, setAgentVersion] = useState('');
   const [printers, setPrinters] = useState([]);
@@ -81,14 +82,14 @@ export function PrintAgentCard({ businessName, settings }) {
   const [testState, setTestState] = useState(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [samePrinter, setSamePrinter] = useState(() => {
-    const initial = getPrintAgentConfig();
+    const initial = getPrintAgentConfig(businessId);
     return !initial.kitchenPrinter || initial.kitchenPrinter === initial.customerPrinter;
   });
 
   const applyAutoConfigure = useCallback((printerList) => {
     const best = pickBestPrinter(printerList);
     if (!best?.name) return;
-    const width = /80/.test(best.name) ? 80 : (/58/.test(best.name) ? 58 : getPrintAgentConfig().paperWidth);
+    const width = /80/.test(best.name) ? 80 : (/58/.test(best.name) ? 58 : getPrintAgentConfig(businessId).paperWidth);
     const next = savePrintAgentConfig({
       enabled: true,
       autoPrint: true,
@@ -97,7 +98,7 @@ export function PrintAgentCard({ businessName, settings }) {
       customerPrinter: best.name,
       kitchenPrinter: best.name,
       paperWidth: width,
-    });
+    }, businessId);
     setConfig(next);
     setSamePrinter(true);
     setTestState({
@@ -122,7 +123,7 @@ export function PrintAgentCard({ businessName, settings }) {
       const list = await listPrintAgentPrinters();
       setPrinters(list);
       setStatus('ok');
-      const current = getPrintAgentConfig();
+      const current = getPrintAgentConfig(businessId);
       if (current.enabled && !current.customerPrinter && list.length > 0) {
         const best = pickBestPrinter(list);
         if (best?.name) {
@@ -131,7 +132,7 @@ export function PrintAgentCard({ businessName, settings }) {
             customerPrinter: best.name,
             kitchenPrinter: current.kitchenPrinter || best.name,
             paperWidth: width,
-          }));
+          }, businessId));
         }
       }
     } catch (err) {
@@ -176,7 +177,7 @@ export function PrintAgentCard({ businessName, settings }) {
   }
 
   function update(patch) {
-    setConfig(savePrintAgentConfig(patch));
+    setConfig(savePrintAgentConfig(patch, businessId));
     setTestState(null);
   }
 

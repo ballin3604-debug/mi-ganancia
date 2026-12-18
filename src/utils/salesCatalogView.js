@@ -8,6 +8,8 @@ export const SALES_CATALOG_LAYOUTS = {
   CAROUSEL: 'carousel',
 };
 
+import { readScopedStorage, writeScopedStorage } from './businessScopedStorage';
+
 export const SALES_CATALOG_SORTS = {
   ALPHABETICAL: 'alphabetical',
   BEST_SELLING: 'best_selling',
@@ -35,29 +37,30 @@ export function normalizeSalesCatalogLayout(value) {
     : SALES_CATALOG_LAYOUTS.GRID;
 }
 
-function readLocalValue(key) {
+function readLocalValue(key, businessId) {
   if (typeof window === 'undefined') return undefined;
   try {
-    return window.localStorage.getItem(key) || undefined;
+    const scoped = readScopedStorage(key, businessId);
+    return scoped || undefined;
   } catch {
     return undefined;
   }
 }
 
-export function saveSalesCatalogLayoutLocal(value) {
+export function saveSalesCatalogLayoutLocal(value, businessId) {
   const normalized = normalizeSalesCatalogLayout(value);
   if (typeof window === 'undefined') return normalized;
   try {
-    window.localStorage.setItem(LAYOUT_STORAGE_KEY, normalized);
+    writeScopedStorage(LAYOUT_STORAGE_KEY, businessId, normalized);
   } catch { /* ignore */ }
   return normalized;
 }
 
-export function getSalesCatalogLayoutFromSettings(settings, sectorConfig) {
+export function getSalesCatalogLayoutFromSettings(settings, sectorConfig, businessId) {
   const raw = settings?.sector_config?.salesCatalogLayout
     ?? settings?.sectorConfig?.salesCatalogLayout
     ?? sectorConfig?.salesCatalogLayout
-    ?? readLocalValue(LAYOUT_STORAGE_KEY);
+    ?? readLocalValue(LAYOUT_STORAGE_KEY, businessId);
   return normalizeSalesCatalogLayout(raw);
 }
 
@@ -67,20 +70,20 @@ export function normalizeSalesCatalogSort(value) {
     : SALES_CATALOG_SORTS.ALPHABETICAL;
 }
 
-export function saveSalesCatalogSortLocal(value) {
+export function saveSalesCatalogSortLocal(value, businessId) {
   const normalized = normalizeSalesCatalogSort(value);
   if (typeof window === 'undefined') return normalized;
   try {
-    window.localStorage.setItem(SORT_STORAGE_KEY, normalized);
+    writeScopedStorage(SORT_STORAGE_KEY, businessId, normalized);
   } catch { /* ignore */ }
   return normalized;
 }
 
-export function getSalesCatalogSortFromSettings(settings, sectorConfig) {
+export function getSalesCatalogSortFromSettings(settings, sectorConfig, businessId) {
   const raw = settings?.sector_config?.salesCatalogSort
     ?? settings?.sectorConfig?.salesCatalogSort
     ?? sectorConfig?.salesCatalogSort
-    ?? readLocalValue(SORT_STORAGE_KEY);
+    ?? readLocalValue(SORT_STORAGE_KEY, businessId);
   return normalizeSalesCatalogSort(raw);
 }
 

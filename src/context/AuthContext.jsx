@@ -15,7 +15,7 @@ import {
   clearTerminalSession,
 } from '../services/terminalSession';
 
-const AuthContext = createContext(null);
+export const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const terminalCtx = useContext(TerminalContext);
@@ -352,4 +352,8 @@ export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
+}
+
+export function useAuthOptional() {
+  return useContext(AuthContext);
 }

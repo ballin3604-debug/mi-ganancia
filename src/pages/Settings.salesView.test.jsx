@@ -9,14 +9,15 @@ const state = vi.hoisted(() => ({
   updateBusinessSectorConfig: vi.fn(async (_businessId, updater) => updater({})),
 }));
 
-vi.mock('../context/AuthContext', () => ({
-  useAuth: () => ({
+vi.mock('../context/AuthContext', () => {
+  const value = ({
     businessId: 'biz-1',
     admin: false,
     user: { uid: 'owner-1', email: 'dueno@test.com', displayName: 'Dueño' },
     role: 'owner',
-  }),
-}));
+  });
+  return { AuthContext: { Provider: ({children}) => children }, useAuth: () => value, useAuthOptional: () => value };
+});
 
 vi.mock('../context/BusinessContext', () => ({
   useBusiness: () => ({

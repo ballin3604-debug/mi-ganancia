@@ -118,8 +118,11 @@ export const APP_THEMES = [
   },
 ];
 
+import { readScopedStorage, writeScopedStorage } from '../utils/businessScopedStorage';
+
 export const DEFAULT_THEME_ID = 'clasico';
 export const THEME_STORAGE_KEY = 'mg-theme';
+export const LAST_THEME_BUSINESS_KEY = 'mg_last_business_id';
 export const BLACKGOLD_THEME_ID = 'blackgold';
 export const VETERINARIA_THEME_ID = 'veterinaria';
 export const NAVIDAD_THEME_ID = 'navidad';
@@ -128,10 +131,11 @@ export function getThemeMeta(id) {
   return APP_THEMES.find((theme) => theme.id === id) || APP_THEMES[0];
 }
 
-export function readStoredThemeId() {
+export function readStoredThemeId(businessId) {
   if (typeof window === 'undefined') return DEFAULT_THEME_ID;
   try {
-    return getThemeMeta(window.localStorage.getItem(THEME_STORAGE_KEY)).id;
+    const raw = readScopedStorage(THEME_STORAGE_KEY, businessId);
+    return getThemeMeta(raw).id;
   } catch {
     return DEFAULT_THEME_ID;
   }
@@ -146,10 +150,10 @@ export function applyThemeToDocument(id) {
   if (metaTag) metaTag.setAttribute('content', meta.themeColor);
 }
 
-export function persistThemeId(id) {
+export function persistThemeId(id, businessId) {
   const meta = getThemeMeta(id);
   try {
-    window.localStorage.setItem(THEME_STORAGE_KEY, meta.id);
+    writeScopedStorage(THEME_STORAGE_KEY, businessId, meta.id);
   } catch {
     // El tema igual se aplica en esta sesión.
   }

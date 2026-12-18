@@ -349,7 +349,7 @@ export default function Compras() {
                 variant="clean"
                 columns={historyColumns}
                 rows={filteredReplenishments}
-                storageKey="mg-compras-report-columns"
+                storageKey="mg-compras-report-columns" businessId={businessId}
                 getRowKey={(r) => r.id}
                 emptyMessage="No hay compras registradas en el rango de fechas seleccionado."
                 footer={[

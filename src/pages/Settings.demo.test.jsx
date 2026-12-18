@@ -4,14 +4,15 @@ import '@testing-library/jest-dom/vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { DemoModeProvider } from '../context/DemoModeContext';
 
-vi.mock('../context/AuthContext', () => ({
-  useAuth: () => ({
+vi.mock('../context/AuthContext', () => {
+  const value = ({
     businessId: 'biz-1',
     admin: false,
     user: { uid: 'owner-1', email: 'dueno@test.com', displayName: 'Dueño' },
     role: 'owner',
-  }),
-}));
+  });
+  return { AuthContext: { Provider: ({children}) => children }, useAuth: () => value, useAuthOptional: () => value };
+});
 
 vi.mock('../context/BusinessContext', () => ({
   useBusiness: () => ({
@@ -82,11 +83,11 @@ describe('Settings - Modo demo', () => {
 
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-checked', 'true');
-    expect(window.localStorage.getItem('mg_demo_mode')).toBe('1');
+    expect(window.localStorage.getItem('mg_demo_mode:biz-1')).toBe('1');
     expect(screen.getByRole('button', { name: /Abrir vista de módulos/ })).toBeInTheDocument();
 
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-checked', 'false');
-    expect(window.localStorage.getItem('mg_demo_mode')).toBe('0');
+    expect(window.localStorage.getItem('mg_demo_mode:biz-1')).toBe('0');
   });
 });

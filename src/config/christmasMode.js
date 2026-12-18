@@ -1,3 +1,5 @@
+import { readScopedStorage, writeScopedStorage } from '../utils/businessScopedStorage';
+
 export const CHRISTMAS_STORAGE_KEY = 'mg_christmas_mode';
 export const DEFAULT_CHRISTMAS_MODE = isChristmasSeason();
 
@@ -7,9 +9,9 @@ export function isChristmasSeason(date = new Date()) {
   return month === 11 || (month === 0 && day <= 6);
 }
 
-export function readStoredChristmasMode() {
+export function readStoredChristmasMode(businessId) {
   try {
-    const raw = window.localStorage.getItem(CHRISTMAS_STORAGE_KEY);
+    const raw = readScopedStorage(CHRISTMAS_STORAGE_KEY, businessId);
     if (raw === null) return isChristmasSeason();
     return raw === '1' || raw === 'true';
   } catch {
@@ -17,10 +19,10 @@ export function readStoredChristmasMode() {
   }
 }
 
-export function persistChristmasMode(enabled) {
+export function persistChristmasMode(enabled, businessId) {
   const next = Boolean(enabled);
   try {
-    window.localStorage.setItem(CHRISTMAS_STORAGE_KEY, next ? '1' : '0');
+    writeScopedStorage(CHRISTMAS_STORAGE_KEY, businessId, next ? '1' : '0');
   } catch {
   }
   return next;

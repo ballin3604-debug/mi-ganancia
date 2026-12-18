@@ -5,6 +5,31 @@ import { resolveImageDataUrlForPrint } from './mediaStorage';
 const AGENT_HOSTS = ['http://127.0.0.1:17800', 'http://localhost:17800'];
 const CONFIG_KEY = 'mg_print_agent_v1';
 
+function resolveConfigBusinessId(businessId) {
+  if (businessId) return String(businessId);
+  try { return localStorage.getItem('mg_last_business_id') || null; } catch { return null; }
+}
+function configKey(businessId) {
+  const id = resolveConfigBusinessId(businessId);
+  return id ? `${CONFIG_KEY}:${id}` : CONFIG_KEY;
+}
+function readConfigRaw(businessId) {
+  const key = configKey(businessId);
+  const raw = localStorage.getItem(key);
+  if (raw != null) return raw;
+  const id = resolveConfigBusinessId(businessId);
+  if (!id) return localStorage.getItem(CONFIG_KEY);
+  const legacy = localStorage.getItem(CONFIG_KEY);
+  if (legacy == null) return null;
+  const last = resolveConfigBusinessId(null);
+  if (last && last !== String(id)) return null;
+  try {
+    localStorage.setItem(key, legacy);
+    localStorage.removeItem(CONFIG_KEY);
+  } catch {}
+  return legacy;
+}
+
 export const LATEST_PRINT_AGENT_VERSION = '1.1.0';
 export const PRINT_AGENT_WAKE_URL = 'miganancia-print://start';
 
@@ -80,20 +105,20 @@ function normalizeConfig(value) {
   return config;
 }
 
-export function getPrintAgentConfig() {
+export function getPrintAgentConfig(businessId) {
   try {
-    return normalizeConfig(JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}'));
+    return normalizeConfig(JSON.parse(readConfigRaw(businessId) || '{}'));
   } catch {
     return normalizeConfig({});
   }
 }
 
-export function savePrintAgentConfig(patch) {
-  const next = normalizeConfig({ ...getPrintAgentConfig(), ...(patch || {}) });
+export function savePrintAgentConfig(patch, businessId) {
+  const next = normalizeConfig({ ...getPrintAgentConfig(businessId), ...(patch || {}) });
   try {
-    localStorage.setItem(CONFIG_KEY, JSON.stringify(next));
+    localStorage.setItem(configKey(businessId), JSON.stringify(next));
   } catch {
-    // Modo privado o almacenamiento lleno: la configuración vive solo en memoria.
+    // Modo privado o almacenamiento lleno: la configuracion vive solo en memoria.
   }
   try {
     window.dispatchEvent(new CustomEvent('mg-print-agent-changed', { detail: next }));

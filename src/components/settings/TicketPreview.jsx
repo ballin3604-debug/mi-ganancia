@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+﻿import { useContext, useEffect, useState } from 'react';
 import { AppIcon } from '../icons';
 import { getReceiptFormat } from '../../utils/receiptFormat';
+import { AuthContext } from '../../context/AuthContext';
 import { amountToWords } from '../../utils/numberToWords';
 import { restaurantTotalLine } from '../../utils/receiptTotals';
 import { resolveReceiptHeaderBrand } from '../../utils/receiptBranding';
@@ -8,7 +9,7 @@ import { printReceipt } from '../Receipt';
 
 // Vista previa en vivo del ticket con los datos reales del negocio.
 // Estilos existentes intactos; solo se agregan los campos antes inexistentes:
-// razón social, NIT, ciudad, mensaje de pie y QR condicional + botón de prueba.
+// razÃ³n social, NIT, ciudad, mensaje de pie y QR condicional + botÃ³n de prueba.
 export function TicketPreview({
   businessName, slogan, phone, address, city,
   legalName, nit, footerMessage, showQrOnTicket = true,
@@ -25,8 +26,8 @@ export function TicketPreview({
   }, [format]);
 
   const demoTotal = 445;
-  const footer = (footerMessage || '').trim() || '¡Gracias por su compra! Conserve su recibo.';
-  const fullAddress = [address, city].filter(Boolean).join(' · ') || 'Dirección de la tienda';
+  const footer = (footerMessage || '').trim() || 'Â¡Gracias por su compra! Conserve su recibo.';
+  const fullAddress = [address, city].filter(Boolean).join(' Â· ') || 'DirecciÃ³n de la tienda';
   const showQr = showQrOnTicket && !!qrData;
   const brand = resolveReceiptHeaderBrand({ businessName, logoData });
 
@@ -103,7 +104,7 @@ export function TicketPreview({
             <div className="text-[10px] text-slate-500">Tel: {phone || '00000000'}</div>
           </div>
           <div className="text-[10px] space-y-0.5 text-slate-600 pb-2 border-b border-dashed border-slate-300">
-            <div className="flex justify-between"><span>TICKET N°: 004819</span><span>CAJA: 01</span></div>
+            <div className="flex justify-between"><span>TICKET NÂ°: 004819</span><span>CAJA: 01</span></div>
             <div className="flex justify-between"><span>ATENDIDO POR: Alan</span><span>12/10/2026</span></div>
           </div>
           <div className="space-y-1.5 pb-3 border-b border-dashed border-slate-300">
@@ -147,11 +148,11 @@ export function TicketPreview({
               {legalName && <p className="text-[11px] text-slate-500">{legalName}</p>}
               {nit && <p className="text-[11px] text-slate-500">NIT: {nit}</p>}
               <p className="text-[11px] text-slate-600 mt-1">{fullAddress}</p>
-              <p className="text-[11px] text-slate-600">Tel: {phone || '—'}</p>
+              <p className="text-[11px] text-slate-600">Tel: {phone || 'â€”'}</p>
             </div>
             <div className="text-right">
               <div className="font-mono font-bold text-slate-800 text-sm">RECIBO</div>
-              <div className="text-xs font-mono text-slate-500">N° R-002194</div>
+              <div className="text-xs font-mono text-slate-500">NÂ° R-002194</div>
             </div>
           </div>
           <div className="flex justify-between text-xs text-slate-600">
@@ -178,3 +179,4 @@ export function TicketPreview({
     </div>
   );
 }
+

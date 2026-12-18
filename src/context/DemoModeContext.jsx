@@ -1,14 +1,20 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { persistDemoMode, readStoredDemoMode } from '../config/demoMode';
+import { useAuthOptional } from './AuthContext';
 
 const DemoModeContext = createContext(null);
 
 export function DemoModeProvider({ children }) {
-  const [demoMode, setDemoModeState] = useState(() => readStoredDemoMode());
+  const businessId = useAuthOptional()?.businessId || null;
+  const [demoMode, setDemoModeState] = useState(() => readStoredDemoMode(businessId));
+
+  useEffect(() => {
+    setDemoModeState(readStoredDemoMode(businessId));
+  }, [businessId]);
 
   const setDemoMode = useCallback((enabled) => {
-    setDemoModeState(persistDemoMode(enabled));
-  }, []);
+    setDemoModeState(persistDemoMode(enabled, businessId));
+  }, [businessId]);
 
   const value = useMemo(() => ({ demoMode, setDemoMode }), [demoMode, setDemoMode]);
 

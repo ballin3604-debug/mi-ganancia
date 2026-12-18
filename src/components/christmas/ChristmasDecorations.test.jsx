@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { ThemeProvider, useChristmasMode } from '../../context/ThemeContext';
 import { CHRISTMAS_STORAGE_KEY } from '../../config/christmasMode';
+import { scopedStorageKey } from '../../utils/businessScopedStorage';
 import {
   ChristmasEmptyCartSanta,
   ChristmasHollyBell,
@@ -73,13 +74,13 @@ describe('Modo Navideño', () => {
     fireEvent.click(toggle);
 
     expect(toggle).toHaveAttribute('aria-checked', 'false');
-    expect(window.localStorage.getItem(CHRISTMAS_STORAGE_KEY)).toBe('0');
+    expect(window.localStorage.getItem(CHRISTMAS_STORAGE_KEY + ':__nobusiness__')).toBe('0');
     expect(document.documentElement.classList.contains('modo-navidad')).toBe(false);
     expect(screen.queryByTestId('xmas-lights-bar')).not.toBeInTheDocument();
     expect(screen.queryByTestId('xmas-snowfall')).not.toBeInTheDocument();
 
     fireEvent.click(toggle);
-    expect(window.localStorage.getItem(CHRISTMAS_STORAGE_KEY)).toBe('1');
+    expect(window.localStorage.getItem(CHRISTMAS_STORAGE_KEY + ':__nobusiness__')).toBe('1');
     expect(screen.getByTestId('xmas-lights-bar')).toBeInTheDocument();
   });
 });

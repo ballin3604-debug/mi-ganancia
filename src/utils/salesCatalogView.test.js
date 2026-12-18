@@ -96,4 +96,16 @@ describe('salesCatalogView', () => {
     expect(sortedFlat[0].id).toBe('p5');
     expect(sortedFlat[1].id).toBe('p1');
   });
+
+  it('aísla layout y orden por negocio', () => {
+    saveSalesCatalogLayoutLocal(SALES_CATALOG_LAYOUTS.CAROUSEL, 'biz-a');
+    saveSalesCatalogSortLocal(SALES_CATALOG_SORTS.BEST_SELLING, 'biz-a');
+    saveSalesCatalogLayoutLocal(SALES_CATALOG_LAYOUTS.GRID, 'biz-b');
+
+    expect(getSalesCatalogLayoutFromSettings({}, undefined, 'biz-a')).toBe(SALES_CATALOG_LAYOUTS.CAROUSEL);
+    expect(getSalesCatalogSortFromSettings({}, undefined, 'biz-a')).toBe(SALES_CATALOG_SORTS.BEST_SELLING);
+    expect(getSalesCatalogLayoutFromSettings({}, undefined, 'biz-b')).toBe(SALES_CATALOG_LAYOUTS.GRID);
+    expect(getSalesCatalogSortFromSettings({}, undefined, 'biz-b')).toBe(SALES_CATALOG_SORTS.ALPHABETICAL);
+    expect(getSalesCatalogLayoutFromSettings({}, undefined, 'biz-c')).toBe(SALES_CATALOG_LAYOUTS.GRID);
+  });
 });

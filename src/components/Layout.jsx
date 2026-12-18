@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useMemo, useCallback, useEffect, memo, useRef, useSyncExternalStore } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Outlet, NavLink, Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -21,7 +21,7 @@ import {
   ChristmasSnowfall,
 } from './christmas/ChristmasDecorations';
 
-// ── Icons (estilo iOS — outline, stroke 1.8) ─────────────────────────────
+// â”€â”€ Icons (estilo iOS — outline, stroke 1.8) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function HomeIcon() {
   return (
     <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
@@ -301,20 +301,45 @@ export default function Layout() {
   const [showMenuDrawer, setShowMenuDrawer] = useState(false);
   const [showLogout, setShowLogout] = useState(false);
   const [isErrorPanelOpen, setIsErrorPanelOpen] = useState(false);
+  const sidebarHydratedBizRef = useRef(businessId || null);
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     try {
-      const saved = localStorage.getItem('mg-sidebar-open');
-      return saved === null ? true : saved === 'true';
-    } catch {
+      const key = businessId ? 'mg-sidebar-open:' + businessId : 'mg-sidebar-open';
+      const saved = localStorage.getItem(key);
+      if (saved !== null) return saved === 'true';
+      if (businessId) {
+        const legacy = localStorage.getItem('mg-sidebar-open');
+        if (legacy !== null) {
+          localStorage.setItem(key, legacy);
+          localStorage.removeItem('mg-sidebar-open');
+          return legacy === 'true';
+        }
+      }
       return true;
-    }
+    } catch { return true; }
   });
 
   useEffect(() => {
+    if (!businessId) return;
+    sidebarHydratedBizRef.current = null;
     try {
-      localStorage.setItem('mg-sidebar-open', String(sidebarOpen));
+      const key = 'mg-sidebar-open:' + businessId;
+      const saved = localStorage.getItem(key);
+      setSidebarOpen(saved !== null ? saved === 'true' : true);
+    } catch {
+      setSidebarOpen(true);
+    } finally {
+      sidebarHydratedBizRef.current = businessId;
+    }
+  }, [businessId]);
+
+  useEffect(() => {
+    if (!businessId) return;
+    if (sidebarHydratedBizRef.current !== businessId) return;
+    try {
+      localStorage.setItem('mg-sidebar-open:' + businessId, String(sidebarOpen));
     } catch { /* localStorage no disponible, ignorar */ }
-  }, [sidebarOpen]);
+  }, [sidebarOpen, businessId]);
   const [expandedGroups, setExpandedGroups] = useState(() => {
     const initial = {};
     NAV_ITEMS.forEach((item) => {
@@ -517,7 +542,7 @@ export default function Layout() {
     <div className="min-h-screen bg-[var(--mg-bg-base)] flex flex-col lg:flex-row">
       <ChristmasSnowfall />
 
-      {/* ── DESKTOP SIDEBAR ── */}
+      {/* â”€â”€ DESKTOP SIDEBAR â”€â”€ */}
       <aside className={`hidden lg:flex flex-col relative bg-[var(--mg-bg-surface)] border-r border-[var(--mg-border)] shrink-0 sticky top-0 h-screen transition-[width] duration-300 ${sidebarOpen ? 'w-60' : 'w-[76px]'}`}>
         <button
           type="button"
@@ -559,7 +584,7 @@ export default function Layout() {
                     onClick={() => setIsErrorPanelOpen(true)}
                     className="mt-1.5 bg-[var(--mg-gold-bg)] hover:brightness-95 text-[var(--mg-gold-text)] text-[9px] font-bold px-2 py-0.5 rounded-full border border-[var(--mg-gold-border)] w-max flex items-center gap-1 shrink-0 cursor-pointer transition-all"
                   >
-                    <span>⏳ {pendingCount} por sincronizar</span>
+                    <span>â³ {pendingCount} por sincronizar</span>
                   </button>
                 )}
                 {errorCount > 0 && (
@@ -567,7 +592,7 @@ export default function Layout() {
                     onClick={() => setIsErrorPanelOpen(true)}
                     className="mt-1.5 bg-[var(--mg-danger-bg)] hover:brightness-95 text-[var(--mg-danger)] text-[9px] font-bold px-2 py-0.5 rounded-full border border-[var(--mg-danger-border)] w-max flex items-center gap-1 shrink-0 cursor-pointer transition-all"
                   >
-                    <span>⚠️ {errorCount} con error</span>
+                    <span>âš ï¸ {errorCount} con error</span>
                   </button>
                 )}
               </div>
@@ -882,7 +907,7 @@ export default function Layout() {
                         onClick={() => setIsErrorPanelOpen(true)}
                         className="inline-block bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)] text-[9px] font-extrabold px-1.5 py-0.5 rounded-md border border-[var(--mg-gold-border)] cursor-pointer hover:brightness-95 transition-all"
                       >
-                        ⏳ {pendingCount} pend.
+                        â³ {pendingCount} pend.
                       </button>
                     )}
                     {errorCount > 0 && (
@@ -890,7 +915,7 @@ export default function Layout() {
                         onClick={() => setIsErrorPanelOpen(true)}
                         className="inline-block bg-[var(--mg-danger-bg)] text-[var(--mg-danger)] text-[9px] font-extrabold px-1.5 py-0.5 rounded-md border border-[var(--mg-danger-border)] transition-all cursor-pointer hover:brightness-95"
                       >
-                        ⚠️ {errorCount} con error
+                        âš ï¸ {errorCount} con error
                       </button>
                     )}
                   </div>
@@ -1322,3 +1347,5 @@ export default function Layout() {
     </div>
   );
 }
+
+

@@ -12,12 +12,27 @@ import {
   persistChristmasMode,
   readStoredChristmasMode,
 } from '../config/christmasMode';
+import { readLastBusinessId, rememberLastBusinessId } from '../utils/businessScopedStorage';
+import { useAuthOptional } from './AuthContext';
 
 const ThemeContext = createContext(null);
 
 export function ThemeProvider({ children }) {
-  const [themeId, setThemeIdState] = useState(() => readStoredThemeId());
-  const [christmasMode, setChristmasModeState] = useState(() => readStoredChristmasMode());
+  const businessId = useAuthOptional()?.businessId || null;
+  const scopeId = businessId || readLastBusinessId();
+  const [themeId, setThemeIdState] = useState(() => readStoredThemeId(scopeId));
+  const [christmasMode, setChristmasModeState] = useState(() => readStoredChristmasMode(scopeId));
+
+  useEffect(() => {
+    if (businessId) rememberLastBusinessId(businessId);
+    const nextScope = businessId || readLastBusinessId();
+    const nextTheme = readStoredThemeId(nextScope);
+    const nextChristmas = readStoredChristmasMode(nextScope);
+    setThemeIdState(nextTheme);
+    setChristmasModeState(nextChristmas);
+    applyThemeToDocument(nextTheme);
+    applyChristmasModeToDocument(nextChristmas);
+  }, [businessId]);
 
   useEffect(() => {
     applyThemeToDocument(themeId);
@@ -28,16 +43,19 @@ export function ThemeProvider({ children }) {
   }, [christmasMode]);
 
   const setThemeId = useCallback((id) => {
-    setThemeIdState(persistThemeId(id));
-  }, []);
+    const target = businessId || readLastBusinessId();
+    setThemeIdState(persistThemeId(id, target));
+  }, [businessId]);
 
   const setChristmasMode = useCallback((enabled) => {
-    setChristmasModeState(persistChristmasMode(enabled));
-  }, []);
+    const target = businessId || readLastBusinessId();
+    setChristmasModeState(persistChristmasMode(enabled, target));
+  }, [businessId]);
 
   const toggleChristmasMode = useCallback(() => {
-    setChristmasModeState((prev) => persistChristmasMode(!prev));
-  }, []);
+    const target = businessId || readLastBusinessId();
+    setChristmasModeState((prev) => persistChristmasMode(!prev, target));
+  }, [businessId]);
 
   const value = useMemo(() => ({
     themeId,

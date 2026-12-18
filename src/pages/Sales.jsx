@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, Fragment } from 'react';
+﻿import { useState, useEffect, useRef, useMemo, Fragment } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext';
@@ -98,7 +98,7 @@ function formatPortionRange(options) {
   if (prices.length === 0) return formatBs(0);
   const min = Math.min(...prices);
   const max = Math.max(...prices);
-  return min === max ? formatBs(min) : `${formatBs(min)} – ${formatBs(max)}`;
+  return min === max ? formatBs(min) : `${formatBs(min)} â€“ ${formatBs(max)}`;
 }
 
 const REPORT_FILTERS_PREFIX = 'mg-sales-report-filters';
@@ -141,15 +141,15 @@ export default function Sales() {
   const canSeeCosts = isOwner || hasPermission('ver_costos');
   const canExport = hasPermission('exportar');
   const { business, settings, sectorConfig, tipoNegocio } = useBusiness();
-  // Restaurante: tickets sin cliente ni código de barras.
+  // Restaurante: tickets sin cliente ni cÃ³digo de barras.
   const isRestaurantMode = !!sectorConfig?.features?.dishes;
   const showStock = sectorConfig?.features?.stock !== false;
   const scannerEnabled = sectorConfig?.features?.scanner !== false;
   const salesCatalogView = getSalesCatalogViewFromSettings(settings, sectorConfig);
   const isCompactCatalog = salesCatalogView === SALES_CATALOG_VIEWS.COMPACT;
-  const salesCatalogLayout = getSalesCatalogLayoutFromSettings(settings, sectorConfig);
+  const salesCatalogLayout = getSalesCatalogLayoutFromSettings(settings, sectorConfig, businessId);
   const isCategoryCarousel = salesCatalogLayout === SALES_CATALOG_LAYOUTS.CAROUSEL;
-  const settingsCatalogSort = getSalesCatalogSortFromSettings(settings, sectorConfig);
+  const settingsCatalogSort = getSalesCatalogSortFromSettings(settings, sectorConfig, businessId);
   const [catalogSort, setCatalogSort] = useState(settingsCatalogSort);
   useEffect(() => {
     setCatalogSort(settingsCatalogSort);
@@ -163,7 +163,7 @@ export default function Sales() {
     restaurantMode: isRestaurantMode,
   };
   const { branches, activeBranchId, activeBranch, selectBranch } = useBranches();
-  // Un almacén custodia y distribuye: no vende al público en ningún caso.
+  // Un almacÃ©n custodia y distribuye: no vende al pÃºblico en ningÃºn caso.
   const sellingBlocked = activeBranch?.type === 'almacen';
   const [searchParams] = useSearchParams();
   const savedReportFilters = useMemo(
@@ -196,9 +196,9 @@ export default function Sales() {
   const [editCancelMode, setEditCancelMode] = useState(false);
   const [orderFlash, setOrderFlash] = useState(null);
   const navigate = useNavigate();
-  // Si se llega acá desde otro reporte (p.ej. "Total Vendido" en Ganancias
+  // Si se llega acÃ¡ desde otro reporte (p.ej. "Total Vendido" en Ganancias
   // Diarias) con ?start=&end=, se respeta ese rango en vez del default de
-  // mes-a-la-fecha — así el usuario no tiene que volver a fijarse si las
+  // mes-a-la-fecha â€” asÃ­ el usuario no tiene que volver a fijarse si las
   // fechas coinciden con el reporte del que vino.
   const [reportStartDate, setReportStartDate] = useState(() => {
     const fromUrl = searchParams.get('start');
@@ -256,8 +256,8 @@ export default function Sales() {
   const [serviceModeRequiredHint, setServiceModeRequiredHint] = useState(false);
   const [tableAreaRequiredHint, setTableAreaRequiredHint] = useState(false);
   const [cartOpen, setCartOpen] = useState(true);
-  // En escritorio el panel del carrito vive a la derecha; en móvil se abre
-  // como modal. El botón flotante solo se oculta en escritorio con el panel
+  // En escritorio el panel del carrito vive a la derecha; en mÃ³vil se abre
+  // como modal. El botÃ³n flotante solo se oculta en escritorio con el panel
   // abierto, para no tapar el carrito ni las tarjetas.
   const [isDesktopViewport, setIsDesktopViewport] = useState(() => (
     typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
@@ -294,8 +294,8 @@ export default function Sales() {
       document.removeEventListener('keydown', handleKey);
     };
   }, [categoryDropdownOpen]);
-  // Si la categoría guardada ya no existe (renombrada o eliminada),
-  // se vuelve a "Todas" en cuanto termina de cargar el catálogo.
+  // Si la categorÃ­a guardada ya no existe (renombrada o eliminada),
+  // se vuelve a "Todas" en cuanto termina de cargar el catÃ¡logo.
   useEffect(() => {
     if (filterCategory === 'Todas' || filterCategory === RECENT_CATEGORY) return;
     if (filterCategory === 'Platos') { setFilterCategory('Todas'); return; }
@@ -303,11 +303,11 @@ export default function Sales() {
     const isDishSubcategory = products.some((p) => p.isDish && p.subcategory === filterCategory);
     if (!categories.includes(filterCategory) && !isDishSubcategory) setFilterCategory('Todas');
   }, [categories, filterCategory, products]);
-  // ── Escáner de códigos de barras ──
+  // â”€â”€ EscÃ¡ner de cÃ³digos de barras â”€â”€
   const [showScanner, setShowScanner] = useState(false);
   const [scanMsg, setScanMsg] = useState(null); // { ok, text }
   const [recentScans, setRecentScans] = useState([]); // [{ id, at }]
-  // ── Picker de presentación (unidad / paquete frío-caliente) ──
+  // â”€â”€ Picker de presentaciÃ³n (unidad / paquete frÃ­o-caliente) â”€â”€
   const [pickerProduct, setPickerProduct] = useState(null);
   function openScanner() {
     if (!scannerEnabled || !hasPermission('scanner')) return;
@@ -492,9 +492,9 @@ export default function Sales() {
     };
   }, [businessId]);
 
-  // Los reportes de fechas pasadas no pueden depender solo de la caché local:
+  // Los reportes de fechas pasadas no pueden depender solo de la cachÃ© local:
   // una venta hecha en otro dispositivo (o antes de reinstalar la app) nunca
-  // se descargaba y el reporte aparecía vacío aunque la venta sí existiera en
+  // se descargaba y el reporte aparecÃ­a vacÃ­o aunque la venta sÃ­ existiera en
   // el servidor. Al abrir el reporte se sincroniza el rango elegido.
   useEffect(() => {
     if (activeTab !== 'reporte' || !businessId) return undefined;
@@ -507,16 +507,16 @@ export default function Sales() {
     return () => window.clearTimeout(timer);
   }, [activeTab, businessId, reportStartDate, reportEndDate]);
 
-  // Promociones vigentes: se recargan solas cuando el dueño las edita en
-  // otro dispositivo (o al volver la conexión) sin refrescar la caja.
+  // Promociones vigentes: se recargan solas cuando el dueÃ±o las edita en
+  // otro dispositivo (o al volver la conexiÃ³n) sin refrescar la caja.
   useEffect(() => {
     if (!businessId) return undefined;
     const unsub = subscribeToPromotions(businessId, setPromotions);
     return unsub;
   }, [businessId]);
 
-  // Precios vivos: si el inventario cambia (editar precio, presentación o
-  // eliminar producto) mientras hay una venta armándose, el carrito refleja
+  // Precios vivos: si el inventario cambia (editar precio, presentaciÃ³n o
+  // eliminar producto) mientras hay una venta armÃ¡ndose, el carrito refleja
   // el precio vigente sin tener que quitar y volver a agregar el producto.
   useEffect(() => {
     if (!businessId) return;
@@ -573,7 +573,7 @@ export default function Sales() {
     return unsub;
   }, [businessId, isRestaurantMode]);
 
-  // Miembros (para saber qué cajeros pertenecen a cada sede)
+  // Miembros (para saber quÃ© cajeros pertenecen a cada sede)
   const [teamMembers, setTeamMembers] = useState([]);
   useEffect(() => {
     if (!businessId || !isOwner) return;
@@ -581,7 +581,7 @@ export default function Sales() {
   }, [businessId, isOwner]);
 
   // Memoizado: salesList/saleItemsList pueden tener miles de registros
-  // históricos, y sin memoizar este bloque se re-ordenaba/re-agrupaba
+  // histÃ³ricos, y sin memoizar este bloque se re-ordenaba/re-agrupaba
   // completo en cada render (incluido cada tecla escrita en el buscador
   // o cada cambio de cantidad en el carrito, que no tienen nada que ver).
   const reportStart = useMemo(() => new Date(`${reportStartDate}T00:00:00`), [reportStartDate]);
@@ -624,7 +624,7 @@ export default function Sales() {
       ? own
       : own.filter((s) => saleBranchId(s) === reportBranch);
     // Con sede filtrada: solo cajeros asignados a esa sede. Sin createdBy
-    // (ventas viejas) o miembro sin restricción: se conservan.
+    // (ventas viejas) o miembro sin restricciÃ³n: se conservan.
     if (!isOwner || reportBranch === 'all' || teamMembers.length === 0) return inBranch;
     const byId = Object.fromEntries(teamMembers.map((m) => [m.id, m]));
     return inBranch.filter((s) => {
@@ -695,7 +695,7 @@ export default function Sales() {
   );
 
   // La lista de pedidos no se filtra por sede: si hay varias, se avisa que
-  // se están viendo todas para no confundir con la sede operativa.
+  // se estÃ¡n viendo todas para no confundir con la sede operativa.
   const ordersBranchLabel = branches.length > 1 ? 'Todas las sedes' : (activeBranch?.name || '');
 
   const filteredTodayOrders = useMemo(() => {
@@ -790,7 +790,7 @@ export default function Sales() {
 
   const memberNameById = useMemo(() => {
     const map = Object.fromEntries(teamMembers.map((m) => [m.id, m.displayName || m.email || '']));
-    if (user?.uid) map[user.uid] = user.displayName || user.email || sellerName || 'Tú';
+    if (user?.uid) map[user.uid] = user.displayName || user.email || sellerName || 'TÃº';
     return map;
   }, [teamMembers, user?.uid, user?.displayName, user?.email, sellerName]);
 
@@ -805,16 +805,16 @@ export default function Sales() {
     const meta = getOrderChangeMeta(change.eventType);
     const before = change.quantityBefore;
     const after = change.quantityAfter;
-    let detail = '—';
+    let detail = 'â€”';
     if (change.eventType === 'sale_cancelled') {
       detail = sale?.stockReturned === false
-        ? 'Se anuló el pedido completo · stock no devuelto'
-        : 'Se anuló el pedido completo · productos devueltos al stock';
+        ? 'Se anulÃ³ el pedido completo Â· stock no devuelto'
+        : 'Se anulÃ³ el pedido completo Â· productos devueltos al stock';
     }
-    else if (change.eventType === 'item_added') detail = `Se agregó ${after ?? 1}`;
-    else if (change.eventType === 'item_removed') detail = `Se retiró ${before ?? 1}`;
+    else if (change.eventType === 'item_added') detail = `Se agregÃ³ ${after ?? 1}`;
+    else if (change.eventType === 'item_removed') detail = `Se retirÃ³ ${before ?? 1}`;
     else if (change.eventType === 'qty_increased' || change.eventType === 'qty_decreased') {
-      detail = `${before ?? 0} → ${after ?? 0}`;
+      detail = `${before ?? 0} â†’ ${after ?? 0}`;
     }
     else if (change.eventType === 'service_changed') {
       detail = `Ahora: ${change.productName || 'sin definir'}`;
@@ -822,23 +822,23 @@ export default function Sales() {
     return {
       rowKey: change.id,
       createdAt: change.createdAt,
-      saleNumber: number ? `#${String(number).padStart(4, '0')}` : '—',
+      saleNumber: number ? `#${String(number).padStart(4, '0')}` : 'â€”',
       saleId: change.saleId,
       eventType: change.eventType,
       eventLabel: meta.label,
-      productName: change.productName || (change.eventType === 'sale_cancelled' ? 'Pedido completo' : '—'),
+      productName: change.productName || (change.eventType === 'sale_cancelled' ? 'Pedido completo' : 'â€”'),
       detail,
       amountDelta: Number(change.amountDelta || 0),
       reason: change.reason || '',
-      actorName: sale?.sellerName || sale?.seller_name || memberNameById[change.createdBy] || '—',
-      branchName: branchNameById[change.branchId || sale?.branchId || sale?.branch_id || mainBranchId] || '—',
+      actorName: sale?.sellerName || sale?.seller_name || memberNameById[change.createdBy] || 'â€”',
+      branchName: branchNameById[change.branchId || sale?.branchId || sale?.branch_id || mainBranchId] || 'â€”',
     };
   }), [bitacoraChanges, salesById, saleNumberById, memberNameById, branchNameById, mainBranchId]);
 
   const changeActorsInRange = useMemo(() => {
     const set = new Set();
     bitacoraRows.forEach((row) => {
-      if (row.actorName && row.actorName !== '—') set.add(row.actorName);
+      if (row.actorName && row.actorName !== 'â€”') set.add(row.actorName);
     });
     return [...set].sort((a, b) => a.localeCompare(b, 'es'));
   }, [bitacoraRows]);
@@ -856,7 +856,7 @@ export default function Sales() {
         raw: s,
         createdAt: s.createdAt,
         saleNumber: saleNumberById[s.id],
-        productName: presLabel ? `${item.productName} · ${presLabel}` : item.productName,
+        productName: presLabel ? `${item.productName} Â· ${presLabel}` : item.productName,
         category: item.category || 'Otros',
         quantity: item.quantity,
         quantityLabel: factor > 1 ? `${item.quantity} (${presLabel} x${factor})` : String(item.quantity ?? ''),
@@ -1101,7 +1101,7 @@ export default function Sales() {
     [reportTickets],
   );
 
-  // Auditoría: tickets por período (el cajero solo ve los suyos).
+  // AuditorÃ­a: tickets por perÃ­odo (el cajero solo ve los suyos).
   const auditTickets = useMemo(() => {
     const list = (!isOwner
       ? salesList.filter((s) => isSaleOwnedByActor(s, { userId: user?.uid, sellerName, isLocalCashier }))
@@ -1119,7 +1119,7 @@ export default function Sales() {
     return list.map((s) => {
       const d = s.createdAt?.toDate ? s.createdAt.toDate() : new Date(s.createdAt);
       const valid = d instanceof Date && !Number.isNaN(d.getTime());
-      const day = valid ? d.getDate() : '—';
+      const day = valid ? d.getDate() : 'â€”';
       const month = valid ? d.toLocaleDateString('es-BO', { month: 'short' }).replace('.', '') : '';
       const year = valid ? d.getFullYear() : '';
       const time = valid ? d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -1129,7 +1129,7 @@ export default function Sales() {
         raw: s,
         number: `#${String(num).padStart(4, '0')}`,
         seller: s.seller_name || 'Sin nombre',
-        dateLabel: `${day} ${month} ${year} · ${time}`.trim(),
+        dateLabel: `${day} ${month} ${year} Â· ${time}`.trim(),
         total: Number(s.total || 0),
         sync_status: s.sync_status || 'confirmed',
         paymentMethod: s.paymentMethod || 'cash',
@@ -1152,7 +1152,7 @@ export default function Sales() {
     );
   }
 
-  function serviceBadge(value, emptyFallback = '—') {
+  function serviceBadge(value, emptyFallback = 'â€”') {
     const parsed = parseOrderService(value);
     if (!parsed) {
       return <span className="text-[var(--mg-text-faint)]">{emptyFallback}</span>;
@@ -1193,12 +1193,12 @@ export default function Sales() {
       sortValue: (r) => { const d = rowDate(r); return d instanceof Date && !Number.isNaN(d.getTime()) ? d.getTime() : 0; },
       render: (r) => {
         const d = rowDate(r);
-        if (!(d instanceof Date) || Number.isNaN(d.getTime())) return <span className="text-[var(--mg-text-faint)]">—</span>;
+        if (!(d instanceof Date) || Number.isNaN(d.getTime())) return <span className="text-[var(--mg-text-faint)]">â€”</span>;
         return <span className="font-mono text-xs whitespace-nowrap">{d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}</span>;
       },
     },
     {
-      key: 'numeroVenta', label: 'N° Venta', align: 'center', width: 'w-24', sortable: true,
+      key: 'numeroVenta', label: 'NÂ° Venta', align: 'center', width: 'w-24', sortable: true,
       sortValue: (r) => Number(r.saleNumber || 0),
       render: (r) => <span className="font-mono text-xs font-bold whitespace-nowrap">{`#${String(r.saleNumber).padStart(4, '0')}`}</span>,
     },
@@ -1213,7 +1213,7 @@ export default function Sales() {
       render: (r) => serviceBadge(r.consumo),
     },
     {
-      key: 'categoria', label: 'Categoría', align: 'left', width: 'w-32', sortable: true,
+      key: 'categoria', label: 'CategorÃ­a', align: 'left', width: 'w-32', sortable: true,
       sortValue: (r) => String(r.category || '').toLowerCase(),
       render: (r) => <span className="whitespace-nowrap">{r.category}</span>,
     },
@@ -1233,14 +1233,14 @@ export default function Sales() {
       render: (r) => <span className="tabular-nums whitespace-nowrap">{formatBs(r.price)}</span>,
     },
     {
-      key: 'metodoPago', label: 'Método de pago', align: 'center', width: 'w-36', sortable: true,
+      key: 'metodoPago', label: 'MÃ©todo de pago', align: 'center', width: 'w-36', sortable: true,
       sortValue: (r) => (METHOD_META[r.paymentMethod] || METHOD_META.cash).label,
       render: (r) => methodBadge(r.paymentMethod),
     },
     {
       key: 'vendedor', label: 'Vendedor', align: 'left', width: 'w-32', sortable: true,
       sortValue: (r) => String(r.sellerName || '').toLowerCase(),
-      render: (r) => r.sellerName || <span className="text-[var(--mg-text-faint)]">—</span>,
+      render: (r) => r.sellerName || <span className="text-[var(--mg-text-faint)]">â€”</span>,
     },
     {
       key: 'totalVenta', label: 'Total Venta', align: 'right', width: 'w-32', sortable: true,
@@ -1283,7 +1283,7 @@ export default function Sales() {
       sortValue: (r) => { const d = rowDate(r); return d instanceof Date && !Number.isNaN(d.getTime()) ? d.getTime() : 0; },
       render: (r) => {
         const d = rowDate(r);
-        if (!(d instanceof Date) || Number.isNaN(d.getTime())) return <span className="text-[var(--mg-text-faint)]">—</span>;
+        if (!(d instanceof Date) || Number.isNaN(d.getTime())) return <span className="text-[var(--mg-text-faint)]">â€”</span>;
         return <span className="font-mono text-xs whitespace-nowrap">{d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}</span>;
       },
     },
@@ -1302,19 +1302,19 @@ export default function Sales() {
     {
       key: 'vendedor', label: 'Vendedor', align: 'left', width: 'w-32', sortable: true,
       sortValue: (r) => String(r.sellerName || '').toLowerCase(),
-      render: (r) => r.sellerName || <span className="text-[var(--mg-text-faint)]">—</span>,
+      render: (r) => r.sellerName || <span className="text-[var(--mg-text-faint)]">â€”</span>,
     },
     {
-      key: 'metodoPago', label: 'Método de pago', align: 'center', width: 'w-36', sortable: true,
+      key: 'metodoPago', label: 'MÃ©todo de pago', align: 'center', width: 'w-36', sortable: true,
       sortValue: (r) => (METHOD_META[r.paymentMethod] || METHOD_META.cash).label,
       render: (r) => methodBadge(r.paymentMethod),
     },
     {
-      key: 'items', label: 'Ítems', align: 'center', width: 'w-24', sortable: true,
+      key: 'items', label: 'Ãtems', align: 'center', width: 'w-24', sortable: true,
       sortValue: (r) => Number(r.units || 0),
       render: (r) => (
         <div className="whitespace-nowrap">
-          <span className="font-bold tabular-nums">{r.itemCount} {r.itemCount === 1 ? 'ítem' : 'ítems'}</span>
+          <span className="font-bold tabular-nums">{r.itemCount} {r.itemCount === 1 ? 'Ã­tem' : 'Ã­tems'}</span>
           <span className="block text-[10px] font-semibold text-[var(--mg-text-muted)] tabular-nums">{r.units} uds.</span>
         </div>
       ),
@@ -1378,7 +1378,7 @@ export default function Sales() {
       <DataTable
         variant="clean"
         defaultPageSize={25}
-        storageKey="mg-reporte-ventas-items-columns-v2"
+        storageKey="mg-reporte-ventas-items-columns-v2" businessId={businessId}
         getRowKey={(r) => r.rowKey}
         emptyMessage={emptyMessage}
         rows={rows}
@@ -1397,13 +1397,13 @@ export default function Sales() {
                       #{String(r.saleNumber).padStart(4, '0')}
                     </span>
                     <span className="text-[11px] font-semibold text-[var(--mg-text-muted)]">
-                      {d.toLocaleDateString('es-BO', { day: '2-digit', month: 'short' })} · {d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}
+                      {d.toLocaleDateString('es-BO', { day: '2-digit', month: 'short' })} Â· {d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>
                   <p className="mt-1 truncate text-sm font-black text-[var(--mg-text-primary)]">{r.productName}</p>
                   <p className="mt-0.5 text-[11px] font-semibold text-[var(--mg-text-muted)]">
-                    {r.quantityLabel ?? r.quantity} uds. · {r.category || 'Otros'}
-                    {r.sellerName ? ` · ${r.sellerName}` : ''}
+                    {r.quantityLabel ?? r.quantity} uds. Â· {r.category || 'Otros'}
+                    {r.sellerName ? ` Â· ${r.sellerName}` : ''}
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
@@ -1442,7 +1442,7 @@ export default function Sales() {
       ? 'No se encontraron pedidos cancelados en el rango seleccionado.'
       : reportCashier === 'Todos'
         ? 'No se encontraron ventas en el rango seleccionado.'
-        : `Sin ventas de ${reportCashier} en este período.`;
+        : `Sin ventas de ${reportCashier} en este perÃ­odo.`;
     const footer = [
       {
         key: 'items',
@@ -1455,7 +1455,7 @@ export default function Sales() {
       <DataTable
         variant="clean"
         defaultPageSize={25}
-        storageKey="mg-reporte-ventas-tickets-columns-v1"
+        storageKey="mg-reporte-ventas-tickets-columns-v1" businessId={businessId}
         getRowKey={(r) => r.id}
         emptyMessage={emptyMessage}
         rows={reportTickets}
@@ -1474,12 +1474,12 @@ export default function Sales() {
                       #{String(r.saleNumber).padStart(4, '0')}
                     </span>
                     <span className="text-[11px] font-semibold text-[var(--mg-text-muted)]">
-                      {d.toLocaleDateString('es-BO', { day: '2-digit', month: 'short' })} · {d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}
+                      {d.toLocaleDateString('es-BO', { day: '2-digit', month: 'short' })} Â· {d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>
                   <p className="mt-1 truncate text-sm font-bold text-[var(--mg-text-primary)]">{r.clientName || 'Cliente'}</p>
                   <p className="mt-0.5 text-[11px] font-semibold text-[var(--mg-text-muted)]">
-                    {r.itemCount} {r.itemCount === 1 ? 'ítem' : 'ítems'} ({r.units} uds.){r.sellerName ? ` · ${r.sellerName}` : ''}
+                    {r.itemCount} {r.itemCount === 1 ? 'Ã­tem' : 'Ã­tems'} ({r.units} uds.){r.sellerName ? ` Â· ${r.sellerName}` : ''}
                   </p>
                 </div>
                 <span className={`shrink-0 text-sm font-black tabular-nums ${isCancelledOrderReport ? 'text-[var(--mg-danger)]' : 'text-[var(--mg-brand-text)]'}`}>
@@ -1514,7 +1514,7 @@ export default function Sales() {
 
   function renderChangesTable() {
     const emptyMessage = reportProductSearch.trim()
-      ? 'No se encontraron cambios con esa búsqueda.'
+      ? 'No se encontraron cambios con esa bÃºsqueda.'
       : 'No hay cambios de pedidos en el rango de fechas seleccionado.';
     const footer = filteredBitacoraRows.length > 0
       ? [
@@ -1535,7 +1535,7 @@ export default function Sales() {
           const d = row.createdAt?.toDate ? row.createdAt.toDate() : new Date(row.createdAt);
           return (
             <span className="whitespace-nowrap font-mono text-[11px]">
-              {d.toLocaleDateString('es-BO')} · {d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}
+              {d.toLocaleDateString('es-BO')} Â· {d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}
             </span>
           );
         },
@@ -1594,7 +1594,7 @@ export default function Sales() {
                 ? 'text-[var(--mg-danger)]'
                 : 'text-[var(--mg-text-muted)]'
           }`}>
-            {row.amountDelta === 0 ? '—' : `${row.amountDelta > 0 ? '+' : '−'}${formatBs(Math.abs(row.amountDelta))}`}
+            {row.amountDelta === 0 ? 'â€”' : `${row.amountDelta > 0 ? '+' : 'âˆ’'}${formatBs(Math.abs(row.amountDelta))}`}
           </span>
         ),
       },
@@ -1603,7 +1603,7 @@ export default function Sales() {
       <DataTable
         variant="clean"
         defaultPageSize={25}
-        storageKey="mg-registro-cambios-columns-v1"
+        storageKey="mg-registro-cambios-columns-v1" businessId={businessId}
         getRowKey={(row) => row.rowKey}
         emptyMessage={emptyMessage}
         rows={filteredBitacoraRows}
@@ -1625,7 +1625,7 @@ export default function Sales() {
                       ? 'text-[var(--mg-danger)]'
                       : 'text-[var(--mg-text-muted)]'
                 }`}>
-                  {row.amountDelta === 0 ? '—' : `${row.amountDelta > 0 ? '+' : '−'}${formatBs(Math.abs(row.amountDelta))}`}
+                  {row.amountDelta === 0 ? 'â€”' : `${row.amountDelta > 0 ? '+' : 'âˆ’'}${formatBs(Math.abs(row.amountDelta))}`}
                 </span>
               </div>
               <p className="mt-1.5 text-sm font-bold text-[var(--mg-text-primary)]">{row.productName}</p>
@@ -1636,8 +1636,8 @@ export default function Sales() {
                 </p>
               )}
               <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--mg-separator)] pt-2 text-[10px] font-semibold text-[var(--mg-text-muted)]">
-                <span>{row.actorName}{branches.length > 1 ? ` · ${row.branchName}` : ''}</span>
-                <span className="font-mono">{d.toLocaleDateString('es-BO')} · {d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}</span>
+                <span>{row.actorName}{branches.length > 1 ? ` Â· ${row.branchName}` : ''}</span>
+                <span className="font-mono">{d.toLocaleDateString('es-BO')} Â· {d.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}</span>
               </div>
             </div>
           );
@@ -1651,14 +1651,14 @@ export default function Sales() {
     const cancelledReport = isCancelledOrderReport;
     const columnDefs = [
       { key: 'fecha', label: 'Fecha' },
-      { key: 'numeroVenta', label: 'N° Venta' },
+      { key: 'numeroVenta', label: 'NÂ° Venta' },
       { key: 'producto', label: 'Producto' },
       { key: 'consumo', label: 'Consumo' },
-      { key: 'categoria', label: 'Categoría' },
+      { key: 'categoria', label: 'CategorÃ­a' },
       { key: 'cantidad', label: 'Cantidad', align: 'right' },
       { key: 'pCompra', label: 'P. Compra', align: 'right' },
       { key: 'pVenta', label: 'P. Venta', align: 'right' },
-      { key: 'metodoPago', label: 'Método de pago', align: 'center' },
+      { key: 'metodoPago', label: 'MÃ©todo de pago', align: 'center' },
       { key: 'vendedor', label: 'Vendedor' },
       { key: 'totalVenta', label: cancelledReport ? 'Monto cancelado' : 'Total Venta', align: 'right' },
       { key: 'ganancia', label: 'Ganancia', align: 'right' },
@@ -1674,7 +1674,7 @@ export default function Sales() {
         fecha: d.toLocaleDateString('es-BO'),
         numeroVenta: `#${String(r.saleNumber).padStart(4, '0')}`,
         producto: r.productName,
-        consumo: isOrderServiceLabel(r.consumo) ? r.consumo : '—',
+        consumo: isOrderServiceLabel(r.consumo) ? r.consumo : 'â€”',
         categoria: r.category,
         cantidad: r.quantityLabel ?? r.quantity,
         pCompra: formatBs(r.supplierPrice),
@@ -1705,7 +1705,7 @@ export default function Sales() {
       columns: visibleDefs.map(({ label, align }) => (align ? { label, align } : { label })),
       rows,
       totals: {
-        label: cancelledReport ? 'Importe cancelado' : 'Total del período',
+        label: cancelledReport ? 'Importe cancelado' : 'Total del perÃ­odo',
         values: totalPositions,
       },
     });
@@ -1732,8 +1732,8 @@ export default function Sales() {
         row.eventLabel,
         row.productName,
         row.detail,
-        amount === 0 ? '—' : `${amount > 0 ? '+' : '−'}${formatBs(Math.abs(amount))}`,
-        row.reason || '—',
+        amount === 0 ? 'â€”' : `${amount > 0 ? '+' : 'âˆ’'}${formatBs(Math.abs(amount))}`,
+        row.reason || 'â€”',
         row.actorName,
         row.branchName,
       ];
@@ -1747,12 +1747,12 @@ export default function Sales() {
       businessName: settings?.businessName,
       title: 'Registro de Cambios',
       subtitle: 'Pedidos editados, cancelaciones y ajustes de cantidades.',
-      periodLabel: `Periodo: ${formattedStart} hasta ${formattedEnd} · ${branchLabel}`,
+      periodLabel: `Periodo: ${formattedStart} hasta ${formattedEnd} Â· ${branchLabel}`,
       columns,
       rows,
       summary: [
         { label: 'Pedidos cancelados', value: String(filteredBitacoraStats.cancelled) },
-        { label: 'Productos añadidos', value: String(filteredBitacoraStats.added) },
+        { label: 'Productos aÃ±adidos', value: String(filteredBitacoraStats.added) },
         { label: 'Productos retirados', value: String(filteredBitacoraStats.removed) },
         { label: 'Cantidades ajustadas', value: String(filteredBitacoraStats.adjusted) },
         { label: 'Cambios registrados', value: String(filteredBitacoraRows.length), emphasis: true },
@@ -1789,7 +1789,7 @@ export default function Sales() {
     if (!canModifySaleByRole(sale, role)) {
       setOrderFlash({
         tone: 'danger',
-        text: 'Pasaron más de 30 minutos desde el pedido. Solo el dueño puede modificarlo o cancelarlo.',
+        text: 'Pasaron mÃ¡s de 30 minutos desde el pedido. Solo el dueÃ±o puede modificarlo o cancelarlo.',
       });
       return;
     }
@@ -1821,7 +1821,7 @@ export default function Sales() {
   async function handleSaveOrder(lines, reason, service) {
     if (!editingOrder) return;
     if (!canModifySaleByRole(editingOrder, role)) {
-      setEditError('Pasaron más de 30 minutos desde el pedido. Solo el dueño puede modificarlo.');
+      setEditError('Pasaron mÃ¡s de 30 minutos desde el pedido. Solo el dueÃ±o puede modificarlo.');
       return;
     }
     setEditSaving(true);
@@ -1846,7 +1846,7 @@ export default function Sales() {
   async function handleCancelOrder(reason, restock = true) {
     if (!editingOrder) return;
     if (!canModifySaleByRole(editingOrder, role)) {
-      setEditError('Pasaron más de 30 minutos desde el pedido. Solo el dueño puede cancelarlo.');
+      setEditError('Pasaron mÃ¡s de 30 minutos desde el pedido. Solo el dueÃ±o puede cancelarlo.');
       return;
     }
     setEditSaving(true);
@@ -1878,7 +1878,7 @@ export default function Sales() {
     if (!canModifySaleByRole(sale, role)) {
       setNoticeModal({
         title: 'Plazo vencido',
-        message: 'Pasaron más de 30 minutos desde la venta. Solo el dueño puede cambiar el método de pago.',
+        message: 'Pasaron mÃ¡s de 30 minutos desde la venta. Solo el dueÃ±o puede cambiar el mÃ©todo de pago.',
         tone: 'warning',
         icon: 'reloj',
       });
@@ -1893,7 +1893,7 @@ export default function Sales() {
       setPaymentChangeSale(null);
       setNoticeModal({
         title: 'Plazo vencido',
-        message: 'Pasaron más de 30 minutos desde la venta. Solo el dueño puede cambiar el método de pago.',
+        message: 'Pasaron mÃ¡s de 30 minutos desde la venta. Solo el dueÃ±o puede cambiar el mÃ©todo de pago.',
         tone: 'warning',
         icon: 'reloj',
       });
@@ -1931,9 +1931,9 @@ export default function Sales() {
     }));
     const receiptItems = printItems.map((it) => ({
       ...it,
-      productName: it.presentation ? `${it.productName} · ${it.presentation}` : it.productName,
+      productName: it.presentation ? `${it.productName} Â· ${it.presentation}` : it.productName,
     }));
-    const agentConfig = getPrintAgentConfig();
+    const agentConfig = getPrintAgentConfig(businessId);
     let skipKitchenInBrowser = false;
     if (agentConfig.enabled) {
       const result = await printSaleTickets({
@@ -1967,7 +1967,7 @@ export default function Sales() {
       settings: {
         slogan: settings?.slogan || '',
         phone: settings?.phone || '',
-        address: [settings?.address, settings?.city].filter(Boolean).join(' · '),
+        address: [settings?.address, settings?.city].filter(Boolean).join(' Â· '),
         logoData: settings?.logoData || settings?.logo_data || '',
         qrData: settings?.qrData,
         show_qr: settings?.show_qr,
@@ -1998,8 +1998,8 @@ export default function Sales() {
     });
   }
 
-  // Productos vendidos recientemente (últimos 20, más reciente primero) —
-  // para encontrar rápido lo que más se repite sin buscar por categoría.
+  // Productos vendidos recientemente (Ãºltimos 20, mÃ¡s reciente primero) â€”
+  // para encontrar rÃ¡pido lo que mÃ¡s se repite sin buscar por categorÃ­a.
   const recentProductIds = useMemo(() => {
     const saleDateById = {};
     salesList.filter((s) => s.status !== 'cancelled').forEach((s) => {
@@ -2036,7 +2036,7 @@ export default function Sales() {
     return base;
   }, [categories, dishSubcategories, productsWithStock]);
 
-  // Unidades vendidas por producto (ventas vigentes) para ordenar por "Más vendidos".
+  // Unidades vendidas por producto (ventas vigentes) para ordenar por "MÃ¡s vendidos".
   const salesCountByProductId = useMemo(() => {
     const validSaleIds = new Set(
       salesList
@@ -2085,8 +2085,8 @@ export default function Sales() {
     });
   }, [isCategoryCarousel, filtered, catalogSort, salesCountByProductId]);
 
-  // Carrito por LÍNEAS: cada clave es productId|presentación|variante.
-  // Ej: "abc|pack|frio" (chipa fría) y "abc|unit|unico" (lata) conviven.
+  // Carrito por LÃNEAS: cada clave es productId|presentaciÃ³n|variante.
+  // Ej: "abc|pack|frio" (chipa frÃ­a) y "abc|unit|unico" (lata) conviven.
   const cartItems = Object.entries(cart)
     .map(([key, line]) => {
       // Compat con borradores viejos { productId: cantidad }
@@ -2118,8 +2118,8 @@ export default function Sales() {
     })
     .filter((item) => item.product);
 
-  // Promociones automáticas: se calculan sobre el carrito en cada cambio.
-  // Devuelve el ahorro por línea y el precio neto que se registra en la venta.
+  // Promociones automÃ¡ticas: se calculan sobre el carrito en cada cambio.
+  // Devuelve el ahorro por lÃ­nea y el precio neto que se registra en la venta.
   const promoResult = computeCartPromotions({
     items: cartItems.map((item) => ({
       key: item.key,
@@ -2146,11 +2146,11 @@ export default function Sales() {
   const grossTotal = promoResult.grossTotal;
   const discountTotal = promoResult.discountTotal;
   const total = promoResult.total;
-  // Unidades base (paquetes × su factor) para mostrar y validar stock
+  // Unidades base (paquetes Ã— su factor) para mostrar y validar stock
   const totalBaseUnits = cartItems.reduce((sum, item) => sum + item.quantity * item.factor, 0);
   const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
-  // Unidades base ya comprometidas de un producto (todas sus líneas)
+  // Unidades base ya comprometidas de un producto (todas sus lÃ­neas)
   function productUsedBase(productId) {
     return cartItems
       .filter((i) => i.product.id === productId)
@@ -2159,14 +2159,14 @@ export default function Sales() {
 
   function addToCart(product, option) {
     if (sellingBlocked) {
-      setNoticeModal({ title: 'Sucursal requerida', message: `Estás operando en ${activeBranch?.name || 'un almacén'}: los almacenes no venden. Cambia a una sucursal para cobrar.`, tone: 'warning', icon: 'almacen' });
+      setNoticeModal({ title: 'Sucursal requerida', message: `EstÃ¡s operando en ${activeBranch?.name || 'un almacÃ©n'}: los almacenes no venden. Cambia a una sucursal para cobrar.`, tone: 'warning', icon: 'almacen' });
       return;
     }
     const opt = option || defaultSellOption(product);
     if (!opt) return;
     setCart((prev) => {
       const rest = { ...prev };
-      // 1. Migrar borrador legacy {productId: cantidad} a línea de unidad
+      // 1. Migrar borrador legacy {productId: cantidad} a lÃ­nea de unidad
       // (capada a stock) para no duplicar ni perder unidades.
       if (typeof rest[product.id] === 'number') {
         const unitOpt = defaultSellOption(product);
@@ -2189,7 +2189,7 @@ export default function Sales() {
           }
         }
       }
-      // 2. Sumar a la línea pedida respetando el stock en unidades base.
+      // 2. Sumar a la lÃ­nea pedida respetando el stock en unidades base.
       const line = rest[opt.key];
       const current = line && typeof line.qty === 'number' ? line.qty : 0;
       const usedOthers = Object.entries(rest)
@@ -2225,12 +2225,12 @@ export default function Sales() {
 
   function handleBarcodeScan(code) {
     if (sellingBlocked) {
-      setScanMsg({ ok: false, text: 'Almacén: cambia a una sucursal para vender.' });
+      setScanMsg({ ok: false, text: 'AlmacÃ©n: cambia a una sucursal para vender.' });
       return;
     }
     const product = findByBarcode(code);
     if (!product) {
-      setScanMsg({ ok: false, text: `Código ${code} no registrado. Ve a Inventario para crearlo.` });
+      setScanMsg({ ok: false, text: `CÃ³digo ${code} no registrado. Ve a Inventario para crearlo.` });
       return;
     }
     if (product.stock <= 0) {
@@ -2238,18 +2238,18 @@ export default function Sales() {
       return;
     }
     if (productUsedBase(product.id) >= product.stock) {
-      setScanMsg({ ok: false, text: `"${product.name}" ya está al máximo del stock (${product.stock}).` });
+      setScanMsg({ ok: false, text: `"${product.name}" ya estÃ¡ al mÃ¡ximo del stock (${product.stock}).` });
       return;
     }
     addToCart(product);
     // Agrupar por producto: si ya estaba en la lista, subirlo al frente
     // en vez de crear una fila duplicada.
     setRecentScans((prev) => [{ id: product.id, at: Date.now() }, ...prev.filter((r) => r.id !== product.id)].slice(0, 20));
-    setScanMsg({ ok: true, text: `"${product.name}" agregado ✓` });
+    setScanMsg({ ok: true, text: `"${product.name}" agregado âœ“` });
   }
 
   function removeFromCart(productId) {
-    // Stepper rápido de la tarjeta: opera sobre la línea de UNIDAD
+    // Stepper rÃ¡pido de la tarjeta: opera sobre la lÃ­nea de UNIDAD
     const product = productsWithStock.find((p) => p.id === productId);
     const opt = product ? defaultSellOption(product) : null;
     const key = opt ? opt.key : productId;
@@ -2508,12 +2508,12 @@ export default function Sales() {
           : (paymentMethod === 'mixto' ? Math.max(0, (Number(mixedCash || 0) + Number(mixedQr || 0)) - total) : null),
       };
 
-      // Venta al fiado: la venta ya descontó stock; acá nace la cuenta por
+      // Venta al fiado: la venta ya descontÃ³ stock; acÃ¡ nace la cuenta por
       // cobrar con el saldo completo. Si falla, la venta queda registrada y se
       // avisa para no perder el cobro.
       if (paymentMethod === 'fiado') {
         const description = cartItems
-          .map((it) => `${it.quantity} × ${it.product.name}${it.factor > 1 ? ` (${it.presLabel})` : ''}`)
+          .map((it) => `${it.quantity} Ã— ${it.product.name}${it.factor > 1 ? ` (${it.presLabel})` : ''}`)
           .join(', ');
         try {
           await addDebt(businessId, {
@@ -2527,18 +2527,18 @@ export default function Sales() {
           });
         } catch (debtErr) {
           console.error('Error al registrar el fiado:', debtErr);
-          setNoticeModal({ title: 'Venta registrada con aviso', message: 'La venta se guardó, pero no se pudo crear la cuenta por cobrar. Regístrala desde CxC.', tone: 'warning' });
+          setNoticeModal({ title: 'Venta registrada con aviso', message: 'La venta se guardÃ³, pero no se pudo crear la cuenta por cobrar. RegÃ­strala desde CxC.', tone: 'warning' });
         }
       }
 
       setShowSuccessModal(saleDetails);
 
-      // Impresión automática en las dos térmicas (si el agente local está
+      // ImpresiÃ³n automÃ¡tica en las dos tÃ©rmicas (si el agente local estÃ¡
       // configurado). No bloquea el cierre de la venta: si falla, el cajero
-      // siempre puede usar el botón "Imprimir recibo".
+      // siempre puede usar el botÃ³n "Imprimir recibo".
       const agentConfig = getPrintAgentConfig();
       if (agentConfig.enabled && agentConfig.autoPrint) {
-        setPrintNotice({ tone: 'info', text: 'Enviando tickets a caja y cocina…' });
+        setPrintNotice({ tone: 'info', text: 'Enviando tickets a caja y cocinaâ€¦' });
         printSaleTickets({
           business,
           settings,
@@ -2565,8 +2565,8 @@ export default function Sales() {
             setPrintNotice({
               tone: result.ok ? 'success' : 'error',
               text: result.ok
-                ? 'Cocina enviada por agente. Abriendo recibo de caja…'
-                : (result.error || 'No se pudo enviar a cocina. Abriendo recibo de caja…'),
+                ? 'Cocina enviada por agente. Abriendo recibo de cajaâ€¦'
+                : (result.error || 'No se pudo enviar a cocina. Abriendo recibo de cajaâ€¦'),
             });
             printReceipt({
               business,
@@ -2575,7 +2575,7 @@ export default function Sales() {
               saleNumber,
               items: printItems.map((it) => ({
                 ...it,
-                productName: it.presentation ? `${it.productName} · ${it.presentation}` : it.productName,
+                productName: it.presentation ? `${it.productName} Â· ${it.presentation}` : it.productName,
               })),
               total,
               discount: discountTotal,
@@ -2600,12 +2600,12 @@ export default function Sales() {
           } else {
             setPrintNotice({
               tone: 'error',
-              text: result.error || 'No se pudo imprimir automáticamente. Usá el botón Imprimir recibo.',
+              text: result.error || 'No se pudo imprimir automÃ¡ticamente. UsÃ¡ el botÃ³n Imprimir recibo.',
             });
           }
         }).catch((printErr) => {
-          console.error('Error al imprimir automáticamente:', printErr);
-          setPrintNotice({ tone: 'error', text: 'No se pudo imprimir automáticamente. Usá el botón Imprimir recibo.' });
+          console.error('Error al imprimir automÃ¡ticamente:', printErr);
+          setPrintNotice({ tone: 'error', text: 'No se pudo imprimir automÃ¡ticamente. UsÃ¡ el botÃ³n Imprimir recibo.' });
         });
       }
 
@@ -2648,7 +2648,7 @@ export default function Sales() {
     if (!paymentMethod) {
       setPaymentRequiredHint(true);
       setNoticeModal({
-        title: 'Elige un método de pago',
+        title: 'Elige un mÃ©todo de pago',
         message: hasReceivables
           ? 'Selecciona Efectivo, QR, Mixto o Fiado antes de continuar con el cobro.'
           : 'Selecciona Efectivo, QR o Mixto antes de continuar con el cobro.',
@@ -2657,8 +2657,8 @@ export default function Sales() {
       });
       return;
     }
-    // Guardián final: ninguna línea puede superar el stock real (fresco).
-    // Si el stock bajó (otra venta sincronizada), se avisa y no se cobra.
+    // GuardiÃ¡n final: ninguna lÃ­nea puede superar el stock real (fresco).
+    // Si el stock bajÃ³ (otra venta sincronizada), se avisa y no se cobra.
     const exceeded = cartItems.find((item) => {
       const fresh = productsWithStock.find((p) => p.id === item.product.id);
       const stock = fresh ? fresh.stock : item.product.stock;
@@ -2675,7 +2675,7 @@ export default function Sales() {
       if (!proformaClient) {
         setNoticeModal({
           title: 'Selecciona o registra al cliente',
-          message: 'Para emitir una Proforma Mayorista indica qué cliente está comprando (o créalo con "+ Nuevo").',
+          message: 'Para emitir una Proforma Mayorista indica quÃ© cliente estÃ¡ comprando (o crÃ©alo con "+ Nuevo").',
           tone: 'warning',
           icon: 'equipo',
         });
@@ -2684,7 +2684,7 @@ export default function Sales() {
     }
     if (paymentMethod === 'fiado') {
       if (!hasReceivables) {
-        setNoticeModal({ title: 'Fiado no disponible', message: 'El fiado solo está disponible para agencias de licorería.', tone: 'warning' });
+        setNoticeModal({ title: 'Fiado no disponible', message: 'El fiado solo estÃ¡ disponible para agencias de licorerÃ­a.', tone: 'warning' });
         setPaymentMethod('');
         return;
       }
@@ -2791,7 +2791,7 @@ export default function Sales() {
     const agentConfig = getPrintAgentConfig();
     let skipKitchenInBrowser = false;
     if (agentConfig.enabled) {
-      setPrintNotice({ tone: 'info', text: 'Enviando tickets a caja y cocina…' });
+      setPrintNotice({ tone: 'info', text: 'Enviando tickets a caja y cocinaâ€¦' });
       const result = await printSaleTickets({
         business,
         settings,
@@ -2823,13 +2823,13 @@ export default function Sales() {
         setPrintNotice({
           tone: result.ok ? 'success' : 'error',
           text: result.ok
-            ? 'Cocina enviada por agente. Abriendo recibo de caja…'
-            : (result.error || 'No se pudo enviar a cocina. Abriendo recibo de caja…'),
+            ? 'Cocina enviada por agente. Abriendo recibo de cajaâ€¦'
+            : (result.error || 'No se pudo enviar a cocina. Abriendo recibo de cajaâ€¦'),
         });
       } else {
         setPrintNotice({
           tone: 'error',
-          text: result.error || 'No se pudo imprimir con el agente. Abriendo la impresión del navegador…',
+          text: result.error || 'No se pudo imprimir con el agente. Abriendo la impresiÃ³n del navegadorâ€¦',
         });
       }
     }
@@ -2840,7 +2840,7 @@ export default function Sales() {
       saleNumber: showSuccessModal.saleNumber,
       items: printItems.map((it) => ({
         ...it,
-        productName: it.presentation ? `${it.productName} · ${it.presentation}` : it.productName,
+        productName: it.presentation ? `${it.productName} Â· ${it.presentation}` : it.productName,
       })),
       total: showSuccessModal.total,
       discount: showSuccessModal.discountTotal || 0,
@@ -2894,12 +2894,12 @@ export default function Sales() {
                   <h3 className="text-base font-black tracking-tight text-[var(--mg-accent-text)]">Tu carrito</h3>
                   {cartPkgSummary.hasPackages && (
                     <span className="rounded-full border border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] px-2 py-0.5 text-[10px] font-black text-[var(--mg-accent-text)]">
-                      📦 {cartPkgSummary.totalPackages} {cartPkgSummary.totalPackages === 1 ? 'empaque' : 'empaques'}
+                      ðŸ“¦ {cartPkgSummary.totalPackages} {cartPkgSummary.totalPackages === 1 ? 'empaque' : 'empaques'}
                     </span>
                   )}
                 </div>
                 <p className="mt-0.5 text-xs font-medium text-[var(--mg-text-muted)]">
-                  {totalBaseUnits} {totalBaseUnits === 1 ? 'unidad' : 'unidades'} · {cartItems.length} {cartItems.length === 1 ? 'línea' : 'líneas'}
+                  {totalBaseUnits} {totalBaseUnits === 1 ? 'unidad' : 'unidades'} Â· {cartItems.length} {cartItems.length === 1 ? 'lÃ­nea' : 'lÃ­neas'}
                 </p>
                 {branches.length > 1 && (
                   <p className="mt-0.5 truncate text-[11px] font-semibold text-[var(--mg-text-secondary)]">
@@ -2942,7 +2942,7 @@ export default function Sales() {
                   }
                   const line = prev[item.key];
                   if (!line || typeof line.qty !== 'number') return prev;
-                  // Revalidar tope con las líneas hermanas al momento de guardar
+                  // Revalidar tope con las lÃ­neas hermanas al momento de guardar
                   const sib = Object.entries(prev)
                     .filter(([k, l]) => k !== item.key && l && typeof l === 'object' && l.productId === item.product.id)
                     .reduce((sum, [, l]) => sum + Number(l.qty || 0) * Number(l.factor || 1), 0);
@@ -2959,13 +2959,13 @@ export default function Sales() {
           })}
         </div>
 
-        {/* Sección de Pago */}
+        {/* SecciÃ³n de Pago */}
         <div className="border-t border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] p-3 space-y-2.5 shrink-0">
           {isRestaurantMode && (
             <div className="space-y-2">
               <div>
                 {serviceModeRequiredHint && !orderServiceMode ? (
-                  <p className="mb-1 text-[10px] font-bold text-[var(--mg-warning-text)]">Elegí tipo de pedido</p>
+                  <p className="mb-1 text-[10px] font-bold text-[var(--mg-warning-text)]">ElegÃ­ tipo de pedido</p>
                 ) : null}
                 <div
                   role="radiogroup"
@@ -3009,7 +3009,7 @@ export default function Sales() {
               {orderServiceMode === 'mesa' && (
                 <div>
                   {tableAreaRequiredHint && !tableArea ? (
-                    <p className="mb-1 text-[10px] font-bold text-[var(--mg-warning-text)]">Elegí zona de mesa</p>
+                    <p className="mb-1 text-[10px] font-bold text-[var(--mg-warning-text)]">ElegÃ­ zona de mesa</p>
                   ) : null}
                   <div
                     role="radiogroup"
@@ -3048,10 +3048,10 @@ export default function Sales() {
             </div>
           )}
 
-          {/* Método de pago */}
+          {/* MÃ©todo de pago */}
           <div>
             {paymentRequiredHint && !paymentMethod ? (
-              <p className="mb-1 text-[10px] font-bold text-[var(--mg-warning-text)]">Elegí método de pago</p>
+              <p className="mb-1 text-[10px] font-bold text-[var(--mg-warning-text)]">ElegÃ­ mÃ©todo de pago</p>
             ) : null}
             <div className={`grid gap-1 rounded-xl border bg-[var(--mg-bg-surface)] p-1 transition-all ${
               paymentRequiredHint && !paymentMethod
@@ -3087,8 +3087,8 @@ export default function Sales() {
           {!isRestaurantMode && (isWholesaleSector || isLicorBusiness) && (
             <div className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-1">
               {[
-                { id: 'ticket', label: 'Menor · Recibo', icon: 'recibo' },
-                { id: 'proforma', label: 'Mayor · Proforma', icon: 'paquete' },
+                { id: 'ticket', label: 'Menor Â· Recibo', icon: 'recibo' },
+                { id: 'proforma', label: 'Mayor Â· Proforma', icon: 'paquete' },
               ].map((docOpt) => {
                 const active = (isWholesaleSector && saleDocType !== 'ticket' ? 'proforma' : saleDocType) === docOpt.id;
                 return (
@@ -3186,11 +3186,11 @@ export default function Sales() {
               {matchedClientRecord && (
                 <div className="flex flex-wrap items-center gap-1.5 px-1">
                   <span className="inline-flex items-center rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--mg-success-text)]">
-                    {matchedClientOrders > 0 ? `Cliente fiel · ${matchedClientOrders} ${matchedClientOrders === 1 ? 'pedido' : 'pedidos'}` : 'Cliente registrado'}
+                    {matchedClientOrders > 0 ? `Cliente fiel Â· ${matchedClientOrders} ${matchedClientOrders === 1 ? 'pedido' : 'pedidos'}` : 'Cliente registrado'}
                   </span>
                   {clientBirthday?.isToday && (
                     <span className="inline-flex items-center rounded-full border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-2 py-0.5 text-[10px] font-black text-[var(--mg-gold-text)]">
-                      🎂 ¡Cumpleaños hoy!
+                      ðŸŽ‚ Â¡CumpleaÃ±os hoy!
                     </span>
                   )}
                 </div>
@@ -3224,7 +3224,7 @@ export default function Sales() {
                     title="Elegir de la lista"
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] text-xs font-bold text-[var(--mg-text-muted)]"
                   >
-                    ✕
+                    âœ•
                   </button>
                 </div>
               ) : (
@@ -3235,13 +3235,13 @@ export default function Sales() {
                     aria-label="Seleccionar cliente"
                     className="mg-input flex-1 min-w-0 py-2 text-xs font-semibold"
                   >
-                    <option value="">{isProformaCart ? 'Seleccionar cliente para proforma…' : 'Sin cliente (consumidor final)'}</option>
+                    <option value="">{isProformaCart ? 'Seleccionar cliente para proformaâ€¦' : 'Sin cliente (consumidor final)'}</option>
                     {customers.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.name}{c.company_name ? ` · ${c.company_name}` : ''}{c.client_type === 'mayorista' ? ' [Mayorista]' : ''}
+                        {c.name}{c.company_name ? ` Â· ${c.company_name}` : ''}{c.client_type === 'mayorista' ? ' [Mayorista]' : ''}
                       </option>
                     ))}
-                    <option value={CUSTOM_CLIENT_VALUE}>+ Escribir nombre rápido…</option>
+                    <option value={CUSTOM_CLIENT_VALUE}>+ Escribir nombre rÃ¡pidoâ€¦</option>
                   </select>
                   <button
                     type="button"
@@ -3257,7 +3257,7 @@ export default function Sales() {
               {matchedClientRecord && (
                 <div className="flex flex-wrap items-center gap-1.5 px-1">
                   <span className="inline-flex items-center rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--mg-success-text)]">
-                    {matchedClientOrders > 0 ? `Cliente fiel · ${matchedClientOrders} ${matchedClientOrders === 1 ? 'compra' : 'compras'}` : 'Cliente registrado'}
+                    {matchedClientOrders > 0 ? `Cliente fiel Â· ${matchedClientOrders} ${matchedClientOrders === 1 ? 'compra' : 'compras'}` : 'Cliente registrado'}
                   </span>
                   {matchedClientRecord.nit && (
                     <span className="text-[10px] font-semibold text-[var(--mg-text-muted)]">
@@ -3266,7 +3266,7 @@ export default function Sales() {
                   )}
                   {clientBirthday?.isToday && (
                     <span className="inline-flex items-center rounded-full border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-2 py-0.5 text-[10px] font-black text-[var(--mg-gold-text)]">
-                      🎂 ¡Cumpleaños hoy!
+                      ðŸŽ‚ Â¡CumpleaÃ±os hoy!
                     </span>
                   )}
                 </div>
@@ -3277,14 +3277,14 @@ export default function Sales() {
                     type="text"
                     value={proformaNotes}
                     onChange={(e) => setProformaNotes(e.target.value)}
-                    placeholder="Nota / observación en proforma (opcional)"
+                    placeholder="Nota / observaciÃ³n en proforma (opcional)"
                     maxLength={140}
                     className="mg-input flex-1 min-w-0 py-1.5 text-xs font-medium"
                   />
                   <button
                     type="button"
                     onClick={handlePreviewCartProforma}
-                    title="Imprimir o ver cotización previa"
+                    title="Imprimir o ver cotizaciÃ³n previa"
                     className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-2.5 text-[11px] font-bold text-[var(--mg-text-secondary)] transition-colors hover:border-[var(--mg-accent-border)] hover:text-[var(--mg-accent-text)]"
                   >
                     <AppIcon name="recibo" size={13} /> Vista previa
@@ -3294,19 +3294,19 @@ export default function Sales() {
             </div>
           )}
 
-          {/* Datos del fiado: contacto y fecha límite de pago */}
+          {/* Datos del fiado: contacto y fecha lÃ­mite de pago */}
           {paymentMethod === 'fiado' && (
             <div className="space-y-3 rounded-2xl border border-[var(--mg-warning-border)] bg-[var(--mg-warning-bg)] p-3.5">
               <div className="flex items-start gap-2">
                 <AppIcon name="fiado" size={16} color="var(--mg-warning-text)" />
                 <p className="text-[11px] font-semibold text-[var(--mg-text-secondary)]">
-                  Se registrará una cuenta por cobrar de {formatBs(total, isProformaCart)} a nombre del cliente.
+                  Se registrarÃ¡ una cuenta por cobrar de {formatBs(total, isProformaCart)} a nombre del cliente.
                 </p>
               </div>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
-                    Teléfono / WhatsApp
+                    TelÃ©fono / WhatsApp
                   </label>
                   <input
                     type="tel"
@@ -3318,7 +3318,7 @@ export default function Sales() {
                 </div>
                 <div>
                   <label className="mb-1 block text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
-                    Fecha límite
+                    Fecha lÃ­mite
                   </label>
                   <input
                     type="date"
@@ -3432,7 +3432,7 @@ export default function Sales() {
             </div>
           )}
 
-          {/* Promociones aplicadas automáticamente */}
+          {/* Promociones aplicadas automÃ¡ticamente */}
           {promoResult.applied.length > 0 && (
             <div className="rounded-2xl border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] p-3">
               <div className="flex items-center justify-between gap-2">
@@ -3440,7 +3440,7 @@ export default function Sales() {
                   <AppIcon name="etiqueta" size={13} color="var(--mg-success-text)" />
                   Promociones aplicadas
                 </p>
-                <span className="text-sm font-black tabular-nums text-[var(--mg-success-text)]">− {formatBs(discountTotal, isProformaCart)}</span>
+                <span className="text-sm font-black tabular-nums text-[var(--mg-success-text)]">âˆ’ {formatBs(discountTotal, isProformaCart)}</span>
               </div>
               <ul className="mt-1.5 space-y-1">
                 {promoResult.applied.map((entry, idx) => (
@@ -3448,8 +3448,8 @@ export default function Sales() {
                     key={`${entry.id}-${idx}`}
                     className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--mg-text-secondary)]"
                   >
-                    <span className="truncate">{entry.name}{entry.detail ? ` · ${entry.detail}` : ''}</span>
-                    <span className="shrink-0 tabular-nums text-[var(--mg-success-text)]">− {formatBs(entry.amount, isProformaCart)}</span>
+                    <span className="truncate">{entry.name}{entry.detail ? ` Â· ${entry.detail}` : ''}</span>
+                    <span className="shrink-0 tabular-nums text-[var(--mg-success-text)]">âˆ’ {formatBs(entry.amount, isProformaCart)}</span>
                   </li>
                 ))}
               </ul>
@@ -3497,7 +3497,7 @@ export default function Sales() {
                   ) : (
                     <>
                       <AppIcon name="check" size={16} />
-                      {isProformaCart ? 'Cobrar · Proforma' : 'Cobrar'}
+                      {isProformaCart ? 'Cobrar Â· Proforma' : 'Cobrar'}
                     </>
                   )}
                 </button>
@@ -3511,7 +3511,7 @@ export default function Sales() {
 
   return (
     <div className="flex flex-col lg:flex-row lg:h-full overflow-x-clip lg:overflow-hidden relative">
-      {/* Columna Izquierda: Listado y Búsqueda de Productos */}
+      {/* Columna Izquierda: Listado y BÃºsqueda de Productos */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-x-clip lg:pl-0 lg:pr-4">
 
         <div className={`p-4 flex-1 flex flex-col min-h-0 ${activeTab === 'venta' ? 'space-y-2' : 'space-y-3'}`}>
@@ -3528,7 +3528,7 @@ export default function Sales() {
                       Nueva venta
                     </h2>
                     <p className="truncate text-[11px] font-medium text-[var(--mg-text-secondary)]">
-                      {activeBranch?.name ? `${activeBranch.name} · ` : ''}{isRestaurantMode ? 'Busca o toca un plato' : 'Busca, escanea o toca un producto'}
+                      {activeBranch?.name ? `${activeBranch.name} Â· ` : ''}{isRestaurantMode ? 'Busca o toca un plato' : 'Busca, escanea o toca un producto'}
                     </p>
                   </div>
                 </div>
@@ -3544,8 +3544,8 @@ export default function Sales() {
                     type="text"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder={isRestaurantMode ? 'Buscar plato o producto...' : 'Buscar producto, marca o código...'}
-                    aria-label={isRestaurantMode ? 'Buscar plato o producto' : 'Buscar producto, marca o código'}
+                    placeholder={isRestaurantMode ? 'Buscar plato o producto...' : 'Buscar producto, marca o cÃ³digo...'}
+                    aria-label={isRestaurantMode ? 'Buscar plato o producto' : 'Buscar producto, marca o cÃ³digo'}
                     className="h-10 w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] pl-3.5 pr-10 text-sm text-[var(--mg-text-primary)] placeholder:text-[var(--mg-text-muted)] transition-colors focus:border-[var(--mg-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--mg-accent-bg)]"
                   />
                   <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--mg-text-muted)]">
@@ -3556,8 +3556,8 @@ export default function Sales() {
                   <button
                     type="button"
                     onClick={openScanner}
-                    title="Escanear código de barras"
-                    aria-label="Escanear código de barras"
+                    title="Escanear cÃ³digo de barras"
+                    aria-label="Escanear cÃ³digo de barras"
                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-sm transition-all hover:bg-[var(--mg-brand-hover)] active:scale-90"
                   >
                     <AppIcon name="scan" size={20} />
@@ -3567,7 +3567,7 @@ export default function Sales() {
               <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:flex sm:flex-row sm:items-end min-w-0 shrink-0">
                 <div ref={categoryDropdownRef} className="relative min-w-0 w-full sm:w-56 xl:w-56">
                   <span className="mb-1 block px-0.5 text-[10px] font-black uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
-                    Categoría
+                    CategorÃ­a
                   </span>
                   <button
                     type="button"
@@ -3586,7 +3586,7 @@ export default function Sales() {
                       </span>
                       <span className="truncate text-xs sm:text-[15px] font-bold text-[var(--mg-text-primary)]">
                         {filterCategory === RECENT_CATEGORY
-                          ? (isRestaurantMode ? 'Más pedidos' : filterCategory)
+                          ? (isRestaurantMode ? 'MÃ¡s pedidos' : filterCategory)
                           : filterCategory}
                       </span>
                     </span>
@@ -3598,13 +3598,13 @@ export default function Sales() {
                   {categoryDropdownOpen && (
                     <div
                       role="listbox"
-                      aria-label="Categorías"
+                      aria-label="CategorÃ­as"
                       className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-[55dvh] sm:max-h-72 overflow-y-auto rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-1.5 shadow-[var(--mg-shadow-lg)]"
                     >
                       {filterCategories.map((cat) => {
                         const selected = filterCategory === cat;
                         const label = cat === RECENT_CATEGORY
-                          ? (isRestaurantMode ? 'Más pedidos' : cat)
+                          ? (isRestaurantMode ? 'MÃ¡s pedidos' : cat)
                           : cat;
                         return (
                           <button
@@ -3649,8 +3649,8 @@ export default function Sales() {
                     className="inline-flex h-10 sm:h-11 items-center rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-1"
                   >
                     {[
-                      { id: SALES_CATALOG_SORTS.ALPHABETICAL, label: 'A–Z' },
-                      { id: SALES_CATALOG_SORTS.BEST_SELLING, label: 'Top', fullLabel: 'Más vendidos' },
+                      { id: SALES_CATALOG_SORTS.ALPHABETICAL, label: 'Aâ€“Z' },
+                      { id: SALES_CATALOG_SORTS.BEST_SELLING, label: 'Top', fullLabel: 'MÃ¡s vendidos' },
                     ].map((opt) => {
                       const active = catalogSort === opt.id;
                       return (
@@ -3661,7 +3661,7 @@ export default function Sales() {
                           aria-label={opt.fullLabel || opt.label}
                           onClick={() => {
                             setCatalogSort(opt.id);
-                            saveSalesCatalogSortLocal(opt.id);
+                            saveSalesCatalogSortLocal(opt.id, businessId);
                           }}
                           className={`h-full rounded-lg px-2 sm:px-2.5 text-[11px] sm:text-xs font-bold whitespace-nowrap transition-all ${
                             active
@@ -3687,7 +3687,7 @@ export default function Sales() {
           {activeTab === 'venta' && sellingBlocked && (
             <div className="shrink-0 space-y-2.5 rounded-2xl border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] p-4">
               <p className="text-sm font-black text-[var(--mg-gold-text)]">
-                Estás en {activeBranch?.name || 'un almacén'}: aquí no se vende
+                EstÃ¡s en {activeBranch?.name || 'un almacÃ©n'}: aquÃ­ no se vende
               </p>
               <p className="text-xs text-[var(--mg-text-secondary)]">
                 Los almacenes custodian y distribuyen. Elige una sucursal para cobrar.
@@ -3722,7 +3722,7 @@ export default function Sales() {
                       </h2>
                       <p className="mt-0.5 truncate text-[10px] font-semibold text-[var(--mg-text-muted)]">
                         {new Date().toLocaleDateString('es-BO', { weekday: 'long', day: 'numeric', month: 'long' })}
-                        {ordersBranchLabel ? ` · ${ordersBranchLabel}` : ''}
+                        {ordersBranchLabel ? ` Â· ${ordersBranchLabel}` : ''}
                       </p>
                     </div>
                   </div>
@@ -3735,14 +3735,14 @@ export default function Sales() {
                       type="text"
                       value={orderSearch}
                       onChange={(e) => setOrderSearch(e.target.value)}
-                      placeholder="Buscar rápido..."
+                      placeholder="Buscar rÃ¡pido..."
                       className="mg-input min-h-[42px] !rounded-xl pl-9 pr-9 text-sm"
                     />
                     {orderSearch ? (
                       <button
                         type="button"
                         onClick={() => setOrderSearch('')}
-                        aria-label="Limpiar búsqueda"
+                        aria-label="Limpiar bÃºsqueda"
                         className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)] transition-colors hover:text-[var(--mg-text-primary)]"
                       >
                         <AppIcon name="cerrar" size={12} />
@@ -3800,7 +3800,7 @@ export default function Sales() {
                       <AppIcon name="recibo" size={16} />
                     </span>
                     <div>
-                      <h3 className="text-xs font-black text-[var(--mg-text-primary)]">Pedidos del día</h3>
+                      <h3 className="text-xs font-black text-[var(--mg-text-primary)]">Pedidos del dÃ­a</h3>
                       <p className="text-[10px] font-semibold text-[var(--mg-text-muted)]">{filteredTodayOrders.length} en esta vista</p>
                     </div>
                   </div>
@@ -3835,12 +3835,12 @@ export default function Sales() {
                         <AppIcon name="restaurante" size={24} />
                       </span>
                       <p className="mt-3 text-sm font-black text-[var(--mg-text-primary)]">
-                        {todayOrders.length === 0 ? 'Aún no hay pedidos hoy' : 'Sin pedidos con ese filtro'}
+                        {todayOrders.length === 0 ? 'AÃºn no hay pedidos hoy' : 'Sin pedidos con ese filtro'}
                       </p>
                       <p className="mt-1 text-[11px] font-semibold leading-relaxed text-[var(--mg-text-muted)]">
                         {todayOrders.length === 0
-                          ? 'Cuando cobres el primer pedido aparecerá acá.'
-                          : 'Probá con otra búsqueda o cambiá el estado.'}
+                          ? 'Cuando cobres el primer pedido aparecerÃ¡ acÃ¡.'
+                          : 'ProbÃ¡ con otra bÃºsqueda o cambiÃ¡ el estado.'}
                       </p>
                       {todayOrders.length === 0 ? (
                         <button
@@ -3936,10 +3936,10 @@ export default function Sales() {
                         ? 'No se encontraron pedidos cancelados en el rango seleccionado.'
                         : reportCashier === 'Todos'
                           ? 'No se encontraron ventas vigentes en el rango seleccionado.'
-                          : `Sin ventas vigentes de ${reportCashier} en este período.`,
+                          : `Sin ventas vigentes de ${reportCashier} en este perÃ­odo.`,
                       isCancelledOrderReport
                         ? 'Monto cancelado'
-                        : reportCashier === 'Todos' ? 'Total del período' : `Total de ${reportCashier}`,
+                        : reportCashier === 'Todos' ? 'Total del perÃ­odo' : `Total de ${reportCashier}`,
                     )
               }
             />
@@ -3947,8 +3947,8 @@ export default function Sales() {
             <div className="flex-1 min-h-0 overflow-y-auto pb-24 lg:pb-6 space-y-4">
               <ReportHeader
                 icon={<AppIcon name="recibo" size={21} />}
-                title="Auditoría de ventas"
-                subtitle={`${auditTickets.length} ${auditTickets.length === 1 ? 'ticket' : 'tickets'} · Total ${formatBs(auditTickets.reduce((sum, t) => sum + t.total, 0))}`}
+                title="AuditorÃ­a de ventas"
+                subtitle={`${auditTickets.length} ${auditTickets.length === 1 ? 'ticket' : 'tickets'} Â· Total ${formatBs(auditTickets.reduce((sum, t) => sum + t.total, 0))}`}
                 startDate={reportStartDate}
                 endDate={reportEndDate}
                 onStartDateChange={setReportStartDate}
@@ -3992,7 +3992,7 @@ export default function Sales() {
                   ? formatPortionRange(options)
                   : hasPack && packOpt
                     ? unitOpt
-                      ? `${formatBs(unitOpt.price)} · ${formatBs(packOpt.price)}`
+                      ? `${formatBs(unitOpt.price)} Â· ${formatBs(packOpt.price)}`
                       : `${formatBs(packOpt.price)} / ${packOpt.label}`
                     : formatBs(options[0]?.price ?? product.price);
                 const portionAction = (
@@ -4003,8 +4003,8 @@ export default function Sales() {
                       setPickerProduct(product);
                     }}
                     disabled={maxed}
-                    title="Elegir porción"
-                    aria-label="Elegir porción"
+                    title="Elegir porciÃ³n"
+                    aria-label="Elegir porciÃ³n"
                     className="relative flex h-10 sm:h-9 items-center justify-center rounded-xl bg-[var(--mg-brand)] px-3.5 text-xs font-bold text-[var(--mg-brand-contrast)] shadow-sm transition-all hover:bg-[var(--mg-brand-hover)] active:scale-90 disabled:opacity-40"
                   >
                     Elegir
@@ -4025,7 +4025,7 @@ export default function Sales() {
                       onClick={() => removeFromCart(product.id)}
                       className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-base font-black text-[var(--mg-brand-contrast)] active:scale-90"
                     >
-                      −
+                      âˆ’
                     </button>
                     <span className="w-5 text-center text-sm font-black text-[var(--mg-brand-contrast)]">{inCart}</span>
                     <button
@@ -4048,8 +4048,8 @@ export default function Sales() {
                       setPickerProduct(product);
                     }}
                     disabled={maxed}
-                    title="Elegir porción"
-                    aria-label="Elegir porción"
+                    title="Elegir porciÃ³n"
+                    aria-label="Elegir porciÃ³n"
                     className="relative flex h-7 items-center justify-center rounded-lg bg-[var(--mg-brand)] px-2.5 text-[11px] font-bold text-[var(--mg-brand-contrast)] shadow-sm transition-all hover:bg-[var(--mg-brand-hover)] active:scale-90 disabled:opacity-40"
                   >
                     Elegir
@@ -4069,7 +4069,7 @@ export default function Sales() {
                       onClick={() => removeFromCart(product.id)}
                       className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 text-sm font-black text-[var(--mg-brand-contrast)] active:scale-90"
                     >
-                      −
+                      âˆ’
                     </button>
                     <span className="min-w-[1.25rem] px-0.5 text-center text-xs font-black tabular-nums text-[var(--mg-brand-contrast)]">{inCart}</span>
                     <button
@@ -4131,13 +4131,13 @@ export default function Sales() {
                     topRightBadge={showStock && hasPack ? (
                       <span className="inline-flex rounded-full bg-[var(--mg-bg-surface)]/80">
                         <span
-                          title={`${packOpt.label || 'Paquete'} x${packOpt.factor} · ${availablePackages} disponibles`}
+                          title={`${packOpt.label || 'Paquete'} x${packOpt.factor} Â· ${availablePackages} disponibles`}
                           aria-label={`${availablePackages} ${packOpt.label || 'Paquete'} de ${packOpt.factor} disponibles`}
                           className={`inline-flex items-center rounded-full border border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] font-semibold tabular-nums text-[var(--mg-accent-text)] backdrop-blur-md shadow-sm ${
                             compactCard ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'
                           }`}
                         >
-                          📦 {availablePackages}
+                          ðŸ“¦ {availablePackages}
                         </span>
                       </span>
                     ) : null}
@@ -4161,7 +4161,7 @@ export default function Sales() {
                     <div className="sm:hidden">
                       <ProductListRow
                         product={product}
-                        subtitle={isPortionDish ? 'Elegí tu porción' : product.unitLabel || 'Unidad'}
+                        subtitle={isPortionDish ? 'ElegÃ­ tu porciÃ³n' : product.unitLabel || 'Unidad'}
                         priceLabel={priceLabel}
                         meta={<ProductAvailabilityMeta product={product} packageOption={packOpt} showStock={showStock} />}
                         selected={usedBase > 0}
@@ -4221,9 +4221,9 @@ export default function Sales() {
                 title={search
                   ? 'No encontramos ese producto'
                   : filterCategory === RECENT_CATEGORY
-                    ? 'Todavía no hay ventas recientes'
+                    ? 'TodavÃ­a no hay ventas recientes'
                     : 'Sin productos disponibles'}
-                description={!search && filterCategory !== RECENT_CATEGORY ? 'Ve a Inventario para agregar tu primer producto.' : 'Prueba con otra búsqueda o cambia de categoría.'}
+                description={!search && filterCategory !== RECENT_CATEGORY ? 'Ve a Inventario para agregar tu primer producto.' : 'Prueba con otra bÃºsqueda o cambia de categorÃ­a.'}
               />
             )}
           </div>
@@ -4253,8 +4253,8 @@ export default function Sales() {
               <ChristmasEmptyCartSanta />
               <EmptyState
                 icon="carrito"
-                title="Tu carrito está vacío"
-                description={isRestaurantMode ? 'Toca un plato para agregarlo o busca por nombre.' : 'Toca un producto para agregarlo. Puedes escanear su código o buscar por nombre.'}
+                title="Tu carrito estÃ¡ vacÃ­o"
+                description={isRestaurantMode ? 'Toca un plato para agregarlo o busca por nombre.' : 'Toca un producto para agregarlo. Puedes escanear su cÃ³digo o buscar por nombre.'}
                 className="w-full border-0 bg-transparent px-2 py-0"
               />
             </div>
@@ -4262,7 +4262,7 @@ export default function Sales() {
         </aside>
       )}
 
-      {/* Botón flotante del carrito (desktop y móvil) */}
+      {/* BotÃ³n flotante del carrito (desktop y mÃ³vil) */}
       {!showCartModal && (
         <button
           type="button"
@@ -4290,7 +4290,7 @@ export default function Sales() {
         </button>
       )}
 
-      {/* Modal / Drawer del Carrito (Sólo Mobile) */}
+      {/* Modal / Drawer del Carrito (SÃ³lo Mobile) */}
       {showCartModal && (
         <div className="lg:hidden fixed inset-0 bg-black/60 backdrop-blur-[2px] z-50 flex items-end justify-center" onClick={() => setShowCartModal(false)}>
           <div
@@ -4305,7 +4305,7 @@ export default function Sales() {
       </>
       )}
 
-      {/* MODAL DE EDICIÓN / CANCELACIÓN DE PEDIDO */}
+      {/* MODAL DE EDICIÃ“N / CANCELACIÃ“N DE PEDIDO */}
       {editingOrder && (
         <OrderEditModal
           sale={editingOrder}
@@ -4387,7 +4387,7 @@ export default function Sales() {
             <button
               type="button"
               onClick={() => setShowQrConfirmModal(false)}
-              aria-label="Cerrar confirmación de pago"
+              aria-label="Cerrar confirmaciÃ³n de pago"
               className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)] transition-colors hover:text-[var(--mg-text-primary)]"
             >
               <AppIcon name="cerrar" size={15} />
@@ -4455,7 +4455,7 @@ export default function Sales() {
         </div>
       )}
 
-      {/* MODAL SELECTOR DE PRESENTACIÓN (unidad / paquete frío-caliente) */}
+      {/* MODAL SELECTOR DE PRESENTACIÃ“N (unidad / paquete frÃ­o-caliente) */}
       {pickerProduct && (
         <PresentationPicker
           product={pickerProduct}
@@ -4472,7 +4472,7 @@ export default function Sales() {
         />
       )}
 
-      {/* MODAL ESCÁNER DE CÓDIGOS */}
+      {/* MODAL ESCÃNER DE CÃ“DIGOS */}
       {showScanner && (
         <div
           className="fixed inset-0 z-[90] flex flex-col bg-black"
@@ -4485,14 +4485,14 @@ export default function Sales() {
                   <AppIcon name="scan" size={17} />
                 </span>
                 <div>
-                  <h3 className="font-black text-[var(--mg-text-primary)]">Búsqueda por escáner</h3>
-                  <p className="text-[11px] font-semibold text-[var(--mg-text-muted)]">Apunta al código de barras del producto</p>
+                  <h3 className="font-black text-[var(--mg-text-primary)]">BÃºsqueda por escÃ¡ner</h3>
+                  <p className="text-[11px] font-semibold text-[var(--mg-text-muted)]">Apunta al cÃ³digo de barras del producto</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowScanner(false)}
-                aria-label="Cerrar escáner"
+                aria-label="Cerrar escÃ¡ner"
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]"
               >
                 <AppIcon name="cerrar" size={15} />
@@ -4502,10 +4502,10 @@ export default function Sales() {
             <div className="flex flex-1 min-h-0 flex-col overflow-hidden p-4">
               <BarcodeScanner fullScreen onScan={handleBarcodeScan} message={scanMsg}>
                 <div className="max-h-[18vh] shrink-0 overflow-y-auto rounded-xl bg-[var(--mg-bg-surface)] p-3">
-                  <p className="mb-2 text-sm font-black text-[var(--mg-text-primary)]">Últimos escaneados</p>
+                  <p className="mb-2 text-sm font-black text-[var(--mg-text-primary)]">Ãšltimos escaneados</p>
                   {recentScans.length === 0 ? (
                     <p className="rounded-xl bg-[var(--mg-bg-elevated)] px-3 py-3 text-center text-xs text-[var(--mg-text-muted)]">
-                      Aún no escaneaste nada. Los productos que agregues saldrán aquí.
+                      AÃºn no escaneaste nada. Los productos que agregues saldrÃ¡n aquÃ­.
                     </p>
                   ) : (
                     <div className="space-y-2">
@@ -4574,3 +4574,4 @@ export default function Sales() {
     </div>
   );
 }
+

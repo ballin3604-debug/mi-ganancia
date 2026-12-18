@@ -1,6 +1,7 @@
-import { useState } from 'react';
+﻿import { useContext, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { useBusiness } from '../../context/BusinessContext';
+import { AuthContext } from '../../context/AuthContext';
 import { getReceiptFormat, setReceiptFormat, RECEIPT_FORMATS } from '../../utils/receiptFormat';
 import { AppIcon } from '../icons';
 
@@ -23,69 +24,63 @@ const OPCIONES = [
 
 export function ReceiptFormatCard() {
   const { sectorConfig, tipoNegocio } = useBusiness();
+  const auth = useContext(AuthContext);
+  const businessId = auth?.businessId || null;
   const defaultFormat = sectorConfig?.defaultReceiptFormat || RECEIPT_FORMATS.THERMAL;
-  const [format, setFormat] = useState(() => getReceiptFormat(defaultFormat, tipoNegocio));
+  const [format, setFormat] = useState(() => getReceiptFormat(defaultFormat, tipoNegocio, businessId));
+
+  useEffect(() => {
+    setFormat(getReceiptFormat(defaultFormat, tipoNegocio, businessId));
+  }, [defaultFormat, tipoNegocio, businessId]);
 
   function choose(id) {
-    setReceiptFormat(id, tipoNegocio);
+    setReceiptFormat(id, tipoNegocio, businessId);
     setFormat(id);
   }
 
   return (
-    <div className="bg-[var(--mg-bg-surface)] rounded-[22px] p-4 border border-[var(--mg-border)] shadow-xs space-y-3">
-      <div className="flex items-center gap-2">
-        <AppIcon name="recibo" size={20} />
+    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28 }}>
+      <div className="mx-4 mb-2 mt-2 flex items-center gap-2 px-1">
+        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]">
+          <AppIcon name="recibo" size={15} />
+        </div>
         <div>
-          <p className="font-extrabold text-[var(--mg-text-primary)] text-sm">Formato del recibo</p>
-          <p className="text-[var(--mg-text-muted)] text-xs">
-            Se guarda solo en este dispositivo, porque la impresora es de cada aparato
+          <p className="text-[13px] font-bold text-[var(--mg-text-primary)]">Formato de recibo</p>
+          <p className="text-[11px] text-[var(--mg-text-muted)]">
+            Se guarda para este negocio en este dispositivo
           </p>
         </div>
       </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        {OPCIONES.map((op) => {
-          const activa = format === op.id;
+      <div className="mx-4 overflow-hidden rounded-[20px] border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] shadow-[var(--mg-shadow-sm)]">
+        {OPCIONES.map((op, i) => {
+          const active = format === op.id;
           return (
-            <motion.button
+            <button
               key={op.id}
               type="button"
-              whileTap={{ scale: 0.97 }}
               onClick={() => choose(op.id)}
-              aria-pressed={activa}
-              className={`text-left p-3.5 rounded-2xl border-2 transition-all min-h-[44px] ${
-                activa
-                  ? 'border-[var(--mg-accent)] bg-[var(--mg-accent-bg)]'
-                  : 'border-[var(--mg-border)] bg-[var(--mg-bg-surface)] hover:bg-[var(--mg-bg-elevated)]'
-              }`}
+              className={`flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-[var(--mg-bg-elevated)] ${i > 0 ? 'border-t border-[var(--mg-separator)]' : ''}`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-lg shrink-0">{op.icon}</span>
-                  <div className="min-w-0">
-                    <p className={`text-xs font-black truncate ${activa ? 'text-[var(--mg-accent-text)]' : 'text-[var(--mg-text-primary)]'}`}>
-                      {op.title}
-                    </p>
-                    <p className="text-[10px] font-bold text-[var(--mg-text-muted)] uppercase tracking-wider">
-                      {op.detail}
-                    </p>
-                  </div>
-                </div>
-
-                {activa && (
-                  <span className="w-5 h-5 rounded-full bg-[var(--mg-accent)] text-white text-[11px] font-black flex items-center justify-center shrink-0">
-                    ✓
-                  </span>
-                )}
-              </div>
-
-              <p className="text-[10px] text-[var(--mg-text-muted)] mt-2 leading-relaxed font-medium">
-                {op.hint}
-              </p>
-            </motion.button>
+              <span className="w-7 text-center text-[20px] leading-none" aria-hidden="true">{op.icon}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[14px] font-semibold text-[var(--mg-text-primary)]">
+                  {op.title}
+                  <span className="ml-1.5 text-[12px] font-medium text-[var(--mg-text-muted)]">· {op.detail}</span>
+                </span>
+                <span className="block text-[11px] text-[var(--mg-text-muted)]">{op.hint}</span>
+              </span>
+              <span
+                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-150 ${
+                  active ? 'border-[var(--mg-accent)] bg-[var(--mg-accent)]' : 'border-[var(--mg-border-hover)] bg-transparent'
+                }`}
+                aria-hidden="true"
+              >
+                {active && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+              </span>
+            </button>
           );
         })}
       </div>
-    </div>
+    </motion.div>
   );
 }

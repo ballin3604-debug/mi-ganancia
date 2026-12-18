@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+﻿import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
@@ -41,11 +41,11 @@ import { useBranchesOptional } from '../context/BranchContext';
 import { WHATSAPP } from '../config/billing';
 import { CHRISTMAS_ASSETS, ChristmasSantaHat } from '../components/christmas/ChristmasDecorations';
 
-/* ─────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    Ajustes · formato lista (liviano, estilo iOS)
    Una sola columna, filas de 56px, editores
    colapsables. Nada de tarjetas pesadas.
-   ───────────────────────────────────────────── */
+   â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 function Chevron() {
   return (
@@ -258,7 +258,7 @@ export default function Settings() {
   const branches = branchCtx?.branches || [];
   const activeBranch = branchCtx?.activeBranch || null;
 
-  // ── Valores guardados ──
+  // â”€â”€ Valores guardados â”€â”€
   const savedSlogan = settings?.slogan || '';
   const savedPhone = settings?.phone || '';
   const savedLogo = settings?.logoData || '';
@@ -273,10 +273,10 @@ export default function Settings() {
   const savedShowStock = settings?.sector_config?.features?.stock !== false;
   const savedScanner = settings?.sector_config?.features?.scanner !== false;
   const savedSalesCatalogView = getSalesCatalogViewFromSettings(settings);
-  const savedSalesCatalogLayout = getSalesCatalogLayoutFromSettings(settings);
-  const savedSalesCatalogSort = getSalesCatalogSortFromSettings(settings);
+  const savedSalesCatalogLayout = getSalesCatalogLayoutFromSettings(settings, undefined, businessId);
+  const savedSalesCatalogSort = getSalesCatalogSortFromSettings(settings, undefined, businessId);
 
-  // ── Estados editables ──
+  // â”€â”€ Estados editables â”€â”€
   const [slogan, setSlogan] = useState(savedSlogan);
   const [phone, setPhone] = useState(savedPhone);
   const [logoData, setLogoData] = useState(savedLogo);
@@ -298,7 +298,7 @@ export default function Settings() {
   const [salesLayoutSaving, setSalesLayoutSaving] = useState(false);
   const [salesLayoutSaved, setSalesLayoutSaved] = useState(false);
 
-  // ── UI de lista ──
+  // â”€â”€ UI de lista â”€â”€
   const [section, setSection] = useState(null);
   const [openId, setOpenId] = useState(null);
   const [query, setQuery] = useState('');
@@ -316,7 +316,8 @@ export default function Settings() {
   // la agencia de licorería arranca en hoja A4.
   const [receiptFormat, setReceiptFormatState] = useState(() => getReceiptFormat(
     getBusinessSectorConfig(settings)?.defaultReceiptFormat,
-    savedCategory
+    savedCategory,
+    businessId
   ));
 
   // Guardado / respaldo
@@ -362,7 +363,8 @@ export default function Settings() {
     setSalesCatalogView(savedSalesCatalogView);
     setSalesCatalogLayout(savedSalesCatalogLayout);
     setSalesCatalogSort(savedSalesCatalogSort);
-  }, [savedSlogan, savedPhone, savedLogo, savedQr, savedCategory, savedLegalName, savedNit, savedCity, savedAddress, savedFooter, savedShowQr, savedShowStock, savedScanner, savedSalesCatalogView, savedSalesCatalogLayout, savedSalesCatalogSort]);
+    setReceiptFormatState(getReceiptFormat(getBusinessSectorConfig(settings)?.defaultReceiptFormat, savedCategory, businessId));
+  }, [savedSlogan, savedPhone, savedLogo, savedQr, savedCategory, savedLegalName, savedNit, savedCity, savedAddress, savedFooter, savedShowQr, savedShowStock, savedScanner, savedSalesCatalogView, savedSalesCatalogLayout, savedSalesCatalogSort, businessId, settings]);
 
   const changedFields = useMemo(() => {
     const d = [];
@@ -402,7 +404,7 @@ export default function Settings() {
     if (id === 'nombre') setNameDraft(business?.name || '');
   }
 
-  // ── Búsqueda ──
+  // â”€â”€ Búsqueda â”€â”€
   const INDEX = {
     nombre: 'nombre tienda negocio titulo',
     rubro: 'rubro categoria categoria giro tipo comercio',
@@ -468,7 +470,7 @@ export default function Settings() {
   }
   const expanded = (id) => isSearching || openId === id;
 
-  // ── Navegación interna entre el panel y cada sección ──
+  // â”€â”€ Navegación interna entre el panel y cada sección â”€â”€
   function openSection(next) {
     setSection(next);
     setQuery('');
@@ -488,18 +490,18 @@ export default function Settings() {
     window.dispatchEvent(new Event('mg-open-ayuda'));
   }
 
-  // ── Handlers ──
+  // â”€â”€ Handlers â”€â”€
   async function handleBackup() {
     setBackupLoading(true);
     setBackupMsg('');
     try {
       const counts = await exportFullBackup(businessId, business?.name || settings?.businessName || '');
-      setBackupMsg(`✓ ${counts.productos} productos · ${counts.ventas} ventas · ${counts.compras} compras · ${counts.egresos} egresos.`);
+      setBackupMsg(`âœ“ ${counts.productos} productos · ${counts.ventas} ventas · ${counts.compras} compras · ${counts.egresos} egresos.`);
       const now = Date.now();
       setLastBackupAt(now);
       try { localStorage.setItem(`${BACKUP_LS_PREFIX}${businessId || 'default'}`, String(now)); } catch { /* ignore */ }
     } catch (err) {
-      setBackupMsg(err.code === 'OFFLINE' ? '⚠️ ' + err.message : '⚠️ No se pudo generar el respaldo. Revisá tu conexión.');
+      setBackupMsg(err.code === 'OFFLINE' ? 'âš ï¸ ' + err.message : 'âš ï¸ No se pudo generar el respaldo. Revisá tu conexión.');
     } finally {
       setBackupLoading(false);
     }
@@ -529,7 +531,7 @@ export default function Settings() {
       setShowResetModal(false);
       setResetPassword('');
       setResetSuccessMsg(
-        `✓ Reinicio listo: se borraron compras, ventas, egresos, deudas, arqueos, cajas y cajeros. Inventario conservado. Nuevo código de acceso: ${res?.joinCode || '—'}.`
+        `âœ“ Reinicio listo: se borraron compras, ventas, egresos, deudas, arqueos, cajas y cajeros. Inventario conservado. Nuevo código de acceso: ${res?.joinCode || '—'}.`
       );
     } catch (err) {
       setResetError(err?.message || 'No se pudo reiniciar el negocio.');
@@ -599,7 +601,7 @@ export default function Settings() {
       // en este dispositivo (una preferencia vieja de ticket no debe impedirlo).
       const nextSector = getBusinessSectorConfig({ ...settings, ...data, businessCategory });
       if (businessCategory !== savedCategory && nextSector?.defaultReceiptFormat === RECEIPT_FORMATS.SHEET) {
-        setReceiptFormat(RECEIPT_FORMATS.SHEET, businessCategory);
+        setReceiptFormat(RECEIPT_FORMATS.SHEET, businessCategory, businessId);
         setReceiptFormatState(RECEIPT_FORMATS.SHEET);
       }
       refreshSettings(data);
@@ -627,7 +629,7 @@ export default function Settings() {
     }
   }
   function chooseFormat(id) {
-    setReceiptFormat(id, businessCategory);
+    setReceiptFormat(id, businessCategory, businessId);
     setReceiptFormatState(id);
   }
   async function handleSelectSalesCatalogView(nextView) {
@@ -660,7 +662,7 @@ export default function Settings() {
     if (normalized === salesCatalogLayout || salesLayoutSaving) return;
     const prev = salesCatalogLayout;
     setSalesCatalogLayout(normalized);
-    saveSalesCatalogLayoutLocal(normalized);
+    saveSalesCatalogLayoutLocal(normalized, businessId);
     if (!businessId) return;
     setSalesLayoutSaving(true);
     setSalesLayoutSaved(false);
@@ -676,7 +678,7 @@ export default function Settings() {
     } catch (err) {
       console.error(err);
       setSalesCatalogLayout(prev);
-      saveSalesCatalogLayoutLocal(prev);
+      saveSalesCatalogLayoutLocal(prev, businessId);
       alert('No se pudo guardar la vista del catálogo en Nueva Venta. Intentá de nuevo.');
     } finally {
       setSalesLayoutSaving(false);
@@ -687,7 +689,7 @@ export default function Settings() {
     if (normalized === salesCatalogSort || salesLayoutSaving) return;
     const prev = salesCatalogSort;
     setSalesCatalogSort(normalized);
-    saveSalesCatalogSortLocal(normalized);
+    saveSalesCatalogSortLocal(normalized, businessId);
     if (!businessId) return;
     setSalesLayoutSaving(true);
     setSalesLayoutSaved(false);
@@ -703,7 +705,7 @@ export default function Settings() {
     } catch (err) {
       console.error(err);
       setSalesCatalogSort(prev);
-      saveSalesCatalogSortLocal(prev);
+      saveSalesCatalogSortLocal(prev, businessId);
       alert('No se pudo guardar el orden de productos en Nueva Venta. Intentá de nuevo.');
     } finally {
       setSalesLayoutSaving(false);
@@ -862,11 +864,11 @@ export default function Settings() {
                     <span className="block text-[13px] font-semibold">{op.t}</span>
                     <span className="block text-[11px] text-[var(--mg-text-muted)]">{op.s}</span>
                   </span>
-                  <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 ${act ? 'bg-[var(--mg-accent)] text-white' : 'border border-[var(--mg-border)] text-transparent'}`}>✓</span>
+                  <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 ${act ? 'bg-[var(--mg-accent)] text-white' : 'border border-[var(--mg-border)] text-transparent'}`}>âœ“</span>
                 </button>
               );
             })}
-            <p className={`px-3 pb-2.5 ${hintCls}`}>Se guarda solo en este dispositivo.</p>
+            <p className={`px-3 pb-2.5 ${hintCls}`}>Se guarda para este negocio.</p>
           </div>
         );
       case 'respaldo':
@@ -877,7 +879,7 @@ export default function Settings() {
               {backupLoading ? 'Preparando…' : 'Exportar todos los datos (.JSON)'}
             </button>
             {backupMsg && (
-              <p className={`text-[11px] font-bold leading-snug rounded-lg px-2.5 py-2 border ${backupMsg.startsWith('✓') ? 'border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]' : 'border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]'}`}>
+              <p className={`text-[11px] font-bold leading-snug rounded-lg px-2.5 py-2 border ${backupMsg.startsWith('âœ“') ? 'border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]' : 'border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]'}`}>
                 {backupMsg}
               </p>
             )}
@@ -962,7 +964,7 @@ export default function Settings() {
               )}
               {saved && (
                 <span className="rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-[var(--mg-success-text)]">
-                  Guardado ✓
+                  Guardado âœ“
                 </span>
               )}
               <span className="inline-flex items-center gap-2 rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-3.5 py-2 text-[11px] font-bold text-[var(--mg-success-text)]">
@@ -990,7 +992,7 @@ export default function Settings() {
                 aria-label="Limpiar búsqueda"
                 className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--mg-bg-section)] text-xs font-bold text-[var(--mg-text-muted)]"
               >
-                ✕
+                âœ•
               </button>
             )}
           </div>
@@ -1136,7 +1138,7 @@ export default function Settings() {
             <p
               role="status"
               className={`mt-4 rounded-2xl border px-3.5 py-2.5 text-[11px] font-bold leading-snug ${
-                backupMsg.startsWith('✓')
+                backupMsg.startsWith('âœ“')
                   ? 'border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]'
                   : 'border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]'
               }`}
@@ -1160,7 +1162,7 @@ export default function Settings() {
                 onClick={() => setShowTips((prev) => !prev)}
                 className="shrink-0 self-start text-xs font-black text-[var(--mg-gold-text)] underline-offset-2 hover:underline sm:self-auto"
               >
-                {showTips ? 'Ver menos' : 'Ver más →'}
+                {showTips ? 'Ver menos' : 'Ver más â†’'}
               </button>
             </div>
             <AnimatePresence initial={false}>
@@ -1299,7 +1301,7 @@ export default function Settings() {
               <SectionCard
                 icon="galeria"
                 title="Apariencia"
-                description="Elegí el look de tu app. Se aplica al instante en este dispositivo."
+                description="Elegí el look de tu app. Se aplica al instante para este negocio."
               >
                 {visible('navidad') && (
                   <div className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[76px] py-3.5 bg-[var(--mg-bg-elevated)]/25">
@@ -1313,12 +1315,12 @@ export default function Settings() {
                         </span>
                         {christmasMode && (
                           <span className="rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[var(--mg-success-text)]">
-                            Activo 🎄
+                            Activo ðŸŽ„
                           </span>
                         )}
                       </span>
                       <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">
-                        Activa luces parpadeantes, gorros navideños, nieve sutil y a Papá Noel en toda la app. Se guarda en este dispositivo.
+                        Activa luces parpadeantes, gorros navideños, nieve sutil y a Papá Noel en toda la app. Se guarda para este negocio.
                       </span>
                     </span>
                     <Toggle on={christmasMode} onChange={setChristmasMode} ariaLabel="Modo Navideño" />
@@ -1403,7 +1405,7 @@ export default function Settings() {
                       )}
                     </span>
                     <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">
-                      Muestra solo Módulos, Inicio, Ventas, Caja y Menú. El resto queda en “Más módulos”. Se guarda en este dispositivo.
+                      Muestra solo Módulos, Inicio, Ventas, Caja y Menú. El resto queda en “Más módulos”. Se guarda para este negocio.
                     </span>
                   </span>
                   <Toggle on={demoMode} onChange={(next) => setDemoMode(next)} ariaLabel="Modo demo" />
@@ -1468,7 +1470,7 @@ export default function Settings() {
               </div>
               {backupMsg && (
                 <div className="px-4 pb-4 sm:px-5">
-                  <p className={`text-[11px] font-bold leading-snug rounded-lg px-2.5 py-2 border ${backupMsg.startsWith('✓') ? 'border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]' : 'border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]'}`}>
+                  <p className={`text-[11px] font-bold leading-snug rounded-lg px-2.5 py-2 border ${backupMsg.startsWith('âœ“') ? 'border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]' : 'border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]'}`}>
                     {backupMsg}
                   </p>
                 </div>
@@ -1671,7 +1673,7 @@ export default function Settings() {
                 )}
                 <Row id="pie" icon="texto" tint="bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]" title="Mensaje final del ticket" value={footerMessage || '¡Gracias por su compra!'} />
                 <p className="px-4 sm:px-5 py-3 text-[11px] font-medium text-[var(--mg-text-muted)]">
-                  El formato se guarda solo en este dispositivo.
+                  El formato se guarda para este negocio en este dispositivo.
                 </p>
               </SectionCard>
             )}
@@ -1736,7 +1738,7 @@ export default function Settings() {
         </>
       )}
 
-      {/* ── Barra de guardado liviana ── */}
+      {/* â”€â”€ Barra de guardado liviana â”€â”€ */}
       <AnimatePresence>
         {(hasChanges || saved) && (
           <motion.div
@@ -1748,7 +1750,7 @@ export default function Settings() {
             <div className="bg-[var(--mg-bg-surface)]/95 backdrop-blur border border-[var(--mg-border)] rounded-2xl pl-4 pr-2 py-2 shadow-lg flex items-center gap-2">
               <span className={`w-2 h-2 rounded-full shrink-0 ${saved ? 'bg-[var(--mg-success)]' : 'bg-[var(--mg-gold)] animate-pulse'}`} />
               <p className="flex-1 min-w-0 text-xs font-bold truncate">
-                {saved ? <span className="text-[var(--mg-success-text)]">Guardado ✓</span> : <span>{changedFields.length} sin guardar</span>}
+                {saved ? <span className="text-[var(--mg-success-text)]">Guardado âœ“</span> : <span>{changedFields.length} sin guardar</span>}
               </p>
               {!saved && (
                 <button type="button" onClick={handleDiscard} disabled={saving} className="text-xs font-bold text-[var(--mg-text-muted)] px-2 py-2 disabled:opacity-50">
@@ -1765,7 +1767,7 @@ export default function Settings() {
         )}
       </AnimatePresence>
 
-      {/* ── Modal rubro (lista) ── */}
+      {/* â”€â”€ Modal rubro (lista) â”€â”€ */}
       <AnimatePresence>
         {showRubroModal && (
           <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 mg-backdrop-in sm:items-center" role="dialog" aria-modal="true" aria-label="Rubro comercial" onClick={() => setShowRubroModal(false)}>
@@ -1778,7 +1780,7 @@ export default function Settings() {
             >
               <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--mg-separator)]">
                 <p className="text-sm font-extrabold">Rubro comercial</p>
-                <button type="button" onClick={() => setShowRubroModal(false)} className="w-7 h-7 rounded-full bg-[var(--mg-bg-elevated)] text-xs font-bold">✕</button>
+                <button type="button" onClick={() => setShowRubroModal(false)} className="w-7 h-7 rounded-full bg-[var(--mg-bg-elevated)] text-xs font-bold">âœ•</button>
               </div>
               <div className="max-h-[55vh] overflow-y-auto divide-y divide-[var(--mg-separator)]">
                 {BUSINESS_CATEGORIES.map((cat) => {
@@ -1792,7 +1794,7 @@ export default function Settings() {
                     >
                       <span className="text-lg">{cat.emoji}</span>
                       <span className="flex-1 text-[13px] font-semibold truncate">{cat.name}</span>
-                      {act && <span className="text-[var(--mg-accent-text)] text-sm font-black">✓</span>}
+                      {act && <span className="text-[var(--mg-accent-text)] text-sm font-black">âœ“</span>}
                     </button>
                   );
                 })}
@@ -1802,7 +1804,7 @@ export default function Settings() {
         )}
       </AnimatePresence>
 
-      {/* ── Planes ── */}
+      {/* â”€â”€ Planes â”€â”€ */}
       {showPlans && (
         <UpgradeModal
           title="Mejorá tu plan"
@@ -1878,7 +1880,7 @@ export default function Settings() {
         </div>
       )}
 
-      {/* ── Vista previa (sheet) ── */}
+      {/* â”€â”€ Vista previa (sheet) â”€â”€ */}
       <AnimatePresence>
         {showPreview && (
           <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 mg-backdrop-in sm:items-center" role="dialog" aria-modal="true" aria-label="Vista previa del ticket" onClick={() => setShowPreview(false)}>
@@ -1891,7 +1893,7 @@ export default function Settings() {
             >
               <div className="flex items-center justify-between px-4 py-3 sticky top-0 bg-[var(--mg-bg-base)]/95 backdrop-blur border-b border-[var(--mg-separator)] z-10">
                 <p className="text-sm font-extrabold">Vista previa</p>
-                <button type="button" onClick={() => setShowPreview(false)} className="w-7 h-7 rounded-full bg-[var(--mg-bg-elevated)] border border-[var(--mg-border)] text-xs font-bold">✕</button>
+                <button type="button" onClick={() => setShowPreview(false)} className="w-7 h-7 rounded-full bg-[var(--mg-bg-elevated)] border border-[var(--mg-border)] text-xs font-bold">âœ•</button>
               </div>
               <div className="p-4">
                 <TicketPreview
@@ -1910,3 +1912,6 @@ export default function Settings() {
     </div>
   );
 }
+
+
+

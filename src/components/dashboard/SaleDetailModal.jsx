@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { getSaleItems } from '../../services/sales';
 import { useBusiness } from '../../context/BusinessContext';
 import { formatBs } from '../../utils/currency';
@@ -7,11 +7,11 @@ import { AppIcon } from '../icons';
 import { restaurantTotalLine } from '../../utils/receiptTotals';
 
 function getPaymentMethodLabel(method) {
-  if (method === 'qr') return '📲 QR';
-  if (method === 'cash') return '💵 Efectivo';
-  if (method === 'mixto') return '🔀 Mixto';
-  if (method === 'fiado') return '📒 Fiado';
-  return '💵 Efectivo';
+  if (method === 'qr') return 'ðŸ“² QR';
+  if (method === 'cash') return 'ðŸ’µ Efectivo';
+  if (method === 'mixto') return 'ðŸ”€ Mixto';
+  if (method === 'fiado') return 'ðŸ“’ Fiado';
+  return 'ðŸ’µ Efectivo';
 }
 
 function getPaymentMethodShort(method) {
@@ -25,7 +25,7 @@ function ProductThumb({ imageData }) {
   if (!imageData) {
     return (
       <div className="w-11 h-11 bg-[var(--mg-bg-elevated)] border border-[var(--mg-border)] rounded-xl flex items-center justify-center text-xl shrink-0">
-        📦
+        ðŸ“¦
       </div>
     );
   }
@@ -69,19 +69,19 @@ export function SaleDetailModal({ sale, businessId, business, settings, saleNumb
   const isRestaurantReceipt = !!sectorConfig?.features?.dishes;
   const cashChange = sale.paymentMethod === 'cash' ? Number(sale.cambio || 0) : 0;
 
-  // ── Datos del recibo desde Ajustes ──
+  // â”€â”€ Datos del recibo desde Ajustes â”€â”€
   const logo = settings?.logoData || settings?.logo_data || '';
   const bizName = business?.name || settings?.businessName || 'Mi Negocio';
   const slogan = settings?.slogan || '';
   const phone = settings?.phone || '';
-  const address = [settings?.address, settings?.city].filter(Boolean).join(' · ');
+  const address = [settings?.address, settings?.city].filter(Boolean).join(' Â· ');
   const legalName = settings?.legal_name || settings?.legalName || '';
   const bizNit = settings?.nit || '';
   const footerMsg = (settings?.footer_message || settings?.footerMessage || '').trim()
-    || '¡Gracias por su compra!';
+    || 'Â¡Gracias por su compra!';
   const ticketLabel = saleNumber
     ? `#${String(saleNumber).padStart(4, '0')}`
-    : `#${String(sale.id || '').replace(/-/g, '').slice(-6).toUpperCase() || '—'}`;
+    : `#${String(sale.id || '').replace(/-/g, '').slice(-6).toUpperCase() || 'â€”'}`;
   const fullDate = `${date.toLocaleDateString('es-BO', { day: 'numeric', month: 'long', year: 'numeric' })} ${date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}`;
 
   function handlePrint() {
@@ -142,7 +142,7 @@ export function SaleDetailModal({ sale, businessId, business, settings, saleNumb
               <h3 className="text-lg font-black text-[var(--mg-text-primary)]">Detalle de Venta</h3>
               <p className="text-[var(--mg-text-muted)] text-xs mt-0.5 font-medium capitalize">
                 {date.toLocaleDateString('es-BO', { weekday: 'long', day: 'numeric', month: 'long' })}
-                {' · '}
+                {' Â· '}
                 {date.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}
               </p>
             </div>
@@ -152,7 +152,7 @@ export function SaleDetailModal({ sale, businessId, business, settings, saleNumb
               aria-label="Cerrar detalle de venta"
               className="w-9 h-9 bg-[var(--mg-bg-surface)] border border-[var(--mg-border)] rounded-full flex items-center justify-center text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)] font-bold text-lg min-h-[44px] min-w-[44px] shrink-0"
             >
-              ×
+              Ã—
             </button>
           </div>
 
@@ -162,7 +162,7 @@ export function SaleDetailModal({ sale, businessId, business, settings, saleNumb
             <p className="text-3xl font-black mt-0.5 tabular-nums">{formatBs(total)}</p>
             <p className="text-white/85 text-xs font-semibold mt-1">
               {totalQty} {totalQty === 1 ? 'producto vendido' : 'productos vendidos'}
-              {' · '}
+              {' Â· '}
               {getPaymentMethodLabel(sale.paymentMethod)}
             </p>
 
@@ -209,7 +209,7 @@ export function SaleDetailModal({ sale, businessId, business, settings, saleNumb
                       <p className="text-[var(--mg-text-muted)] text-[10px]">{item.productBrand}</p>
                     )}
                     <p className="text-[var(--mg-text-muted)] text-[10px] tabular-nums">
-                      {item.quantity} × {formatBs(item.price)}
+                      {item.quantity} Ã— {formatBs(item.price)}
                     </p>
                   </div>
                   <p className="font-black text-[#1670C2] text-xs shrink-0 tabular-nums">
@@ -233,7 +233,7 @@ export function SaleDetailModal({ sale, businessId, business, settings, saleNumb
                   type="button"
                   className="w-full bg-[var(--mg-bg-surface)] border border-[var(--mg-border)] text-[var(--mg-text-primary)] font-extrabold py-3 rounded-2xl text-xs active:scale-[0.99] transition-all flex items-center justify-center gap-2 shadow-xs min-h-[44px]"
                 >
-                  <span className="text-base">🧾</span> Ver recibo
+                  <span className="text-base">ðŸ§¾</span> Ver recibo
                 </button>
               ) : (
                 <div className="bg-white rounded-[20px] border border-[var(--mg-border)] p-4 shadow-xs text-slate-800">
@@ -255,10 +255,10 @@ export function SaleDetailModal({ sale, businessId, business, settings, saleNumb
                       <p className="text-lg font-black text-[#1670C2] leading-tight">{bizName}</p>
                       {legalName ? <p className="text-[11px] text-slate-500 font-semibold">{legalName}</p> : null}
                       {bizNit ? <p className="text-[11px] text-slate-500 font-semibold">NIT: {bizNit}</p> : null}
-                      {address ? <p className="text-xs text-slate-600 mt-1">📍 {address}</p> : null}
+                      {address ? <p className="text-xs text-slate-600 mt-1">ðŸ“ {address}</p> : null}
                       {(phone || slogan) && (
                         <p className="text-xs text-slate-600 mt-0.5">
-                          {phone ? `📞 ${phone}` : ''}{phone && slogan ? ' · ' : ''}{slogan ? `${slogan}` : ''}
+                          {phone ? `ðŸ“ž ${phone}` : ''}{phone && slogan ? ' Â· ' : ''}{slogan ? `${slogan}` : ''}
                         </p>
                       )}
                     </div>
@@ -294,7 +294,7 @@ export function SaleDetailModal({ sale, businessId, business, settings, saleNumb
                         </p>
                         {cashChange > 0 && (
                           <p className="text-xs text-slate-600 tabular-nums">
-                            Recibido: {formatBs(sale.montoRecibido)} · Cambio: {formatBs(sale.cambio)}
+                            Recibido: {formatBs(sale.montoRecibido)} Â· Cambio: {formatBs(sale.cambio)}
                           </p>
                         )}
                       </>
@@ -315,9 +315,9 @@ export function SaleDetailModal({ sale, businessId, business, settings, saleNumb
                   </div>
 
                   <div className="mt-4 bg-blue-50/60 rounded-2xl p-4 text-center">
-                    <p className="text-2xl">🤝</p>
+                    <p className="text-2xl">ðŸ¤</p>
                     <p className="text-[#1670C2] font-black text-base mt-1">{footerMsg}</p>
-                    <p className="text-xs text-slate-500 mt-1.5 capitalize">📅 {fullDate}</p>
+                    <p className="text-xs text-slate-500 mt-1.5 capitalize">ðŸ“… {fullDate}</p>
                   </div>
 
                   <div className="flex gap-2 mt-3">
@@ -353,3 +353,4 @@ export function SaleDetailModal({ sale, businessId, business, settings, saleNumb
     </div>
   );
 }
+

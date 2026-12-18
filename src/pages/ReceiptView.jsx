@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext';
@@ -82,7 +82,7 @@ export default function ReceiptView() {
           </div>
           <p className="text-sm font-black text-[var(--mg-text-primary)]">Recibo no encontrado</p>
           <p className="mx-auto mt-1 max-w-xs text-xs font-medium leading-relaxed text-[var(--mg-text-muted)]">
-            El recibo pudo eliminarse o el enlace ya no está disponible.
+            El recibo pudo eliminarse o el enlace ya no estÃ¡ disponible.
           </p>
           <button
             type="button"
@@ -102,11 +102,11 @@ export default function ReceiptView() {
   const bizName = business?.name || settings?.businessName || 'Mi Negocio';
   const slogan = settings?.slogan || '';
   const phone = settings?.phone || '';
-  const address = [settings?.address, settings?.city].filter(Boolean).join(' · ');
+  const address = [settings?.address, settings?.city].filter(Boolean).join(' Â· ');
   const legalName = settings?.legal_name || settings?.legalName || '';
   const bizNit = settings?.nit || '';
   const footerMsg = (settings?.footer_message || settings?.footerMessage || '').trim()
-    || '¡Gracias por su compra!';
+    || 'Â¡Gracias por su compra!';
   const passedNumber = location.state?.saleNumber;
   const resolvedNumber = passedNumber || saleNumber;
   const ticketLabel = resolvedNumber
@@ -151,9 +151,9 @@ export default function ReceiptView() {
     }));
     const receiptItems = printItems.map((it) => ({
       ...it,
-      productName: it.presentation ? `${it.productName} · ${it.presentation}` : it.productName,
+      productName: it.presentation ? `${it.productName} Â· ${it.presentation}` : it.productName,
     }));
-    const agentConfig = getPrintAgentConfig();
+    const agentConfig = getPrintAgentConfig(businessId);
     let skipKitchenInBrowser = false;
     if (agentConfig.enabled) {
       const result = await printSaleTickets({
@@ -221,7 +221,7 @@ export default function ReceiptView() {
   async function handleChangePayment(nextMethod) {
     if (!businessId || !sale?.id || updatingPayment) return;
     if (!canModifySaleByRole(sale, role)) {
-      alert('Pasaron más de 30 minutos desde la venta; solo el dueño puede cambiar el método de pago.');
+      alert('Pasaron mÃ¡s de 30 minutos desde la venta; solo el dueÃ±o puede cambiar el mÃ©todo de pago.');
       return;
     }
     if (sale.paymentMethod === nextMethod) return;
@@ -239,7 +239,7 @@ export default function ReceiptView() {
       const refreshed = await getSaleById(businessId, sale.id);
       if (refreshed) setSale(refreshed);
     } catch (err) {
-      alert(err?.message || 'No se pudo cambiar el método de pago.');
+      alert(err?.message || 'No se pudo cambiar el mÃ©todo de pago.');
     } finally {
       setUpdatingPayment(false);
     }
@@ -295,7 +295,7 @@ export default function ReceiptView() {
         </div>
       ) : null}
 
-      {/* Ticket térmico 80mm: pantalla completa en celular */}
+      {/* Ticket tÃ©rmico 80mm: pantalla completa en celular */}
       {(() => {
         const brand = resolveReceiptHeaderBrand({ businessName: bizName, logoData: logo });
         return (
@@ -324,14 +324,14 @@ export default function ReceiptView() {
           {bizNit ? <p className="text-[var(--mg-text-muted)]">NIT: {bizNit}</p> : null}
           {address ? <p className="text-[var(--mg-text-muted)]">{address}</p> : null}
           {(phone || slogan) && (
-            <p className="text-[var(--mg-text-muted)]">{[phone ? `Tel: ${phone}` : '', slogan].filter(Boolean).join(' · ')}</p>
+            <p className="text-[var(--mg-text-muted)]">{[phone ? `Tel: ${phone}` : '', slogan].filter(Boolean).join(' Â· ')}</p>
           )}
         </div>
 
         <div className="border-t border-dashed border-[var(--mg-border-hover)] my-2.5" />
 
         <div className="flex items-center justify-between gap-2 font-bold">
-          <span>{items.length} {items.length === 1 ? 'ítem' : 'ítems'}</span>
+          <span>{items.length} {items.length === 1 ? 'Ã­tem' : 'Ã­tems'}</span>
           <span className="text-[var(--mg-text-secondary)]">Ctd.: {totalQty}</span>
         </div>
 
@@ -387,7 +387,7 @@ export default function ReceiptView() {
               </p>
               {cashChange > 0 && (
                 <p className="text-[11px] text-[var(--mg-text-muted)] tabular-nums">
-                  Recibido: {formatBs(sale.montoRecibido)} · Cambio: {formatBs(sale.cambio)}
+                  Recibido: {formatBs(sale.montoRecibido)} Â· Cambio: {formatBs(sale.cambio)}
                 </p>
               )}
             </>
@@ -398,12 +398,12 @@ export default function ReceiptView() {
               <p className="text-[var(--mg-text-secondary)]">{getPaymentMethodShort(sale.paymentMethod)}: <span className="tabular-nums">{formatBs(total)}</span></p>
               {sale.paymentMethod === 'mixto' && (
                 <p className="text-[11px] text-[var(--mg-text-muted)] tabular-nums">
-                  Efectivo: {formatBs(sale.montoEfectivo)} · QR: {formatBs(sale.montoQR)}
+                  Efectivo: {formatBs(sale.montoEfectivo)} Â· QR: {formatBs(sale.montoQR)}
                 </p>
               )}
               {sale.paymentMethod === 'cash' && sale.montoRecibido !== undefined && sale.montoRecibido !== null && (
                 <p className="text-[11px] text-[var(--mg-text-muted)] tabular-nums">
-                  Recibido: {formatBs(sale.montoRecibido)} · Cambio: {formatBs(sale.cambio)}
+                  Recibido: {formatBs(sale.montoRecibido)} Â· Cambio: {formatBs(sale.cambio)}
                 </p>
               )}
             </>
@@ -430,11 +430,11 @@ export default function ReceiptView() {
 
       {!isSaleCancelled(sale) && (
         <div className="mx-4 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 sm:mx-0">
-          <p className="text-xs font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Cambiar método de pago</p>
+          <p className="text-xs font-black uppercase tracking-wider text-[var(--mg-text-muted)]">Cambiar mÃ©todo de pago</p>
           {canChangePayment ? (
             <>
               <p className="mt-1 text-[11px] font-semibold text-[var(--mg-text-secondary)]">
-                Si el cajero se equivocó, corrige el método aquí.
+                Si el cajero se equivocÃ³, corrige el mÃ©todo aquÃ­.
               </p>
               <div className="mt-3 grid grid-cols-3 gap-2">
                 {[
@@ -464,7 +464,7 @@ export default function ReceiptView() {
           ) : (
             <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-[var(--mg-text-muted)]">
               <AppIcon name="reloj" size={13} />
-              Pasaron más de 30 minutos desde la venta. Solo el dueño puede cambiar el método de pago.
+              Pasaron mÃ¡s de 30 minutos desde la venta. Solo el dueÃ±o puede cambiar el mÃ©todo de pago.
             </p>
           )}
         </div>
@@ -472,3 +472,4 @@ export default function ReceiptView() {
     </div>
   );
 }
+

@@ -1,4 +1,4 @@
-import { amountToWords } from '../utils/numberToWords';
+﻿import { amountToWords } from '../utils/numberToWords';
 import { getReceiptFormat, RECEIPT_FORMATS } from '../utils/receiptFormat';
 import { isRestaurantSettings, restaurantPaymentSummary, restaurantTotalLine } from '../utils/receiptTotals';
 import { isOrderServiceLabel, parseOrderService } from '../utils/orderService';
@@ -49,13 +49,13 @@ function splitKitchenItemName(item) {
   let presentation = String(item.presentation || '').trim();
   if (isGenericPresentation(presentation)) presentation = '';
   if (presentation) {
-    const suffix = ` · ${presentation}`;
+    const suffix = ` Â· ${presentation}`;
     if (name.toLowerCase().endsWith(suffix.toLowerCase())) {
       name = name.slice(0, -suffix.length).trim();
     }
     return { name, presentation };
   }
-  const separator = Math.max(name.lastIndexOf(' · '), name.lastIndexOf(' - '));
+  const separator = Math.max(name.lastIndexOf(' Â· '), name.lastIndexOf(' - '));
   if (separator > 0) {
     const suffix = name.slice(separator + 3).trim();
     if (suffix && !isGenericPresentation(suffix)) presentation = suffix;
@@ -77,7 +77,7 @@ function buildKitchenHtmlSection({
   const zoneLabel = formatKitchenZoneLabel(parsedService);
   const isMesa = parsedService?.mode === 'mesa' && !!parsedService?.areaLabel;
   const orderLabelText = orderNumber ? `PEDIDO ${orderNumber}` : `TICKET #${receiptNum}`;
-  const customerLine = kitchenCustomer || '—';
+  const customerLine = kitchenCustomer || 'â€”';
 
   const headerLines = [];
   if (parsedService) {
@@ -97,7 +97,7 @@ function buildKitchenHtmlSection({
   }
 
   return `
-  <div class="cut-separator"><span>✂ - - - - - - - - - - - - - -</span></div>
+  <div class="cut-separator"><span>âœ‚ - - - - - - - - - - - - - -</span></div>
   <div class="kitchen-sheet">
     <div class="kitchen-top-spacer"></div>
     <div class="kitchen-head">
@@ -105,7 +105,7 @@ function buildKitchenHtmlSection({
     </div>
 
     <div class="kitchen-meta kitchen-meta--center">
-      <p>${escapeHtml(orderLabelText)} · ${escapeHtml(time)}</p>
+      <p>${escapeHtml(orderLabelText)} Â· ${escapeHtml(time)}</p>
     </div>
 
     <div class="separator"></div>
@@ -137,9 +137,9 @@ function buildKitchenHtmlSection({
   </div>`;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// FORMATO 1 — TICKET TÉRMICO 80mm (el de siempre)
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// FORMATO 1 â€” TICKET TÃ‰RMICO 80mm (el de siempre)
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function buildThermalHtml(ctx) {
   const {
     business, settings, isPurchase, items, total, receiptNum, day, month, year, time,
@@ -151,10 +151,10 @@ function buildThermalHtml(ctx) {
   const bizNit = settings?.nit || '';
   const bizCity = settings?.city || '';
   const bizAddress = settings?.address
-    ? (bizCity ? `${settings.address} · ${bizCity}` : settings.address)
+    ? (bizCity ? `${settings.address} Â· ${bizCity}` : settings.address)
     : (bizCity || '');
   const footerMsg = (settings?.footer_message || settings?.footerMessage || '').trim()
-    || (isPurchase ? 'Compra registrada' : '¡Gracias por su compra!');
+    || (isPurchase ? 'Compra registrada' : 'Â¡Gracias por su compra!');
   const showQr = !isReprint
     && (settings?.show_qr ?? settings?.showQrOnTicket ?? settings?.showQr ?? true)
     && !!(settings?.qrData || settings?.qr_data);
@@ -168,7 +168,7 @@ function buildThermalHtml(ctx) {
 <html lang="es">
 <head>
   <meta charset="UTF-8"/>
-  <title>${isPurchase ? 'Comprobante de Compra' : 'Recibo'} N° ${receiptNum}</title>
+  <title>${isPurchase ? 'Comprobante de Compra' : 'Recibo'} NÂ° ${receiptNum}</title>
   <style>
     @page { size: 80mm auto; margin: 0; }
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -310,7 +310,7 @@ function buildThermalHtml(ctx) {
   <div class="separator"></div>
 
   <div class="info-row">
-    <span>${isPurchase ? 'Nº Compra:' : (orderNumber ? 'Pedido:' : 'Nº Venta:')}</span>
+    <span>${isPurchase ? 'NÂº Compra:' : (orderNumber ? 'Pedido:' : 'NÂº Venta:')}</span>
     <span class="info-val">${receiptNum}</span>
   </div>
   <div class="info-row">
@@ -319,7 +319,7 @@ function buildThermalHtml(ctx) {
   </div>
   <div class="info-row">
     <span>${isPurchase ? 'Registrado por:' : 'Cajero:'}</span>
-    <span class="info-val">${escapeHtml(sellerName || '—')}</span>
+    <span class="info-val">${escapeHtml(sellerName || 'â€”')}</span>
   </div>
 
   ${isPurchase ? `
@@ -371,7 +371,7 @@ function buildThermalHtml(ctx) {
   ${items.map((item) => {
     const qty = Number(item.quantity || 0);
     const unitLabel = isPurchase ? 'C.U.' : 'P.U.';
-    const displayName = String(item.productName || 'Producto').replace(/\s*·\s*(plato|unidad)$/i, '').trim();
+    const displayName = String(item.productName || 'Producto').replace(/\s*Â·\s*(plato|unidad)$/i, '').trim();
     return `
     <div class="table-row">
       <span class="col-qty">${escapeHtml(item.quantity)}</span>
@@ -469,9 +469,9 @@ ${AUTO_PRINT_SCRIPT}
 </html>`;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// FORMATO 2 — RECIBO EN HOJA (carta / A4), estilo Mi Ganancia
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// FORMATO 2 â€” RECIBO EN HOJA (carta / A4), estilo Mi Ganancia
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const MIN_TABLE_ROWS = 8;
 
 function buildSheetHtml(ctx) {
@@ -486,7 +486,7 @@ function buildSheetHtml(ctx) {
   const aCuenta = isFiado ? 0 : totalNum;
   const saldo = isFiado ? totalNum : 0;
 
-  // Filas vacías para que la tabla mantenga altura, como un talonario impreso
+  // Filas vacÃ­as para que la tabla mantenga altura, como un talonario impreso
   const fillerCount = Math.max(0, MIN_TABLE_ROWS - items.length);
 
   const itemRows = items.map((item) => `
@@ -502,8 +502,8 @@ function buildSheetHtml(ctx) {
   const extraRows = isPurchase ? cleanExtraRows.map((r) => `
     <tr>
       <td class="c-detalle"><span class="i-nombre">${escapeHtml(r.concept)}</span></td>
-      <td class="c-centro">—</td>
-      <td class="c-der">—</td>
+      <td class="c-centro">â€”</td>
+      <td class="c-der">â€”</td>
       <td class="c-der c-fuerte">${Number(r.amount).toFixed(2)}</td>
     </tr>`).join('') : '';
 
@@ -512,12 +512,12 @@ function buildSheetHtml(ctx) {
 
   const bizCity2 = settings?.city || '';
   const bizAddr2 = settings?.address || '';
-  const ubicacion = [bizAddr2, bizCity2].filter(Boolean).map((s) => escapeHtml(s)).join(' · ');
+  const ubicacion = [bizAddr2, bizCity2].filter(Boolean).map((s) => escapeHtml(s)).join(' Â· ');
   const telefono = settings?.phone ? escapeHtml(settings.phone) : '';
   const legal2 = settings?.legal_name || settings?.legalName || '';
   const nit2 = settings?.nit || '';
   const footer2 = (settings?.footer_message || settings?.footerMessage || '').trim()
-    || (isPurchase ? '¡Compra registrada!' : '¡Gracias por su compra!');
+    || (isPurchase ? 'Â¡Compra registrada!' : 'Â¡Gracias por su compra!');
   const sheetBrand = resolveReceiptHeaderBrand({
     businessName: business?.name || settings?.businessName || '',
     logoData: settings?.logoData || settings?.logo_data || '',
@@ -527,7 +527,7 @@ function buildSheetHtml(ctx) {
 <html lang="es">
 <head>
   <meta charset="UTF-8"/>
-  <title>${isPurchase ? 'Comprobante de Compra' : 'Recibo'} N° ${receiptNum}</title>
+  <title>${isPurchase ? 'Comprobante de Compra' : 'Recibo'} NÂ° ${receiptNum}</title>
   <style>
     @page { size: A4 portrait; margin: 11mm; }
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -558,7 +558,7 @@ function buildSheetHtml(ctx) {
 
     .hoja { max-width: 190mm; margin: 0 auto; }
 
-    /* ── CABECERA: marca · RECIBO centrado · N° ── */
+    /* â”€â”€ CABECERA: marca Â· RECIBO centrado Â· NÂ° â”€â”€ */
     .cabecera {
       display: grid;
       grid-template-columns: 1fr auto 1fr;
@@ -603,7 +603,7 @@ function buildSheetHtml(ctx) {
 
     .barra-marca { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--azul) 0%, var(--azul) 62%, var(--oro) 62%, var(--oro) 100%); }
 
-    /* ── DATOS DE LA OPERACIÓN ── */
+    /* â”€â”€ DATOS DE LA OPERACIÃ“N â”€â”€ */
     .bloque-datos { display: flex; gap: 14px; margin-top: 16px; align-items: stretch; }
     .datos { flex: 1; min-width: 0; }
 
@@ -620,7 +620,7 @@ function buildSheetHtml(ctx) {
     .fecha .f-tit { font-size: 9px; font-weight: 800; color: var(--azul); text-transform: uppercase; letter-spacing: 1.2px; }
     .fecha .f-val { font-size: 19px; font-weight: 800; color: var(--azul-hondo); line-height: 1.2; }
 
-    /* ── LA SUMA DE ── */
+    /* â”€â”€ LA SUMA DE â”€â”€ */
     .suma {
       margin-top: 4px; background: var(--oro-suave); border: 2px solid #FBD08C;
       border-radius: 14px; padding: 10px 15px; display: flex; align-items: baseline; gap: 10px;
@@ -628,7 +628,7 @@ function buildSheetHtml(ctx) {
     .suma .rotulo { font-size: 11.5px; font-weight: 800; color: var(--oro); text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; }
     .suma .valor { font-size: 14.5px; font-weight: 700; color: var(--texto); }
 
-    /* ── TABLA ── */
+    /* â”€â”€ TABLA â”€â”€ */
     table { width: 100%; border-collapse: collapse; margin-top: 16px; }
     thead th {
       background: var(--azul); color: #fff; font-size: 11px; font-weight: 800;
@@ -646,7 +646,7 @@ function buildSheetHtml(ctx) {
     .i-nombre { font-weight: 700; }
     .i-marca { display: block; font-size: 10.5px; color: var(--tenue); text-transform: uppercase; letter-spacing: 0.6px; font-weight: 600; }
 
-    /* ── CIERRE DE CUENTAS ── */
+    /* â”€â”€ CIERRE DE CUENTAS â”€â”€ */
     .cierre { display: flex; gap: 12px; margin-top: 16px; align-items: stretch; }
     .caja {
       flex: 1; border: 2px solid var(--linea); border-radius: 14px;
@@ -665,7 +665,7 @@ function buildSheetHtml(ctx) {
     .caja-total .rot { font-size: 12px; font-weight: 800; color: #fff; text-transform: uppercase; letter-spacing: 1.8px; }
     .caja-total .val { font-size: 24px; font-weight: 800; color: #fff; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
 
-    /* ── FORMA DE PAGO ── */
+    /* â”€â”€ FORMA DE PAGO â”€â”€ */
     .pago { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
     .chip {
       font-size: 11.5px; font-weight: 700; color: var(--tenue);
@@ -674,13 +674,13 @@ function buildSheetHtml(ctx) {
     .chip strong { color: var(--texto); font-weight: 800; }
     .chip-azul { background: var(--azul-suave); border-color: #BFD3FE; color: var(--azul-hondo); }
 
-    /* ── FIRMAS ── */
+    /* â”€â”€ FIRMAS â”€â”€ */
     .firmas { display: flex; gap: 56px; margin-top: 38px; }
     .firma { flex: 1; text-align: center; }
     .firma .linea { border-top: 2px solid var(--texto); margin-bottom: 6px; }
     .firma .rot { font-size: 10.5px; font-weight: 800; color: var(--tenue); text-transform: uppercase; letter-spacing: 1.4px; }
 
-    /* ── PIE ── */
+    /* â”€â”€ PIE â”€â”€ */
     .pie {
       margin-top: 26px; border-top: 2px solid var(--azul-suave); padding-top: 14px;
       display: flex; justify-content: space-between; align-items: center; gap: 16px;
@@ -721,11 +721,11 @@ function buildSheetHtml(ctx) {
 
       <div>
         <div class="titulo-doc">${isPurchase ? 'Compra' : 'Recibo'}</div>
-        <div class="titulo-sub">${day}/${month}/${year} · ${time}</div>
+        <div class="titulo-sub">${day}/${month}/${year} Â· ${time}</div>
       </div>
 
       <div class="caja-numero">
-        <div class="rot">${orderNumber ? 'N° de pedido' : 'N° de recibo'}</div>
+        <div class="rot">${orderNumber ? 'NÂ° de pedido' : 'NÂ° de recibo'}</div>
         <div class="val">${receiptNum}</div>
       </div>
     </div>
@@ -736,7 +736,7 @@ function buildSheetHtml(ctx) {
     <div class="bloque-datos">
       <div class="datos">
         <div class="linea-dato">
-          <span class="rotulo">${isPurchase ? 'Pagado a:' : 'Recibí de:'}</span>
+          <span class="rotulo">${isPurchase ? 'Pagado a:' : 'RecibÃ­ de:'}</span>
           <span class="relleno">${escapeHtml(isPurchase
             ? (supplier || 'Sin proveedor')
             : (isRestaurant && isOrderServiceLabel(clientName)
@@ -752,15 +752,15 @@ function buildSheetHtml(ctx) {
         </div>`;
         })() : ''}
         <div class="linea-dato">
-          <span class="rotulo">${isPurchase ? 'Registró:' : 'CI / NIT:'}</span>
-          <span class="relleno">${escapeHtml(isPurchase ? (sellerName || '—') : (clientNit || '—'))}</span>
+          <span class="rotulo">${isPurchase ? 'RegistrÃ³:' : 'CI / NIT:'}</span>
+          <span class="relleno">${escapeHtml(isPurchase ? (sellerName || 'â€”') : (clientNit || 'â€”'))}</span>
         </div>
       </div>
 
       <div class="fecha">
-        <div><div class="f-tit">Día</div><div class="f-val">${day}</div></div>
+        <div><div class="f-tit">DÃ­a</div><div class="f-val">${day}</div></div>
         <div><div class="f-tit">Mes</div><div class="f-val">${month}</div></div>
-        <div><div class="f-tit">Año</div><div class="f-val">${String(year).slice(-2)}</div></div>
+        <div><div class="f-tit">AÃ±o</div><div class="f-val">${String(year).slice(-2)}</div></div>
       </div>
     </div>
 
@@ -826,30 +826,30 @@ function buildSheetHtml(ctx) {
       ${!isPurchase && isRestaurant && paymentMethod === 'cash' && Number(cambio) > 0
         ? `<span class="chip">Cambio: <strong>Bs ${Number(cambio).toFixed(2)}</strong></span>`
         : ''}
-      <span class="chip">${isPurchase ? 'Registrado por' : 'Atendido por'}: <strong>${escapeHtml(sellerName || '—')}</strong></span>
+      <span class="chip">${isPurchase ? 'Registrado por' : 'Atendido por'}: <strong>${escapeHtml(sellerName || 'â€”')}</strong></span>
     </div>
 
     <!-- FIRMAS -->
     <div class="firmas">
       <div class="firma">
         <div class="linea"></div>
-        <div class="rot">Entregué conforme</div>
+        <div class="rot">EntreguÃ© conforme</div>
       </div>
       <div class="firma">
         <div class="linea"></div>
-        <div class="rot">Recibí conforme</div>
+        <div class="rot">RecibÃ­ conforme</div>
       </div>
     </div>
 
     <!-- PIE -->
     <div class="pie">
       <div class="contactos">
-        ${ubicacion ? `<span class="contacto"><strong>Dirección:</strong> ${ubicacion}</span>` : ''}
+        ${ubicacion ? `<span class="contacto"><strong>DirecciÃ³n:</strong> ${ubicacion}</span>` : ''}
         ${telefono ? `<span class="contacto"><strong>Tel:</strong> ${telefono}</span>` : ''}
       </div>
       <span class="gracias">${escapeHtml(footer2)}</span>
     </div>
-    <div class="sello">${escapeHtml(business?.name || 'Mi Negocio')} · Documento generado con Mi Ganancia</div>
+    <div class="sello">${escapeHtml(business?.name || 'Mi Negocio')} Â· Documento generado con Mi Ganancia</div>
 
   </div>
 ${AUTO_PRINT_SCRIPT}
@@ -857,7 +857,7 @@ ${AUTO_PRINT_SCRIPT}
 </html>`;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export function buildReceiptHtml({
   business,
   settings,
@@ -922,7 +922,7 @@ export function buildReceiptHtml({
     discount: Math.max(0, Number(discount) || 0),
   };
 
-  const chosen = format || getReceiptFormat(defaultFormat, formatCategory);
+  const chosen = format || getReceiptFormat(defaultFormat, formatCategory, businessId);
   const isSheet = chosen === RECEIPT_FORMATS.SHEET;
 
   return {
@@ -943,3 +943,4 @@ export function printReceipt(options) {
     alert('Activa las ventanas emergentes para imprimir el recibo.');
   }
 }
+

@@ -425,7 +425,7 @@ export default function Inventory() {
 
   // Add/Edit Product form state (si la página se recargó al volver de la
   // cámara, el borrador guardado reabre el formulario con los datos intactos)
-  const [showForm, setShowForm] = useState(() => searchParams.get('action') === 'nuevo' || !!loadProductDraft());
+  const [showForm, setShowForm] = useState(() => searchParams.get('action') === 'nuevo' || !!loadProductDraft(businessId));
   const [packHelp, setPackHelp] = useState(false);
   const [practical, setPractical] = useState(() => searchParams.get('guia') === '1');
   const [stockMode, setStockMode] = useState('directo');
@@ -438,7 +438,7 @@ export default function Inventory() {
   // El formulario de precios por presentación se usa en licorerías y también
   // en una tienda cuando el producto está en una categoría de cervezas/licores.
   const usesLicorPricing = isLicoreria || (!form.isDish && isLicorPricingCategory(form.category));
-  const [expiryDate, setExpiryDate] = useState(() => loadProductDraft()?.expiryDate || '');
+  const [expiryDate, setExpiryDate] = useState(() => loadProductDraft(businessId)?.expiryDate || '');
   const [expiryReplenishmentId, setExpiryReplenishmentId] = useState(null);
   const [saving, setSaving] = useState(false);
   const dishPortionRows = form.isDish
@@ -545,7 +545,7 @@ export default function Inventory() {
   useEffect(() => {
     if (!showForm) return;
     try {
-      localStorage.setItem(PRODUCT_DRAFT_KEY, JSON.stringify({
+      localStorage.setItem(productDraftKey(businessId), JSON.stringify({
         open: true,
         businessId: businessId || null,
         form,
@@ -560,11 +560,11 @@ export default function Inventory() {
   useEffect(() => {
     if (!businessId) return;
     try {
-      const raw = localStorage.getItem(PRODUCT_DRAFT_KEY);
+      const raw = localStorage.getItem(productDraftKey(businessId));
       if (!raw) return;
       const d = JSON.parse(raw);
       if (d.businessId && d.businessId !== businessId) {
-        clearProductDraft();
+        clearProductDraft(businessId);
         setShowForm(false);
         setForm(EMPTY_FORM);
         setExpiryDate('');
@@ -597,7 +597,7 @@ export default function Inventory() {
   // (no pisa un borrador en curso: el borrador tiene prioridad)
   useEffect(() => {
     const product = location.state?.editProduct;
-    if (product && !loading && !loadProductDraft()) {
+    if (product && !loading && !loadProductDraft(businessId)) {
       openEdit(product);
       window.history.replaceState({}, '');
     }
@@ -934,7 +934,7 @@ export default function Inventory() {
   }
 
   function closeForm() {
-    clearProductDraft();
+    clearProductDraft(businessId);
     setShowForm(false);
     setEditingProduct(null);
     setEditingProductId(null);
