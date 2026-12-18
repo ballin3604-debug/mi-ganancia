@@ -101,6 +101,14 @@ import {
   Fish,
   IceCreamCone,
   Milk,
+  Settings,
+  Palette,
+  Headset,
+  Info,
+  Lightbulb,
+  UserRound,
+  Crown,
+  Monitor,
 } from 'lucide-react';
 
 function PlateUtensilsIcon({ size = 18, color = 'currentColor', strokeWidth = 2, className = '' }) {
@@ -282,6 +290,14 @@ const ICONS = {
   pescado: { Component: Fish },
   helado: { Component: IceCreamCone },
   lacteos: { Component: Milk },
+  ajustes: { Component: Settings },
+  paleta: { Component: Palette },
+  soporte: { Component: Headset },
+  info: { Component: Info },
+  bombilla: { Component: Lightbulb },
+  usuario: { Component: UserRound },
+  corona: { Component: Crown },
+  monitor: { Component: Monitor },
 };
 
 const CATEGORY_ICON_RULES = [

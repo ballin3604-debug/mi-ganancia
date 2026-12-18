@@ -108,3 +108,7 @@ export function useBranches() {
   if (!ctx) throw new Error('useBranches must be used within BranchProvider');
   return ctx;
 }
+
+export function useBranchesOptional() {
+  return useContext(BranchContext);
+}

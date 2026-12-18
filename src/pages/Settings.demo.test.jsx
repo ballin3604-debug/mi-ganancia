@@ -74,6 +74,8 @@ describe('Settings - Modo demo', () => {
       </DemoModeProvider>
     );
 
+    fireEvent.click(screen.getByRole('button', { name: /Abrir Diseño/i }));
+
     const toggle = screen.getByRole('switch', { name: 'Modo demo' });
     expect(toggle).toHaveAttribute('aria-checked', 'false');
     expect(screen.queryByRole('button', { name: /Abrir vista de módulos/ })).toBeNull();

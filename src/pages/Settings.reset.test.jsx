@@ -81,6 +81,7 @@ describe('Settings - Reinicio conservando inventario', () => {
       </MemoryRouter>
     );
 
+    fireEvent.click(screen.getByRole('button', { name: /Abrir Información/i }));
     fireEvent.click(screen.getByText('Reiniciar todo (conservar inventario)'));
     const dialog = screen.getByRole('dialog', { name: 'Reiniciar todo menos inventario' });
     const input = within(dialog).getByPlaceholderText('Contraseña de dueño o clave maestra');
@@ -114,6 +115,7 @@ describe('Settings - Reinicio conservando inventario', () => {
       </MemoryRouter>
     );
 
+    fireEvent.click(screen.getByRole('button', { name: /Abrir Información/i }));
     expect(screen.queryByText('Reiniciar todo (conservar inventario)')).toBeNull();
   });
 });

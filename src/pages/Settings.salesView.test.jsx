@@ -87,6 +87,8 @@ describe('Settings - Tamaño de productos en Ventas', () => {
       </MemoryRouter>
     );
 
+    fireEvent.click(screen.getByRole('button', { name: /Abrir Diseño/i }));
+
     const grandeRadio = screen.getByRole('radio', { name: /Grande \(como Ventas\)/i });
     const compactaRadio = screen.getByRole('radio', { name: /Compacta \(como Inventario\)/i });
 
@@ -111,6 +113,8 @@ describe('Settings - Tamaño de productos en Ventas', () => {
         <Settings />
       </MemoryRouter>
     );
+
+    fireEvent.click(screen.getByRole('button', { name: /Abrir Diseño/i }));
 
     const clasicaRadio = screen.getByRole('radio', { name: /Cuadrícula clásica/i });
     const carruselRadio = screen.getByRole('radio', { name: /Filas por categoría \(carrusel\)/i });

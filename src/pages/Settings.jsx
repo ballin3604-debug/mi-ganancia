@@ -37,6 +37,8 @@ import { UpgradeModal } from '../components/UpgradeScreen';
 import { usePlan } from '../hooks/usePlan';
 import { useChristmasMode } from '../context/ThemeContext';
 import { useDemoMode } from '../context/DemoModeContext';
+import { useBranchesOptional } from '../context/BranchContext';
+import { WHATSAPP } from '../config/billing';
 import { CHRISTMAS_ASSETS, ChristmasSantaHat } from '../components/christmas/ChristmasDecorations';
 
 /* ─────────────────────────────────────────────
@@ -84,6 +86,143 @@ function Toggle({ on, onChange, ariaLabel }) {
   );
 }
 
+const BACKUP_LS_PREFIX = 'mg_last_backup_';
+const SUPPORT_TIPS = [
+  'Hacé una copia de seguridad cada semana y guardala en un lugar seguro.',
+  'Mantené tu sistema actualizado para mayor seguridad y nuevas funciones.',
+  'Revisá los permisos de tus cajeros antes de dar acceso a un equipo nuevo.',
+  'Subí tu QR de cobro para que aparezca al final de cada ticket.',
+];
+
+function readLastBackup(businessId) {
+  try {
+    const raw = localStorage.getItem(`${BACKUP_LS_PREFIX}${businessId || 'default'}`);
+    const value = raw ? Number(raw) : null;
+    return value && Number.isFinite(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function formatBackupLabel(value) {
+  if (!value) return 'Sin copias aún';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Sin copias aún';
+  const now = new Date();
+  const sameYear = date.getFullYear() === now.getFullYear();
+  const sameDay = sameYear && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
+  const dayMonth = date.toLocaleDateString('es-BO', { day: 'numeric', month: 'short' }).replace('.', '').trim();
+  if (sameDay) return `Hoy, ${dayMonth}`;
+  return sameYear ? dayMonth : `${dayMonth} ${date.getFullYear()}`;
+}
+
+function HubBadge({ children, tone = 'success' }) {
+  const tones = {
+    success: 'border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]',
+    gold: 'border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]',
+    accent: 'border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]',
+    brand: 'border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]',
+  };
+  return (
+    <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[9px] font-black uppercase tracking-wider ${tones[tone] || tones.success}`}>
+      {children}
+    </span>
+  );
+}
+
+function HubAction({ children, onClick, disabled = false, ariaLabel }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={ariaLabel}
+      className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-4 py-2.5 text-xs font-bold text-[var(--mg-text-primary)] shadow-[var(--mg-shadow-sm)] transition-all hover:border-[var(--mg-border-hover)] hover:bg-[var(--mg-bg-elevated)] active:scale-95 disabled:opacity-50"
+    >
+      {children}
+    </button>
+  );
+}
+
+function HubCard({ id, icon, tint, title, description, onOpen, children }) {
+  return (
+    <section
+      aria-labelledby={`hub-${id}-title`}
+      className="flex flex-col rounded-[26px] border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] shadow-[var(--mg-shadow-sm)] transition-colors hover:border-[var(--mg-border-hover)]"
+    >
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`Abrir ${title}`}
+        className="flex w-full items-start gap-4 px-5 pb-4 pt-5 text-left"
+      >
+        <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-[20px] ${tint}`}>
+          <AppIcon name={icon} size={26} strokeWidth={1.9} />
+        </span>
+        <span className="min-w-0 flex-1 pt-0.5">
+          <span id={`hub-${id}-title`} className="block text-[17px] font-extrabold leading-tight tracking-tight text-[var(--mg-text-primary)]">
+            {title}
+          </span>
+          <span className="mt-1 block text-xs font-medium leading-snug text-[var(--mg-text-muted)]">
+            {description}
+          </span>
+        </span>
+        <span className="mt-1 text-[var(--mg-text-muted)]">
+          <Chevron />
+        </span>
+      </button>
+      <div className="mt-auto flex min-h-[78px] flex-wrap items-center gap-x-3 gap-y-2 border-t border-[var(--mg-separator)] px-5 py-4">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+function DetailHeader({ icon, tint, title, description, onBack }) {
+  return (
+    <div className="flex items-start gap-3 sm:gap-4">
+      <button
+        type="button"
+        onClick={onBack}
+        aria-label="Volver a Ajustes"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] text-[var(--mg-text-secondary)] shadow-[var(--mg-shadow-sm)] transition-all hover:bg-[var(--mg-bg-elevated)] active:scale-95"
+      >
+        <AppIcon name="volver" size={19} />
+      </button>
+      <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-[18px] ${tint}`}>
+        <AppIcon name={icon} size={23} strokeWidth={1.9} />
+      </span>
+      <div className="min-w-0 flex-1 pt-0.5">
+        <h1 className="text-xl font-black leading-tight tracking-tight text-[var(--mg-text-primary)] sm:text-2xl">
+          {title}
+        </h1>
+        <p className="mt-0.5 text-xs font-medium leading-snug text-[var(--mg-text-muted)] sm:text-sm">
+          {description}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ShortcutRow({ icon, tint, title, description, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center gap-3.5 px-4 py-3 text-left transition-colors active:bg-[var(--mg-bg-elevated)] sm:px-5"
+    >
+      <IconBox icon={icon} tint={tint} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-bold leading-tight text-[var(--mg-text-primary)]">{title}</span>
+        {description && (
+          <span className="mt-0.5 block text-xs font-medium text-[var(--mg-text-muted)]">{description}</span>
+        )}
+      </span>
+      <Chevron />
+    </button>
+  );
+}
+
 function SectionCard({ icon, title, description, badge, children }) {
   return (
     <section className="bg-[var(--mg-bg-surface)] rounded-[26px] border border-[var(--mg-border)] shadow-[var(--mg-shadow-sm)] overflow-hidden">
@@ -115,6 +254,9 @@ export default function Settings() {
   const { plan, planId, loading: planLoading } = usePlan();
   const { christmasMode, setChristmasMode } = useChristmasMode();
   const { demoMode, setDemoMode } = useDemoMode();
+  const branchCtx = useBranchesOptional();
+  const branches = branchCtx?.branches || [];
+  const activeBranch = branchCtx?.activeBranch || null;
 
   // ── Valores guardados ──
   const savedSlogan = settings?.slogan || '';
@@ -157,11 +299,14 @@ export default function Settings() {
   const [salesLayoutSaved, setSalesLayoutSaved] = useState(false);
 
   // ── UI de lista ──
+  const [section, setSection] = useState(null);
   const [openId, setOpenId] = useState(null);
   const [query, setQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [showRubroModal, setShowRubroModal] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [showPlans, setShowPlans] = useState(false);
+  const [showTips, setShowTips] = useState(false);
 
   // Nombre (guardado inmediato, no va al bulk-save)
   const [nameDraft, setNameDraft] = useState('');
@@ -179,6 +324,7 @@ export default function Settings() {
   const [saved, setSaved] = useState(false);
   const [backupLoading, setBackupLoading] = useState(false);
   const [backupMsg, setBackupMsg] = useState('');
+  const [lastBackupAt, setLastBackupAt] = useState(() => readLastBackup(businessId));
   const [showResetModal, setShowResetModal] = useState(false);
   const [resetPassword, setResetPassword] = useState('');
   const [resetError, setResetError] = useState('');
@@ -194,6 +340,10 @@ export default function Settings() {
     if (salesViewTimerRef.current) clearTimeout(salesViewTimerRef.current);
     if (salesLayoutTimerRef.current) clearTimeout(salesLayoutTimerRef.current);
   }, []);
+
+  useEffect(() => {
+    setLastBackupAt(readLastBackup(businessId));
+  }, [businessId]);
 
   useEffect(() => {
     setSlogan(savedSlogan);
@@ -280,6 +430,8 @@ export default function Settings() {
     tema: 'tema apariencia colores oscuro claro gourmet clasico yuzen pastel rosa azul diseno diseño estilo veterinaria clinica violeta morado purpura',
     navidad: 'navidad navideño modo fiestas papa noel santa luces nieve gorro decoracion decoración',
     demo: 'demo demostracion demostración presentacion presentación prueba restaurantes vista modulos módulos lanzador',
+    sucursales: 'sucursales sucursal sede sedes almacen almacenes',
+    soporte: 'soporte ayuda contactar contactar soporte preguntas frecuentes consejos',
   };
   const q = query.trim().toLowerCase();
   function visible(id) {
@@ -309,10 +461,32 @@ export default function Settings() {
       case 'vistaCatalogo': return `${salesCatalogLayout === SALES_CATALOG_LAYOUTS.CAROUSEL ? 'filas categoria carrusel' : 'cuadricula clasica'} ${salesCatalogSort === SALES_CATALOG_SORTS.BEST_SELLING ? 'mas vendidos' : 'alfabetico'}`;
       case 'navidad': return christmasMode ? 'activado navidad' : 'desactivado';
       case 'demo': return demoMode ? 'activado demo' : 'desactivado';
+      case 'sucursales': return `${branches.length || 1} sucursal`;
+      case 'soporte': return 'abrir ayuda contactar soporte';
       default: return '';
     }
   }
   const expanded = (id) => isSearching || openId === id;
+
+  // ── Navegación interna entre el panel y cada sección ──
+  function openSection(next) {
+    setSection(next);
+    setQuery('');
+    setOpenId(null);
+    setSearchOpen(false);
+    try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch { /* ignore */ }
+  }
+  function goBackToHub() {
+    setSection(null);
+    try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch { /* ignore */ }
+  }
+  function openSupportContact() {
+    if (WHATSAPP) {
+      window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent('Hola, necesito ayuda con Mi Ganancia.')}`, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    window.dispatchEvent(new Event('mg-open-ayuda'));
+  }
 
   // ── Handlers ──
   async function handleBackup() {
@@ -321,6 +495,9 @@ export default function Settings() {
     try {
       const counts = await exportFullBackup(businessId, business?.name || settings?.businessName || '');
       setBackupMsg(`✓ ${counts.productos} productos · ${counts.ventas} ventas · ${counts.compras} compras · ${counts.egresos} egresos.`);
+      const now = Date.now();
+      setLastBackupAt(now);
+      try { localStorage.setItem(`${BACKUP_LS_PREFIX}${businessId || 'default'}`, String(now)); } catch { /* ignore */ }
     } catch (err) {
       setBackupMsg(err.code === 'OFFLINE' ? '⚠️ ' + err.message : '⚠️ No se pudo generar el respaldo. Revisá tu conexión.');
     } finally {
@@ -725,394 +902,838 @@ export default function Settings() {
   const showAccesoPc = desktopAllowed && (role === 'owner' || admin) && visible('accesoPc');
   const showDemo = (role === 'owner' || admin) && visible('demo');
 
+  const backupLabel = formatBackupLabel(lastBackupAt);
+  const branchCount = branches.length || 1;
+  const branchLabel = branchCount > 1 ? `${branchCount} sucursales` : '1 sucursal';
+  const cityLabel = city.trim() || activeBranch?.city || activeBranch?.name || currentCat.name;
+
+  const SECTION_ROWS = {
+    negocio: ['nombre', 'rubro', 'logo', 'slogan', 'telefono', 'qr', 'legal', 'nit', 'ciudad', 'direccion', 'sucursales'],
+    diseno: ['tema', 'navidad', 'vistaCatalogo', 'vistaVentas', 'scanner', 'stock', 'demo'],
+    info: ['respaldo', 'reiniciar', 'admin'],
+    usuarios: ['accesoPc'],
+    reportes: ['formato', 'verqr', 'vista', 'pie', 'impresora'],
+    soporte: ['soporte'],
+  };
+  const SECTION_INDEX = {
+    negocio: 'mi negocio negocio tienda datos sucursales marca logo plan',
+    diseno: 'diseno diseño plantillas catalogo catálogo apariencia visual tema colores',
+    info: 'informacion información rendimiento copias mantenimiento respaldo backup',
+    usuarios: 'usuarios permisos equipo cajeros dueño roles',
+    reportes: 'ventas reportes analisis análisis ticket recibos impresion impresión',
+    soporte: 'soporte ayuda contactar contacto preguntas',
+  };
+  function sectionMatches(id) {
+    if (!isSearching) return true;
+    const words = q.split(/\s+/);
+    const hay = `${id} ${SECTION_INDEX[id] || ''}`.toLowerCase();
+    if (words.every((w) => hay.includes(w))) return true;
+    return (SECTION_ROWS[id] || []).some((rowId) => visible(rowId));
+  }
+  const anySectionMatch = Object.keys(SECTION_ROWS).some(sectionMatches);
+  const hasLogo = !!logoData;
+
   return (
     <div className="max-w-5xl mx-auto px-4 pt-4 pb-40 lg:pb-24">
-      {/* ── HERO ── */}
-      <section className="relative overflow-hidden rounded-[30px] border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] shadow-[var(--mg-shadow-sm)]">
-        <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[var(--mg-brand-bg)] blur-2xl" />
-        <div className="pointer-events-none absolute -left-12 bottom-0 h-44 w-44 rounded-full bg-[var(--mg-accent-bg)] blur-2xl" />
-        <div className="relative p-5 sm:p-6">
-          <div className="flex items-start gap-4">
-            <div className="logo-container relative shrink-0">
-              <div className="w-16 h-16 sm:w-[76px] sm:h-[76px] rounded-[24px] overflow-hidden border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] flex items-center justify-center shrink-0 shadow-sm">
-                {logoData ? (
-                  <img src={logoData} alt={`Logo de ${business?.name || 'Mi negocio'}`} className="w-full h-full object-contain p-1.5" />
-                ) : (
-                  <span className="w-12 h-12 rounded-2xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] flex items-center justify-center">
-                    <AppIcon name="tienda" size={25} />
-                  </span>
-                )}
-              </div>
-              <ChristmasSantaHat size="lg" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--mg-text-muted)]">
-                Ajustes del negocio
-              </p>
-              <h1 className="mt-1 text-2xl sm:text-3xl font-black tracking-tight text-[var(--mg-text-primary)] leading-tight truncate">
-                {business?.name || 'Mi negocio'}
-              </h1>
-              <p className="mt-1 text-xs font-semibold text-[var(--mg-text-muted)] truncate">
-                {currentCat.emoji} {currentCat.name} · {role === 'cashier' ? 'Cajero' : 'Dueño'}
-              </p>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] px-3 py-1 text-[10px] font-black uppercase tracking-wider text-[var(--mg-accent-text)]">
-                  <AppIcon name="plan" size={12} /> Plan {plan.name}
-                </span>
-                {hasChanges && (
-                  <span className="rounded-full border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-3 py-1 text-[10px] font-black uppercase tracking-wider text-[var(--mg-gold-text)]">
-                    {changedFields.length} sin guardar
-                  </span>
-                )}
-                {saved && (
-                  <span className="rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-3 py-1 text-[10px] font-black uppercase tracking-wider text-[var(--mg-success-text)]">
-                    Guardado ✓
-                  </span>
-                )}
-              </div>
-            </div>
-            {!planLoading && planId !== 'premium' && (
-              <button
-                type="button"
-                onClick={() => setShowPlans(true)}
-                className="shrink-0 inline-flex items-center gap-1.5 rounded-xl border border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] px-3 py-2 text-[11px] font-black text-[var(--mg-accent-text)] active:scale-95 transition-all"
-              >
-                <AppIcon name="plan" size={14} />
-                <span className="hidden sm:inline">Mejorar plan</span>
-              </button>
-            )}
-          </div>
+      <input ref={logoRef} type="file" accept="image/*" aria-label="Seleccionar logo" className="hidden" onChange={(e) => handleImagePick(e, setLogoData, 250)} />
+      <input ref={qrRef} type="file" accept="image/*" aria-label="Seleccionar QR" className="hidden" onChange={handleQRPick} />
 
-          {/* Buscador */}
-          <div className="relative mt-5">
-            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--mg-text-muted)]">
-              <AppIcon name="search" size={17} />
+      {!section ? (
+        <>
+          <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3.5">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[20px] bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)] sm:h-14 sm:w-14">
+                <AppIcon name="ajustes" size={25} strokeWidth={1.9} />
+              </span>
+              <div className="min-w-0">
+                <h1 className="text-2xl font-black leading-tight tracking-tight text-[var(--mg-text-primary)] sm:text-3xl">
+                  Ajustes
+                </h1>
+                <p className="mt-1 text-xs font-medium leading-snug text-[var(--mg-text-muted)] sm:text-sm">
+                  Configura tu sistema de forma simple y segura
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {hasChanges && (
+                <span className="rounded-full border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-[var(--mg-gold-text)]">
+                  {changedFields.length} sin guardar
+                </span>
+              )}
+              {saved && (
+                <span className="rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-[var(--mg-success-text)]">
+                  Guardado ✓
+                </span>
+              )}
+              <span className="inline-flex items-center gap-2 rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-3.5 py-2 text-[11px] font-bold text-[var(--mg-success-text)]">
+                <AppIcon name="permisos" size={15} />
+                Tu información está protegida
+              </span>
+            </div>
+          </header>
+
+          <div className="relative mt-5 max-w-md">
+            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--mg-text-muted)]">
+              <AppIcon name="search" size={16} />
             </span>
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar ajuste… (QR, NIT, recibo…)"
-              className="mg-input !py-3 !pl-11 !pr-10 text-sm font-medium !rounded-2xl"
+              placeholder="Buscar ajustes… (QR, NIT, recibo…)"
+              aria-label="Buscar ajustes"
+              className="mg-input !py-2.5 !pl-10 !pr-10 text-sm font-medium !rounded-2xl"
             />
             {query && (
-              <button type="button" onClick={() => setQuery('')} aria-label="Limpiar búsqueda" className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-[var(--mg-bg-section)] text-xs font-bold text-[var(--mg-text-muted)]">✕</button>
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label="Limpiar búsqueda"
+                className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--mg-bg-section)] text-xs font-bold text-[var(--mg-text-muted)]"
+              >
+                ✕
+              </button>
             )}
           </div>
-        </div>
-      </section>
 
-      <input ref={logoRef} type="file" accept="image/*" aria-label="Seleccionar logo" className="hidden" onChange={(e) => handleImagePick(e, setLogoData, 250)} />
-      <input ref={qrRef} type="file" accept="image/*" aria-label="Seleccionar QR" className="hidden" onChange={handleQRPick} />
-
-      <div className="mt-5 grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-        {/* ── MI NEGOCIO ── */}
-        {showNegocio && (
-          <SectionCard
-            icon="tienda"
-            title="Mi negocio"
-            description="Identidad, contacto y marca que ve tu equipo."
-          >
-            <Row id="nombre" icon="tienda" tint="bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]" title="Nombre" value={business?.name || 'Sin nombre'} />
-            <Row id="rubro" icon="etiqueta" tint="bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]" title="Rubro" value={`${currentCat.emoji} ${currentCat.name}`} />
-            <Row
-              id="logo" icon="galeria" tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]" title="Logo" value={logoData ? 'Agregado · visible en la app' : 'Sin logo'}
-              right={logoData
-                ? <img src={logoData} alt="" className="w-10 h-10 rounded-xl object-contain border border-[var(--mg-border)]" />
-                : <Chevron />}
-            />
-            <Row id="slogan" icon="texto" tint="bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]" title="Slogan" value={slogan || 'Añadir frase del recibo…'} />
-            <Row id="telefono" icon="llamar" tint="bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]" title="Teléfono / WhatsApp" value={phone || 'Añadir número…'} />
-            <Row
-              id="qr" icon="qr" tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]" title="QR de cobro" value={qrData ? 'Agregado' : 'Sin QR · Tigo, BCP, BNB…'}
-              right={qrData
-                ? <img src={qrData} alt="" className="w-10 h-10 rounded-xl object-contain border border-[var(--mg-border)] bg-white" />
-                : <Chevron />}
-            />
-          </SectionCard>
-        )}
-
-        {/* ── OPERACIÓN ── */}
-        {showOperacion && (
-          <SectionCard
-            icon="scan"
-            title="Operación"
-            description="Elegí qué herramientas y vista querés usar al trabajar."
-          >
-            {visible('vistaCatalogo') && (
-              <SalesCatalogLayoutPicker
-                layout={salesCatalogLayout}
-                onLayoutChange={handleSelectSalesCatalogLayout}
-                sortMode={salesCatalogSort}
-                onSortChange={handleSelectSalesCatalogSort}
-                disabled={salesLayoutSaving}
-                saved={salesLayoutSaved}
-              />
-            )}
-            {visible('vistaVentas') && (
-              <SalesCatalogViewPicker
-                value={salesCatalogView}
-                onChange={handleSelectSalesCatalogView}
-                disabled={salesViewSaving}
-                saved={salesViewSaved}
-              />
-            )}
-            {visible('scanner') && (
-              <div className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[72px] py-3">
-                <IconBox icon="scan" tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]" />
-                <span className="flex-1 min-w-0">
-                  <span className="block text-sm font-bold leading-tight text-[var(--mg-text-primary)]">Escáner de códigos</span>
-                  <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">
-                    Si lo desactivás, ocultás los botones de escaneo en Ventas, Inventario y Compras.
-                  </span>
-                </span>
-                <Toggle on={scannerEnabled} onChange={setScannerEnabled} />
-              </div>
-            )}
-            {isRestaurantMode && visible('stock') && (
-              <div className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[72px] py-3">
-                <IconBox icon="paquete" tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]" />
-                <span className="flex-1 min-w-0">
-                  <span className="block text-sm font-bold leading-tight text-[var(--mg-text-primary)]">Mostrar stock</span>
-                  <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">
-                    Si lo desactivás, ocultás existencias y alertas. Tus datos no se borran.
-                  </span>
-                </span>
-                <Toggle on={showStock} onChange={setShowStock} />
-              </div>
-            )}
-          </SectionCard>
-        )}
-
-        {/* ── TICKET ── */}
-        {showTicket && (
-          <SectionCard
-            icon="recibo"
-            title="Ticket y recibos"
-            description="Formato de impresión y mensaje de despedida."
-          >
-            <Row id="formato" icon="recibo" tint="bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]" title="Formato del recibo" value={receiptFormat === 'sheet' ? 'Hoja A4' : 'Térmico 80mm'} />
-            {visible('verqr') && (
-              <div>
-                <div className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[72px] py-3">
-                  <IconBox icon="qr" tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]" />
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-sm font-bold leading-tight">QR al final del ticket</span>
-                    <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">{qrData ? 'Se imprime si está activado' : 'Primero subí un QR'}</span>
-                  </span>
-                  <Toggle on={showQrOnTicket} onChange={setShowQrOnTicket} />
-                </div>
-              </div>
-            )}
-            {visible('vista') && (
-              <div>
-                <button type="button" onClick={() => setShowPreview(true)} className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[72px] py-3 text-left active:bg-[var(--mg-bg-elevated)]">
-                  <IconBox icon="detalle" tint="bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]" />
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-sm font-bold leading-tight">Vista previa</span>
-                    <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">Ver ejemplo e imprimir prueba</span>
-                  </span>
-                  <Chevron />
-                </button>
-              </div>
-            )}
-            <Row id="pie" icon="texto" tint="bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]" title="Mensaje final del ticket" value={footerMessage || '¡Gracias por su compra!'} />
-            <p className="px-4 sm:px-5 py-3 text-[11px] font-medium text-[var(--mg-text-muted)]">
-              El formato se guarda solo en este dispositivo.
-            </p>
-          </SectionCard>
-        )}
-
-        {/* ── IMPRESIÓN AUTOMÁTICA ── */}
-        {showPrint && (
-          <SectionCard
-            icon="recibo"
-            title="Impresión automática"
-            description="Dos impresoras térmicas: caja y cocina con el mismo pedido."
-          >
-            <PrintAgentCard businessName={business?.name || ''} settings={settings} />
-          </SectionCard>
-        )}
-
-        {/* ── FACTURACIÓN (PRÓXIMAMENTE) ── */}
-        {showFiscal && (
-          <SectionCard
-            icon="carnet"
-            title="Facturación y dirección"
-            description="Datos fiscales para facturas y reportes."
-            badge={(
-              <span className="rounded-full border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-2.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-[var(--mg-gold-text)]">
-                ¡Próximamente!
-              </span>
-            )}
-          >
-            <Row id="legal" icon="carnet" tint="bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]" title="Razón social" value="Disponible muy pronto" disabled badge="Próximamente" />
-            <Row id="nit" icon="recibo" tint="bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]" title="NIT" value="Disponible muy pronto" disabled badge="Próximamente" />
-            <Row id="ciudad" icon="sucursales" tint="bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]" title="Ciudad" value="Disponible muy pronto" disabled badge="Próximamente" />
-            <Row id="direccion" icon="sucursales" tint="bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]" title="Dirección" value="Disponible muy pronto" disabled badge="Próximamente" />
-            <div className="px-4 sm:px-5 py-3 bg-[var(--mg-gold-bg)]/30">
-              <p className="text-[11px] font-medium leading-snug text-[var(--mg-gold-text)]">
-                Estamos preparando la facturación con NIT y dirección fiscal. Muy pronto vas a poder completar estos datos desde aquí.
-              </p>
-            </div>
-          </SectionCard>
-        )}
-
-        {/* ── DATOS ── */}
-        {showDatos && (
-          <SectionCard
-            icon="respaldo"
-            title="Datos y respaldo"
-            description="Tu información, siempre bajo tu control."
-          >
-            <Row id="respaldo" icon="respaldo" tint="bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]" title="Respaldo" value="Exportar .JSON" />
-            {(role === 'owner' || admin) && businessId && visible('reiniciar') && (
-              <div>
-                <button
-                  type="button"
-                  onClick={openResetModal}
-                  className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[72px] py-3 text-left active:bg-[var(--mg-bg-elevated)]"
-                >
-                  <IconBox icon="eliminar" tint="bg-[var(--mg-danger-bg)] text-[var(--mg-danger)]" />
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-sm font-bold leading-tight text-[var(--mg-danger)]">
-                      Reiniciar todo (conservar inventario)
-                    </span>
-                    <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">
-                      Borra compras, ventas, egresos, deudas, arqueos y cajeros; mantiene productos y stock
-                    </span>
-                  </span>
-                  <Chevron />
-                </button>
-              </div>
-            )}
-            {resetSuccessMsg && (
-              <div className="px-4 sm:px-5 py-3">
-                <p role="status" className="text-[11px] font-bold leading-snug rounded-lg px-2.5 py-2 border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]">
-                  {resetSuccessMsg}
-                </p>
-              </div>
-            )}
-            {admin && visible('admin') && (
-              <div>
-                <button type="button" onClick={() => navigate('/admin')} className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[72px] py-3 text-left active:bg-[var(--mg-bg-elevated)]">
-                  <IconBox icon="plan" tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]" />
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-sm font-bold leading-tight">Panel de administración</span>
-                    <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">Planes, pagos y control</span>
-                  </span>
-                  <Chevron />
-                </button>
-              </div>
-            )}
-            <div className="px-4 sm:px-5 py-3">
-              <p className="text-[11px] font-medium text-[var(--mg-text-muted)] truncate">
-                Sesión: {user?.displayName || user?.email || 'Usuario'}
-              </p>
-            </div>
-          </SectionCard>
-        )}
-      </div>
-
-      {showAccesoPc && (
-        <div className="mt-5">
-          <SectionCard
-            icon="seguro"
-            title="Acceso de Cajeros"
-            description="Autorizá esta computadora para que tu equipo pueda entrar desde acá."
-          >
-            <TerminalAccessPanel />
-          </SectionCard>
-        </div>
-      )}
-
-      {/* ── MODO DEMO ── */}
-      {showDemo && (
-        <div className="mt-5">
-          <SectionCard
-            icon="cuadricula"
-            title="Modo demo"
-            description="Vista sencilla para presentar la app a otros restaurantes."
-          >
-            <div className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[76px] py-3.5">
-              <IconBox icon="cuadricula" tint="bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]" />
-              <span className="flex-1 min-w-0">
-                <span className="flex items-center gap-2 flex-wrap">
-                  <span className="block text-sm font-bold leading-tight text-[var(--mg-text-primary)]">
-                    Modo demo
-                  </span>
-                  {demoMode && (
-                    <span className="rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[var(--mg-success-text)]">
-                      Activo
-                    </span>
-                  )}
-                </span>
-                <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">
-                  Muestra solo Módulos, Inicio, Ventas, Caja y Menú. El resto queda en “Más módulos”. Se guarda en este dispositivo.
-                </span>
-              </span>
-              <Toggle on={demoMode} onChange={(next) => setDemoMode(next)} ariaLabel="Modo demo" />
-            </div>
-            {demoMode && (
-              <div className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center gap-2.5">
-                <p className="flex-1 text-[11px] font-medium leading-snug text-[var(--mg-text-muted)]">
-                  La app ya está en vista de demo. El inicio abre la vista de módulos con los 4 accesos principales.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => navigate('/modulos')}
-                  className="mg-btn-primary !py-2.5 !px-4 text-xs !rounded-xl flex items-center justify-center gap-1.5 shrink-0"
-                >
-                  <AppIcon name="cuadricula" size={14} />
-                  Abrir vista de módulos
-                </button>
-              </div>
-            )}
-          </SectionCard>
-        </div>
-      )}
-
-      {/* ── APARIENCIA ── */}
-      {showApariencia && (
-        <div className="mt-5">
-          <SectionCard
-            icon="galeria"
-            title="Apariencia"
-            description="Elegí el look de tu app. Se aplica al instante en este dispositivo."
-          >
-            {visible('navidad') && (
-              <div className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[76px] py-3.5 bg-[var(--mg-bg-elevated)]/25">
-                <span className="w-11 h-11 rounded-2xl bg-[var(--mg-danger-bg)] border border-[var(--mg-danger-border)] flex items-center justify-center shrink-0">
-                  <img src={CHRISTMAS_ASSETS.hollyBellPng} alt="" aria-hidden="true" className="w-7 h-7 object-contain" />
-                </span>
-                <span className="flex-1 min-w-0">
-                  <span className="flex items-center gap-2 flex-wrap">
-                    <span className="block text-sm font-bold leading-tight text-[var(--mg-text-primary)]">
-                      Modo Navideño
-                    </span>
-                    {christmasMode && (
-                      <span className="rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[var(--mg-success-text)]">
-                        Activo 🎄
-                      </span>
+          <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 sm:gap-5">
+            {sectionMatches('negocio') && (
+              <HubCard
+                id="negocio"
+                icon="tienda"
+                tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]"
+                title="Mi Negocio"
+                description="Datos de tu negocio y sucursales"
+                onOpen={() => openSection('negocio')}
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]">
+                    {hasLogo ? (
+                      <img src={logoData} alt="" className="h-full w-full object-contain p-1" />
+                    ) : (
+                      <AppIcon name="tienda" size={19} className="text-[var(--mg-text-muted)]" />
                     )}
                   </span>
-                  <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">
-                    Activa luces parpadeantes, gorros navideños, nieve sutil y a Papá Noel en toda la app. Se guarda en este dispositivo.
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-extrabold leading-tight text-[var(--mg-text-primary)]">
+                      {business?.name || 'Mi negocio'}
+                    </span>
+                    <span className="mt-0.5 block truncate text-[11px] font-medium text-[var(--mg-text-muted)]">
+                      {cityLabel}
+                    </span>
                   </span>
+                </div>
+                <span className="inline-flex shrink-0 items-center rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-2.5 py-1 text-[10px] font-bold text-[var(--mg-text-secondary)]">
+                  {branchLabel}
                 </span>
-                <Toggle on={christmasMode} onChange={setChristmasMode} ariaLabel="Modo Navideño" />
-              </div>
+              </HubCard>
             )}
-            {visible('tema') && (
-              <div className="p-4 sm:p-5">
-                <ThemePicker bare />
-              </div>
-            )}
-          </SectionCard>
-        </div>
-      )}
 
-      {isSearching && !showNegocio && !showFiscal && !showTicket && !showPrint && !showDatos && !showApariencia && !showOperacion && !showAccesoPc && !showDemo && (
-        <p className="text-center text-sm text-[var(--mg-text-muted)] mt-10">Sin resultados para “{query}”.</p>
+            {sectionMatches('diseno') && (
+              <HubCard
+                id="diseno"
+                icon="paleta"
+                tint="bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]"
+                title="Diseño"
+                description="Plantillas, catálogo y apariencia visual"
+                onOpen={() => openSection('diseno')}
+              >
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-medium text-[var(--mg-text-muted)]">Estado del diseño</span>
+                  <HubBadge tone="success">Activo</HubBadge>
+                </div>
+                <HubAction onClick={() => openSection('diseno')}>Configurar</HubAction>
+              </HubCard>
+            )}
+
+            {sectionMatches('info') && (
+              <HubCard
+                id="info"
+                icon="info"
+                tint="bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]"
+                title="Información"
+                description="Rendimiento, copias y mantenimiento"
+                onOpen={() => openSection('info')}
+              >
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-medium leading-snug text-[var(--mg-text-muted)]">
+                    Última copia: {backupLabel}
+                  </span>
+                  {lastBackupAt && (
+                    <span className="text-[var(--mg-success-text)]">
+                      <AppIcon name="ok" size={14} />
+                    </span>
+                  )}
+                </div>
+                <HubAction onClick={handleBackup} disabled={backupLoading}>
+                  {backupLoading ? 'Respaldando…' : 'Respaldar'}
+                </HubAction>
+              </HubCard>
+            )}
+
+            {sectionMatches('usuarios') && (
+              <HubCard
+                id="usuarios"
+                icon="equipo"
+                tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]"
+                title="Usuarios y Permisos"
+                description="Controla quién puede usar el sistema"
+                onOpen={() => openSection('usuarios')}
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <div className="flex shrink-0 -space-x-2">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[var(--mg-bg-surface)] bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]">
+                      <AppIcon name="corona" size={13} />
+                    </span>
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[var(--mg-bg-surface)] bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]">
+                      <AppIcon name="usuario" size={13} />
+                    </span>
+                  </div>
+                  <span className="truncate text-xs font-bold text-[var(--mg-text-primary)]">Dueño y Cajeros</span>
+                </div>
+                <HubAction onClick={() => navigate('/equipo')}>Gestionar usuarios</HubAction>
+              </HubCard>
+            )}
+
+            {sectionMatches('reportes') && (
+              <HubCard
+                id="reportes"
+                icon="reportes"
+                tint="bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]"
+                title="Ventas y Reportes"
+                description="Reportes y análisis de tu negocio"
+                onOpen={() => openSection('reportes')}
+              >
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-medium text-[var(--mg-text-muted)]">Reportes disponibles</span>
+                  <HubBadge tone="success">Todo listo</HubBadge>
+                </div>
+                <HubAction onClick={() => navigate('/reportes')}>Ver reportes</HubAction>
+              </HubCard>
+            )}
+
+            {sectionMatches('soporte') && (
+              <HubCard
+                id="soporte"
+                icon="soporte"
+                tint="bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]"
+                title="Soporte"
+                description="¿Necesitas ayuda?"
+                onOpen={() => openSection('soporte')}
+              >
+                <p className="min-w-0 flex-1 text-[11px] font-medium leading-snug text-[var(--mg-text-muted)]">
+                  Escríbenos si tienes alguna duda
+                </p>
+                <HubAction onClick={openSupportContact}>Contactar</HubAction>
+              </HubCard>
+            )}
+          </div>
+
+          {isSearching && !anySectionMatch && (
+            <p className="mt-10 text-center text-sm text-[var(--mg-text-muted)]">Sin resultados para “{query}”.</p>
+          )}
+
+          {backupMsg && (
+            <p
+              role="status"
+              className={`mt-4 rounded-2xl border px-3.5 py-2.5 text-[11px] font-bold leading-snug ${
+                backupMsg.startsWith('✓')
+                  ? 'border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]'
+                  : 'border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]'
+              }`}
+            >
+              {backupMsg}
+            </p>
+          )}
+
+          <section className="mt-5 rounded-[24px] border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-4 py-3.5 sm:px-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]">
+                  <AppIcon name="bombilla" size={18} />
+                </span>
+                <p className="text-xs font-semibold leading-snug text-[var(--mg-gold-text)]">
+                  <span className="font-black">Consejo:</span> Mantén tu sistema actualizado para mayor seguridad y nuevas funciones.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTips((prev) => !prev)}
+                className="shrink-0 self-start text-xs font-black text-[var(--mg-gold-text)] underline-offset-2 hover:underline sm:self-auto"
+              >
+                {showTips ? 'Ver menos' : 'Ver más →'}
+              </button>
+            </div>
+            <AnimatePresence initial={false}>
+              {showTips && (
+                <motion.ul
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="mt-3 space-y-1.5 overflow-hidden border-t border-[var(--mg-gold-border)] pt-3"
+                >
+                  {SUPPORT_TIPS.map((tip, index) => (
+                    <li key={index} className="flex items-start gap-2 text-[11px] font-medium leading-snug text-[var(--mg-gold-text)]">
+                      <span className="mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--mg-gold)]" />
+                      <span>{tip}</span>
+                    </li>
+                  ))}
+                </motion.ul>
+              )}
+            </AnimatePresence>
+          </section>
+        </>
+      ) : section === 'negocio' ? (
+        <>
+          <DetailHeader
+            icon="tienda"
+            tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]"
+            title="Mi Negocio"
+            description="Datos de tu negocio y sucursales"
+            onBack={goBackToHub}
+          />
+          <div className="mt-5 space-y-4 sm:space-y-5">
+            {showNegocio && (
+              <SectionCard
+                icon="tienda"
+                title="Mi negocio"
+                description="Identidad, contacto y marca que ve tu equipo."
+              >
+                <Row id="nombre" icon="tienda" tint="bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]" title="Nombre" value={business?.name || 'Sin nombre'} />
+                <Row id="rubro" icon="etiqueta" tint="bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]" title="Rubro" value={`${currentCat.emoji} ${currentCat.name}`} />
+                <Row
+                  id="logo" icon="galeria" tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]" title="Logo" value={logoData ? 'Agregado · visible en la app' : 'Sin logo'}
+                  right={logoData
+                    ? <img src={logoData} alt="" className="w-10 h-10 rounded-xl object-contain border border-[var(--mg-border)]" />
+                    : <Chevron />}
+                />
+                <Row id="slogan" icon="texto" tint="bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]" title="Slogan" value={slogan || 'Añadir frase del recibo…'} />
+                <Row id="telefono" icon="llamar" tint="bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]" title="Teléfono / WhatsApp" value={phone || 'Añadir número…'} />
+                <Row
+                  id="qr" icon="qr" tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]" title="QR de cobro" value={qrData ? 'Agregado' : 'Sin QR · Tigo, BCP, BNB…'}
+                  right={qrData
+                    ? <img src={qrData} alt="" className="w-10 h-10 rounded-xl object-contain border border-[var(--mg-border)] bg-white" />
+                    : <Chevron />}
+                />
+              </SectionCard>
+            )}
+
+            <SectionCard
+              icon="sucursales"
+              title="Sucursales"
+              description="Sedes y almacenes donde opera tu negocio."
+            >
+              <ShortcutRow
+                icon="sucursales"
+                tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]"
+                title="Administrar sucursales"
+                description={`${branchLabel}${activeBranch?.name ? ` · ${activeBranch.name}` : ''}`}
+                onClick={() => navigate('/sucursales')}
+              />
+            </SectionCard>
+
+            {showFiscal && (
+              <SectionCard
+                icon="carnet"
+                title="Facturación y dirección"
+                description="Datos fiscales para facturas y reportes."
+                badge={(
+                  <span className="rounded-full border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-2.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-[var(--mg-gold-text)]">
+                    ¡Próximamente!
+                  </span>
+                )}
+              >
+                <Row id="legal" icon="carnet" tint="bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]" title="Razón social" value="Disponible muy pronto" disabled badge="Próximamente" />
+                <Row id="nit" icon="recibo" tint="bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]" title="NIT" value="Disponible muy pronto" disabled badge="Próximamente" />
+                <Row id="ciudad" icon="sucursales" tint="bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]" title="Ciudad" value="Disponible muy pronto" disabled badge="Próximamente" />
+                <Row id="direccion" icon="sucursales" tint="bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]" title="Dirección" value="Disponible muy pronto" disabled badge="Próximamente" />
+                <div className="px-4 sm:px-5 py-3 bg-[var(--mg-gold-bg)]/30">
+                  <p className="text-[11px] font-medium leading-snug text-[var(--mg-gold-text)]">
+                    Estamos preparando la facturación con NIT y dirección fiscal. Muy pronto vas a poder completar estos datos desde aquí.
+                  </p>
+                </div>
+              </SectionCard>
+            )}
+
+            <SectionCard
+              icon="plan"
+              title="Plan actual"
+              description="Gestioná tu suscripción y funciones disponibles."
+            >
+              <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--mg-accent-border)] bg-[var(--mg-accent-bg)] px-3 py-1 text-[10px] font-black uppercase tracking-wider text-[var(--mg-accent-text)]">
+                      <AppIcon name="plan" size={12} /> Plan {plan.name}
+                    </span>
+                    {!planLoading && planId === 'premium' && <HubBadge tone="success">Premium activo</HubBadge>}
+                  </div>
+                  <p className="mt-2 text-xs font-medium leading-snug text-[var(--mg-text-muted)]">
+                    Mejorá tu plan para desbloquear más sucursales, usuarios y reportes.
+                  </p>
+                </div>
+                {!planLoading && planId !== 'premium' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPlans(true)}
+                    className="mg-btn-primary !py-2.5 !px-4 text-xs !rounded-xl inline-flex items-center justify-center gap-1.5 shrink-0"
+                  >
+                    <AppIcon name="plan" size={14} />
+                    Mejorar plan
+                  </button>
+                )}
+              </div>
+            </SectionCard>
+          </div>
+        </>
+      ) : section === 'diseno' ? (
+        <>
+          <DetailHeader
+            icon="paleta"
+            tint="bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]"
+            title="Diseño"
+            description="Plantillas, catálogo y apariencia visual"
+            onBack={goBackToHub}
+          />
+          <div className="mt-5 space-y-4 sm:space-y-5">
+            {showApariencia && (
+              <SectionCard
+                icon="galeria"
+                title="Apariencia"
+                description="Elegí el look de tu app. Se aplica al instante en este dispositivo."
+              >
+                {visible('navidad') && (
+                  <div className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[76px] py-3.5 bg-[var(--mg-bg-elevated)]/25">
+                    <span className="w-11 h-11 rounded-2xl bg-[var(--mg-danger-bg)] border border-[var(--mg-danger-border)] flex items-center justify-center shrink-0">
+                      <img src={CHRISTMAS_ASSETS.hollyBellPng} alt="" aria-hidden="true" className="w-7 h-7 object-contain" />
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="flex items-center gap-2 flex-wrap">
+                        <span className="block text-sm font-bold leading-tight text-[var(--mg-text-primary)]">
+                          Modo Navideño
+                        </span>
+                        {christmasMode && (
+                          <span className="rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[var(--mg-success-text)]">
+                            Activo 🎄
+                          </span>
+                        )}
+                      </span>
+                      <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">
+                        Activa luces parpadeantes, gorros navideños, nieve sutil y a Papá Noel en toda la app. Se guarda en este dispositivo.
+                      </span>
+                    </span>
+                    <Toggle on={christmasMode} onChange={setChristmasMode} ariaLabel="Modo Navideño" />
+                  </div>
+                )}
+                {visible('tema') && (
+                  <div className="p-4 sm:p-5">
+                    <ThemePicker bare />
+                  </div>
+                )}
+              </SectionCard>
+            )}
+
+            {showOperacion && (
+              <SectionCard
+                icon="scan"
+                title="Catálogo y operación"
+                description="Elegí qué herramientas y vista querés usar al trabajar."
+              >
+                {visible('vistaCatalogo') && (
+                  <SalesCatalogLayoutPicker
+                    layout={salesCatalogLayout}
+                    onLayoutChange={handleSelectSalesCatalogLayout}
+                    sortMode={salesCatalogSort}
+                    onSortChange={handleSelectSalesCatalogSort}
+                    disabled={salesLayoutSaving}
+                    saved={salesLayoutSaved}
+                  />
+                )}
+                {visible('vistaVentas') && (
+                  <SalesCatalogViewPicker
+                    value={salesCatalogView}
+                    onChange={handleSelectSalesCatalogView}
+                    disabled={salesViewSaving}
+                    saved={salesViewSaved}
+                  />
+                )}
+                {visible('scanner') && (
+                  <div className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[72px] py-3">
+                    <IconBox icon="scan" tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]" />
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-bold leading-tight text-[var(--mg-text-primary)]">Escáner de códigos</span>
+                      <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">
+                        Si lo desactivás, ocultás los botones de escaneo en Ventas, Inventario y Compras.
+                      </span>
+                    </span>
+                    <Toggle on={scannerEnabled} onChange={setScannerEnabled} />
+                  </div>
+                )}
+                {isRestaurantMode && visible('stock') && (
+                  <div className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[72px] py-3">
+                    <IconBox icon="paquete" tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]" />
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-bold leading-tight text-[var(--mg-text-primary)]">Mostrar stock</span>
+                      <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">
+                        Si lo desactivás, ocultás existencias y alertas. Tus datos no se borran.
+                      </span>
+                    </span>
+                    <Toggle on={showStock} onChange={setShowStock} />
+                  </div>
+                )}
+              </SectionCard>
+            )}
+
+            {showDemo && (
+              <SectionCard
+                icon="cuadricula"
+                title="Modo demo"
+                description="Vista sencilla para presentar la app a otros restaurantes."
+              >
+                <div className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[76px] py-3.5">
+                  <IconBox icon="cuadricula" tint="bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]" />
+                  <span className="flex-1 min-w-0">
+                    <span className="flex items-center gap-2 flex-wrap">
+                      <span className="block text-sm font-bold leading-tight text-[var(--mg-text-primary)]">
+                        Modo demo
+                      </span>
+                      {demoMode && (
+                        <span className="rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[var(--mg-success-text)]">
+                          Activo
+                        </span>
+                      )}
+                    </span>
+                    <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">
+                      Muestra solo Módulos, Inicio, Ventas, Caja y Menú. El resto queda en “Más módulos”. Se guarda en este dispositivo.
+                    </span>
+                  </span>
+                  <Toggle on={demoMode} onChange={(next) => setDemoMode(next)} ariaLabel="Modo demo" />
+                </div>
+                {demoMode && (
+                  <div className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center gap-2.5">
+                    <p className="flex-1 text-[11px] font-medium leading-snug text-[var(--mg-text-muted)]">
+                      La app ya está en vista de demo. El inicio abre la vista de módulos con los 4 accesos principales.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/modulos')}
+                      className="mg-btn-primary !py-2.5 !px-4 text-xs !rounded-xl flex items-center justify-center gap-1.5 shrink-0"
+                    >
+                      <AppIcon name="cuadricula" size={14} />
+                      Abrir vista de módulos
+                    </button>
+                  </div>
+                )}
+              </SectionCard>
+            )}
+          </div>
+        </>
+      ) : section === 'info' ? (
+        <>
+          <DetailHeader
+            icon="info"
+            tint="bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]"
+            title="Información"
+            description="Rendimiento, copias y mantenimiento"
+            onBack={goBackToHub}
+          />
+          <div className="mt-5 space-y-4 sm:space-y-5">
+            <SectionCard
+              icon="respaldo"
+              title="Copia de seguridad"
+              description="Descargá un archivo con toda la información de tu negocio."
+            >
+              <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-[var(--mg-text-primary)]">Última copia</span>
+                    {lastBackupAt && (
+                      <span className="text-[var(--mg-success-text)]">
+                        <AppIcon name="ok" size={15} />
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-xs font-medium leading-snug text-[var(--mg-text-muted)]">
+                    {backupLabel} · Archivo .JSON con productos, ventas, compras, egresos y clientes.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleBackup}
+                  disabled={backupLoading}
+                  className="mg-btn-primary !py-2.5 !px-4 text-xs !rounded-xl inline-flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50"
+                >
+                  <AppIcon name="respaldo" size={14} />
+                  {backupLoading ? 'Respaldando…' : 'Respaldar'}
+                </button>
+              </div>
+              {backupMsg && (
+                <div className="px-4 pb-4 sm:px-5">
+                  <p className={`text-[11px] font-bold leading-snug rounded-lg px-2.5 py-2 border ${backupMsg.startsWith('✓') ? 'border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]' : 'border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]'}`}>
+                    {backupMsg}
+                  </p>
+                </div>
+              )}
+            </SectionCard>
+
+            {showDatos && (
+              <SectionCard
+                icon="respaldo"
+                title="Datos y respaldo"
+                description="Tu información, siempre bajo tu control."
+              >
+                <Row id="respaldo" icon="respaldo" tint="bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]" title="Respaldo" value="Exportar .JSON" />
+                {(role === 'owner' || admin) && businessId && visible('reiniciar') && (
+                  <div>
+                    <button
+                      type="button"
+                      onClick={openResetModal}
+                      className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[72px] py-3 text-left active:bg-[var(--mg-bg-elevated)]"
+                    >
+                      <IconBox icon="eliminar" tint="bg-[var(--mg-danger-bg)] text-[var(--mg-danger)]" />
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-sm font-bold leading-tight text-[var(--mg-danger)]">
+                          Reiniciar todo (conservar inventario)
+                        </span>
+                        <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">
+                          Borra compras, ventas, egresos, deudas, arqueos y cajeros; mantiene productos y stock
+                        </span>
+                      </span>
+                      <Chevron />
+                    </button>
+                  </div>
+                )}
+                {resetSuccessMsg && (
+                  <div className="px-4 sm:px-5 py-3">
+                    <p role="status" className="text-[11px] font-bold leading-snug rounded-lg px-2.5 py-2 border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]">
+                      {resetSuccessMsg}
+                    </p>
+                  </div>
+                )}
+                {admin && visible('admin') && (
+                  <div>
+                    <button type="button" onClick={() => navigate('/admin')} className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[72px] py-3 text-left active:bg-[var(--mg-bg-elevated)]">
+                      <IconBox icon="plan" tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]" />
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-sm font-bold leading-tight">Panel de administración</span>
+                        <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">Planes, pagos y control</span>
+                      </span>
+                      <Chevron />
+                    </button>
+                  </div>
+                )}
+                <div className="px-4 sm:px-5 py-3">
+                  <p className="text-[11px] font-medium text-[var(--mg-text-muted)] truncate">
+                    Sesión: {user?.displayName || user?.email || 'Usuario'}
+                  </p>
+                </div>
+              </SectionCard>
+            )}
+          </div>
+        </>
+      ) : section === 'usuarios' ? (
+        <>
+          <DetailHeader
+            icon="equipo"
+            tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]"
+            title="Usuarios y Permisos"
+            description="Controla quién puede usar el sistema"
+            onBack={goBackToHub}
+          />
+          <div className="mt-5 space-y-4 sm:space-y-5">
+            <SectionCard
+              icon="equipo"
+              title="Equipo y permisos"
+              description="Gestioná quién puede usar el sistema y cómo entra."
+            >
+              <ShortcutRow
+                icon="equipo"
+                tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]"
+                title="Gestionar usuarios"
+                description="Invita personas, asigna roles y permisos"
+                onClick={() => navigate('/equipo')}
+              />
+              <ShortcutRow
+                icon="reloj"
+                tint="bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]"
+                title="Turnos de cajeros"
+                description="Horarios y control de asistencia"
+                onClick={() => navigate('/equipo/turnos')}
+              />
+              <ShortcutRow
+                icon="monitor"
+                tint="bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]"
+                title="Acceso desde terminal"
+                description="Autorizá qué computadora puede abrir caja"
+                onClick={() => navigate('/terminal')}
+              />
+              <ShortcutRow
+                icon="caja"
+                tint="bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]"
+                title="Arqueo de caja"
+                description="Aperturas, cierres y diferencias de caja"
+                onClick={() => navigate('/equipo/arqueo')}
+              />
+            </SectionCard>
+
+            {showAccesoPc && (
+              <SectionCard
+                icon="seguro"
+                title="Acceso de Cajeros"
+                description="Autorizá esta computadora para que tu equipo pueda entrar desde acá."
+              >
+                <TerminalAccessPanel />
+              </SectionCard>
+            )}
+          </div>
+        </>
+      ) : section === 'reportes' ? (
+        <>
+          <DetailHeader
+            icon="reportes"
+            tint="bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]"
+            title="Ventas y Reportes"
+            description="Reportes y análisis de tu negocio"
+            onBack={goBackToHub}
+          />
+          <div className="mt-5 space-y-4 sm:space-y-5">
+            <SectionCard
+              icon="reportes"
+              title="Reportes y análisis"
+              description="Entrá directo a cada reporte de tu negocio."
+            >
+              <ShortcutRow
+                icon="reportes"
+                tint="bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]"
+                title="Reporte de ventas"
+                description="Ganancias, egresos y resumen del período"
+                onClick={() => navigate('/reportes')}
+              />
+              <ShortcutRow
+                icon="ranking"
+                tint="bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]"
+                title="Ranking de productos"
+                description="Los más vendidos y su rendimiento"
+                onClick={() => navigate('/reportes?type=ranking')}
+              />
+              <ShortcutRow
+                icon="gastos"
+                tint="bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]"
+                title="Egresos y gastos"
+                description="Gastos diarios, fijos y por categoría"
+                onClick={() => navigate('/reportes?type=expenses')}
+              />
+              <ShortcutRow
+                icon="almacen"
+                tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]"
+                title="Inventario"
+                description="Stock, movimientos y valorización"
+                onClick={() => navigate('/reportes?type=inventory')}
+              />
+              <ShortcutRow
+                icon="carrito"
+                tint="bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]"
+                title="Compras"
+                description="Historial de compras a proveedores"
+                onClick={() => navigate('/compras')}
+              />
+            </SectionCard>
+
+            {showTicket && (
+              <SectionCard
+                icon="recibo"
+                title="Ticket y recibos"
+                description="Formato de impresión y mensaje de despedida."
+              >
+                <Row id="formato" icon="recibo" tint="bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]" title="Formato del recibo" value={receiptFormat === 'sheet' ? 'Hoja A4' : 'Térmico 80mm'} />
+                {visible('verqr') && (
+                  <div>
+                    <div className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[72px] py-3">
+                      <IconBox icon="qr" tint="bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]" />
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-sm font-bold leading-tight">QR al final del ticket</span>
+                        <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">{qrData ? 'Se imprime si está activado' : 'Primero subí un QR'}</span>
+                      </span>
+                      <Toggle on={showQrOnTicket} onChange={setShowQrOnTicket} />
+                    </div>
+                  </div>
+                )}
+                {visible('vista') && (
+                  <div>
+                    <button type="button" onClick={() => setShowPreview(true)} className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[72px] py-3 text-left active:bg-[var(--mg-bg-elevated)]">
+                      <IconBox icon="detalle" tint="bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]" />
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-sm font-bold leading-tight">Vista previa</span>
+                        <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">Ver ejemplo e imprimir prueba</span>
+                      </span>
+                      <Chevron />
+                    </button>
+                  </div>
+                )}
+                <Row id="pie" icon="texto" tint="bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]" title="Mensaje final del ticket" value={footerMessage || '¡Gracias por su compra!'} />
+                <p className="px-4 sm:px-5 py-3 text-[11px] font-medium text-[var(--mg-text-muted)]">
+                  El formato se guarda solo en este dispositivo.
+                </p>
+              </SectionCard>
+            )}
+
+            {showPrint && (
+              <SectionCard
+                icon="recibo"
+                title="Impresión automática"
+                description="Dos impresoras térmicas: caja y cocina con el mismo pedido."
+              >
+                <PrintAgentCard businessName={business?.name || ''} settings={settings} />
+              </SectionCard>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          <DetailHeader
+            icon="soporte"
+            tint="bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]"
+            title="Soporte"
+            description="Escríbenos si tienes alguna duda"
+            onBack={goBackToHub}
+          />
+          <div className="mt-5 space-y-4 sm:space-y-5">
+            <SectionCard
+              icon="soporte"
+              title="¿Necesitás ayuda?"
+              description="Escríbenos si tienes alguna duda y te respondemos lo antes posible."
+            >
+              <ShortcutRow
+                icon="ayuda"
+                tint="bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]"
+                title="Contactar soporte"
+                description="Abrir ayuda y canales de contacto"
+                onClick={openSupportContact}
+              />
+              <ShortcutRow
+                icon="bombilla"
+                tint="bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]"
+                title="Centro de ayuda"
+                description="Preguntas frecuentes y guías de uso"
+                onClick={openSupportContact}
+              />
+            </SectionCard>
+
+            <SectionCard
+              icon="bombilla"
+              title="Consejos"
+              description="Buenas prácticas para tu día a día."
+            >
+              <ul className="divide-y divide-[var(--mg-separator)]">
+                {SUPPORT_TIPS.map((tip, index) => (
+                  <li key={index} className="flex items-start gap-2.5 px-4 py-3 text-xs font-medium leading-snug text-[var(--mg-text-secondary)] sm:px-5">
+                    <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--mg-accent)]" />
+                    <span>{tip}</span>
+                  </li>
+                ))}
+              </ul>
+            </SectionCard>
+          </div>
+        </>
       )}
 
       {/* ── Barra de guardado liviana ── */}
