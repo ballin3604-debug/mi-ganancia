@@ -50,4 +50,26 @@ describe('DashboardCharts', () => {
       expect(screen.getByText('BAICON')).toBeTruthy();
     });
   });
+
+  it('muestra Ventas por categoría en tiendas y negocios no restaurante', () => {
+    render(
+      <DashboardCharts
+        isRestaurantMode={false}
+        isToday={false}
+        categorySalesChartData={[
+          { label: 'Bebidas', value: 120, color: '#0f766e', subcategories: [] },
+        ]}
+        allSoldProducts={[
+          { label: 'Coca Cola 2L', value: 6, revenue: 120, subcategory: 'Bebidas' },
+        ]}
+        productsBySubcategory={{
+          'Bebidas::Bebidas': [{ label: 'Coca Cola 2L', value: 6, revenue: 120, subcategory: 'Bebidas' }],
+        }}
+      />,
+    );
+
+    expect(screen.getAllByText('Ventas por categoría').length).toBeGreaterThan(0);
+    expect(screen.getByText('Detalle de ventas por categoría')).toBeTruthy();
+    expect(screen.queryByText('Ventas por subcategoría')).toBeNull();
+  });
 });

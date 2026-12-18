@@ -65,7 +65,7 @@ function splitKitchenItemName(item) {
 }
 
 function buildKitchenHtmlSection({
-  items, receiptNum, orderNumber, day, month, year, time,
+  items, total, receiptNum, orderNumber, day, month, year, time,
   clientName, kitchenNote = '',
 }) {
   const parsedService = parseOrderService(clientName);
@@ -112,12 +112,21 @@ function buildKitchenHtmlSection({
     <div class="kitchen-items">
       ${items.map((item) => {
         const { name, presentation } = splitKitchenItemName(item);
+        const itemSubtotal = Number(item.subtotal ?? (Number(item.price || 0) * Number(item.quantity || 0))).toFixed(2);
         return `
       <div class="kitchen-item">
-        <p class="kitchen-item-main">${escapeHtml(item.quantity)} x ${escapeHtml(name)}</p>
+        <div class="kitchen-item-row">
+          <p class="kitchen-item-main">${escapeHtml(item.quantity)} x ${escapeHtml(name)}</p>
+          <span class="kitchen-item-price">Bs ${itemSubtotal}</span>
+        </div>
         ${presentation ? `<p class="kitchen-item-pres">${escapeHtml(presentation)}</p>` : ''}
       </div>`;
       }).join('')}
+    </div>
+    <div class="separator"></div>
+    <div class="kitchen-total-row">
+      <span>TOTAL</span>
+      <span>Bs ${Number(total ?? items.reduce((sum, i) => sum + Number(i.subtotal ?? (Number(i.price || 0) * Number(i.quantity || 0))), 0)).toFixed(2)}</span>
     </div>
     ${cleanNote ? `
     <div class="separator"></div>
@@ -219,14 +228,36 @@ function buildThermalHtml(ctx) {
     }
     .kitchen-meta--center { text-align: center; }
     .kitchen-items { text-align: left; margin-top: 1mm; }
-    .kitchen-item { margin-bottom: 4mm; }
+    .kitchen-item { margin-bottom: 3mm; }
+    .kitchen-item-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+    }
     .kitchen-item-main {
-      font-size: 17px;
+      font-size: 16px;
       font-weight: 900;
-      line-height: 1.35;
+      line-height: 1.3;
       word-break: break-word;
       overflow-wrap: anywhere;
       letter-spacing: 0.2px;
+      flex: 1;
+      min-width: 0;
+    }
+    .kitchen-item-price {
+      font-size: 15px;
+      font-weight: 900;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .kitchen-total-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      font-size: 17px;
+      font-weight: 900;
+      margin: 2mm 0;
     }
     .kitchen-item-pres {
       font-size: 15px;
@@ -430,7 +461,7 @@ function buildThermalHtml(ctx) {
     <p>Desarrollado por Mi Ganancia</p>
   </div>
   ${!isPurchase && isRestaurant && includeKitchen ? buildKitchenHtmlSection({
-    items, receiptNum, orderNumber, day, month, year, time,
+    items, total, receiptNum, orderNumber, day, month, year, time,
     clientName, kitchenNote,
   }) : ''}
 ${AUTO_PRINT_SCRIPT}

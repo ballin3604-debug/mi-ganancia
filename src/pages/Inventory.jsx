@@ -380,6 +380,8 @@ export default function Inventory() {
   const [showFilters, setShowFilters] = useState(false);
   // Restaurante: sin vencimiento, sin código de barras, sin compras.
   const isRestaurantMode = !!sectorConfig?.features?.dishes;
+  // Veterinaria / clínicas: admite servicios sin control de stock (Consultas, Cirugía, Laboratorio, Peluquería).
+  const isVetServiceMode = !!sectorConfig?.features?.services && !isRestaurantMode;
   // Licorería: catálogo fijo de categorías y precios por presentación.
   const isLicoreria = isLicorSector(tipoNegocio);
   // Licorería avisa con 3 meses; el resto de rubros, con 30 días.
@@ -432,6 +434,7 @@ export default function Inventory() {
   const [editingProduct, setEditingProduct] = useState(null);
   const [editingProductId, setEditingProductId] = useState(() => loadProductDraft()?.editingId || null);
   const [form, setForm] = useState(() => loadProductDraft()?.form || EMPTY_FORM);
+  const isServiceForm = isVetServiceMode && form.unit === 'Servicio';
   // El formulario de precios por presentación se usa en licorerías y también
   // en una tienda cuando el producto está en una categoría de cervezas/licores.
   const usesLicorPricing = isLicoreria || (!form.isDish && isLicorPricingCategory(form.category));
@@ -768,6 +771,43 @@ export default function Inventory() {
     });
   }
 
+  function toggleVetService(asService) {
+    setStockMode('directo');
+    setForm((f) => {
+      if (asService) {
+        const serviceCats = ['Consultas', 'Tratamientos', 'Cirugía', 'Laboratorio', 'Baño y Peluquería'];
+        const preferredCat = serviceCats.includes(f.category)
+          ? f.category
+          : (categories.find((c) => serviceCats.includes(c)) || f.category || 'Consultas');
+        return {
+          ...f,
+          isDish: false,
+          unit: 'Servicio',
+          unitLabel: 'Servicio',
+          category: preferredCat,
+          stock: Number(f.stock) > 0 ? f.stock : '9999',
+          minStock: '0',
+          sellPack: false,
+          packLabel: '',
+          packPrice: '',
+          packPriceHot: '',
+          packageSize: '',
+          barcode: '',
+          brand: '',
+          supplierPrice: '',
+        };
+      }
+      return {
+        ...f,
+        unit: 'Unidad',
+        unitLabel: 'Unidad',
+        stock: f.stock === '9999' ? '0' : f.stock,
+        minStock: f.minStock === '0' ? '5' : f.minStock,
+      };
+    });
+    if (asService) setExpiryDate('');
+  }
+
   function openAdd(prefill = {}, forcePractical = false) {
     setEditingProduct(null);
     setEditingProductId(null);
@@ -780,7 +820,7 @@ export default function Inventory() {
       ...EMPTY_FORM,
       ...prefill,
       category: prefill.category || pickDefaultCategory(categories),
-      sellPack: useLicor || isRestaurantMode ? false : !prefill.isDish,
+      sellPack: useLicor || isRestaurantMode || isVetServiceMode ? false : !prefill.isDish,
       packLabel: prefill.packLabel || 'Paquete',
       unitLabel: prefill.unitLabel || (isRestaurantMode ? 'Unidad' : sectorConfig?.defaultUnit) || 'Unidad',
     };
@@ -937,7 +977,7 @@ export default function Inventory() {
       return;
     }
     if (form.stock === '' && !newPackageProduct) return;
-    if (!useLicorPricing && !form.isDish && practical && stockMode === 'compra' && (!form.supplierPrice || Number(form.supplierPrice) <= 0)) {
+    if (!useLicorPricing && !form.isDish && !isServiceForm && practical && stockMode === 'compra' && (!form.supplierPrice || Number(form.supplierPrice) <= 0)) {
       alert(isNewPackageProduct
         ? 'Dinos cuánto te costó cada paquete: así tu ganancia se calcula sola.'
         : 'Dinos cuánto te costó cada unidad: así tu ganancia se calcula sola.');
@@ -1099,7 +1139,7 @@ export default function Inventory() {
       delete data.presentations;
     }
     delete data.sellPack;
-    data.expiryDate = form.isDish ? null : (expiryDate || null);
+    data.expiryDate = (form.isDish || isServiceForm) ? null : (expiryDate || null);
     delete data.licorPrices;
     delete data.licorFactors;
     delete data.licorPurchaseUnit;
@@ -1904,7 +1944,7 @@ export default function Inventory() {
                     type="text"
                     value={form.name}
                     onChange={(e) => setField('name', e.target.value)}
-                    placeholder={form.isDish ? 'Ej: Milanesa napolitana' : 'Ej: Coca-Cola 2L'}
+                    placeholder={form.isDish ? 'Ej: Milanesa napolitana' : isServiceForm ? 'Ej: Consulta general, Vacuna séxtuple, Baño medicado' : isVetServiceMode ? 'Ej: Amoxicilina 500mg, Bravecto 10-20kg' : 'Ej: Coca-Cola 2L'}
                     className="mg-input font-bold text-sm"
                     required
                     autoFocus
@@ -1929,6 +1969,29 @@ export default function Inventory() {
                       className={`rounded-2xl border-2 px-4 py-5 text-center transition-all active:scale-[0.99] ${!form.isDish ? 'border-[var(--mg-accent)] bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]' : 'border-[var(--mg-border)] bg-[var(--mg-bg-surface)] text-[var(--mg-text-primary)]'}`}
                     >
                       <span className="block text-lg font-black sm:text-xl">Productos</span>
+                    </button>
+                  </div>
+                )}
+
+                {isVetServiceMode && (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      aria-pressed={!isServiceForm}
+                      onClick={() => toggleVetService(false)}
+                      className={`rounded-2xl border-2 px-3 py-3 text-left transition-all active:scale-[0.99] ${!isServiceForm ? 'border-[var(--mg-brand)] bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]' : 'border-[var(--mg-border)] bg-[var(--mg-bg-surface)] text-[var(--mg-text-primary)]'}`}
+                    >
+                      <span className="block text-xs font-black">Producto / Farmacia</span>
+                      <span className="mt-0.5 block text-[11px] font-medium text-[var(--mg-text-tertiary)]">Controla stock y vencimiento</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={isServiceForm}
+                      onClick={() => toggleVetService(true)}
+                      className={`rounded-2xl border-2 px-3 py-3 text-left transition-all active:scale-[0.99] ${isServiceForm ? 'border-[var(--mg-brand)] bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]' : 'border-[var(--mg-border)] bg-[var(--mg-bg-surface)] text-[var(--mg-text-primary)]'}`}
+                    >
+                      <span className="block text-xs font-black">Servicio clínico</span>
+                      <span className="mt-0.5 block text-[11px] font-medium text-[var(--mg-text-tertiary)]">Consulta, cirugía, laboratorio o baño</span>
                     </button>
                   </div>
                 )}
@@ -1964,7 +2027,7 @@ export default function Inventory() {
                   </div>
                 )}
 
-                {(!practical || showAdvanced) && !form.isDish && showBarcode && (
+                {(!practical || showAdvanced) && !form.isDish && !isServiceForm && showBarcode && (
                 <div>
                   <label className="text-xs font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block mb-1">
                     Código de barras (opcional)
@@ -1995,7 +2058,7 @@ export default function Inventory() {
                 </div>
                 )}
 
-                {(!practical || showAdvanced) && !form.isDish && (
+                {(!practical || showAdvanced) && !form.isDish && !isServiceForm && (
                 <div>
                   <label className="text-xs font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block mb-1">
                     Marca
@@ -2039,7 +2102,7 @@ export default function Inventory() {
                     </select>
                   </div>
                 </div>
-                ) : ((!practical || showAdvanced || usesLicorPricing) && (
+                ) : ((!practical || showAdvanced || usesLicorPricing || isVetServiceMode) && (
                 <div>
                   {isLicoreria ? (
                     <>
@@ -2114,7 +2177,7 @@ export default function Inventory() {
                 </div>
                 ))}
 
-                {!isRestaurantMode && !editingProductId && !form.isDish && !usesLicorPricing && !sectorConfig?.features?.configurablePresentations && (
+                {!isRestaurantMode && !isServiceForm && !editingProductId && !form.isDish && !usesLicorPricing && !sectorConfig?.features?.configurablePresentations && (
                   <div>
                     <label className="text-xs font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block mb-1">
                       ¿Cómo lo vendes?
@@ -2400,7 +2463,13 @@ export default function Inventory() {
                 )}
 
                 {/* Stock y Unidad */}
-                {form.isDish ? (
+                {isServiceForm ? (
+                  <div className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-3.5 py-2.5 text-xs text-[var(--mg-text-secondary)]">
+                    <span className="font-bold text-[var(--mg-text-primary)]">Servicio sin control de stock</span>
+                    <span className="mx-1.5 text-[var(--mg-text-tertiary)]">·</span>
+                    <span>Disponible permanentemente para cobro en Caja y Ventas.</span>
+                  </div>
+                ) : form.isDish ? (
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="text-xs font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block mb-1">
@@ -2596,6 +2665,14 @@ export default function Inventory() {
                         className="mg-input text-xs font-bold"
                       >
                         <option value="Unidad">Unidad</option>
+                        {isVetServiceMode && (
+                          <>
+                            <option value="Dosis">Dosis</option>
+                            <option value="Frasco">Frasco</option>
+                            <option value="Ampolla">Ampolla</option>
+                            <option value="Tableta">Tableta</option>
+                          </>
+                        )}
                         <option value="Caja">Caja</option>
                         <option value="Paquete">Paquete</option>
                         <option value="Litros">Litros</option>
@@ -2610,7 +2687,7 @@ export default function Inventory() {
                 </div>
                 )}
 
-                {!usesLicorPricing && (!practical || showAdvanced) && !form.isDish && (sectorConfig?.features?.configurablePresentations ? (
+                {!usesLicorPricing && (!practical || showAdvanced) && !form.isDish && !isServiceForm && (sectorConfig?.features?.configurablePresentations ? (
                   <div className="bg-[var(--mg-bg-elevated)] border border-[var(--mg-border)] rounded-2xl p-3.5 space-y-3">
                     <div>
                       <h3 className="text-xs font-extrabold text-[var(--mg-text-primary)]">Presentaciones de venta</h3>
@@ -2866,7 +2943,7 @@ export default function Inventory() {
                 ))}
 
                 {/* Expiry Date */}
-                {(!practical || showAdvanced) && !form.isDish && (
+                {(!practical || showAdvanced) && !form.isDish && !isServiceForm && (
                   <div>
                     <label className="text-xs font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block mb-1">
                       Fecha de Vencimiento (opcional)
@@ -2881,7 +2958,7 @@ export default function Inventory() {
                 )}
 
                 {/* Min stock alert */}
-                {(!practical || showAdvanced) && !form.isDish && (
+                {(!practical || showAdvanced) && !form.isDish && !isServiceForm && (
                 <div>
                   <label className="text-xs font-extrabold text-[var(--mg-text-muted)] uppercase tracking-wider block mb-1">
                     Alerta cuando queden (und.)

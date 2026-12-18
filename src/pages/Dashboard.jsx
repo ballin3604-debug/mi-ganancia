@@ -13,7 +13,9 @@ import { getCashSessions, subscribeCashArqueos, subscribeCashSessions } from '..
 import { subscribeCajaChica } from '../services/cajaChica';
 import { buildFixedExpenseAlerts } from '../services/expenseAlerts';
 import { DailyShiftsCard } from '../components/dashboard/DailyShiftsCard';
+import { VetRemindersCard } from '../components/dashboard/VetRemindersCard';
 import { ExpiryAlert } from '../components/dashboard/ExpiryAlert';
+import { getOwners as getVetOwners, getPets as getVetPets, getReminders as getVetReminders, setReminderStatus as setVetReminderStatus } from '../services/vet';
 import { FixedExpenseAlerts } from '../components/dashboard/FixedExpenseAlerts';
 import { LowStockAlert } from '../components/dashboard/LowStockAlert';
 import { PurchasePriceAlerts } from '../components/dashboard/PurchasePriceAlerts';
@@ -60,6 +62,7 @@ export default function Dashboard() {
   const { business, settings, sectorConfig, tipoNegocio } = useBusiness();
   // Restaurante: sin compras ni vencimientos en el inicio.
   const isRestaurantMode = !!sectorConfig?.features?.dishes;
+  const isVetMode = !!sectorConfig?.features?.veterinary;
   // El dueño puede ocultar existencias y alertas de stock desde Ajustes.
   const showStock = sectorConfig?.features?.stock !== false;
   const expiryWarningDays = getExpiryWarningDays(sectorConfig);
@@ -86,6 +89,9 @@ export default function Dashboard() {
   const [cashArqueos, setCashArqueos] = useState([]);
   const [cajaChica, setCajaChica] = useState([]);
   const [alertBusyId, setAlertBusyId] = useState(null);
+  const [vetReminders, setVetReminders] = useState([]);
+  const [vetPets, setVetPets] = useState([]);
+  const [vetOwners, setVetOwners] = useState([]);
 
   const effectiveSelectedDate = isOwner ? selectedDate : todayISO;
   const isSelectedToday = effectiveSelectedDate === todayISO;
@@ -140,12 +146,33 @@ export default function Dashboard() {
   }, [businessId]);
 
   useEffect(() => {
-    if (!businessId || !isOwner || isSelectedToday) {
+    if (!businessId || !isVetMode) {
+      setVetReminders([]);
+      setVetPets([]);
+      setVetOwners([]);
+      return undefined;
+    }
+    let alive = true;
+    Promise.allSettled([
+      getVetReminders(businessId),
+      getVetPets(businessId),
+      getVetOwners(businessId),
+    ]).then(([remRes, petRes, ownerRes]) => {
+      if (!alive) return;
+      if (remRes.status === 'fulfilled') setVetReminders(remRes.value);
+      if (petRes.status === 'fulfilled') setVetPets(petRes.value);
+      if (ownerRes.status === 'fulfilled') setVetOwners(ownerRes.value);
+    });
+    return () => { alive = false; };
+  }, [businessId, isVetMode]);
+
+  useEffect(() => {
+    if (!businessId || !isOwner) {
       setLoadingSelectedDay(false);
       return undefined;
     }
     let active = true;
-    setLoadingSelectedDay(true);
+    if (!isSelectedToday) setLoadingSelectedDay(true);
     const extraDates = getExtraSyncDatesForOperationalDay({
       selectedDate: effectiveSelectedDate,
       cashSessions,
@@ -156,7 +183,7 @@ export default function Dashboard() {
         if (active && results.some(Boolean)) setDaySyncVersion((v) => v + 1);
       })
       .catch((err) => {
-        console.warn('No se pudieron cargar ventas históricas del día:', err);
+        console.warn('No se pudieron cargar ventas del día:', err);
       })
       .finally(() => {
         if (active) setLoadingSelectedDay(false);
@@ -824,8 +851,28 @@ export default function Dashboard() {
         />
       )}
 
+      {/* 4A — AGENDA CLÍNICA (solo veterinaria) */}
+      {isVetMode && (
+        <VetRemindersCard
+          reminders={vetReminders}
+          pets={vetPets}
+          owners={vetOwners}
+          businessName={business?.name || settings?.businessName || ''}
+          onMarkSent={(reminderId) => {
+            setVetReminderStatus(reminderId, 'sent')
+              .then(() => {
+                setVetReminders((prev) =>
+                  prev.map((r) => (r.id === reminderId ? { ...r, status: 'sent', sentAt: new Date().toISOString() } : r))
+                );
+              })
+              .catch(() => {});
+          }}
+        />
+      )}
+
       {/* 4B — TURNOS DEL DÍA (desglose de caja por turno) */}
       <DailyShiftsCard
+        businessId={businessId}
         cashSessions={cashSessions}
         cashArqueos={cashArqueos}
         sales={allSales}
@@ -872,6 +919,7 @@ export default function Dashboard() {
           allSoldProducts={allSoldProducts}
           productsBySubcategory={productsBySubcategory}
           isToday={isSelectedToday}
+          isRestaurantMode={isRestaurantMode}
         />
       </section>
       {/* MODALES */}

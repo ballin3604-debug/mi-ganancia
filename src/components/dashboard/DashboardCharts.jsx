@@ -69,14 +69,15 @@ export function DonutRing({
   activeIdx = null,
   onHoverIndex,
   onSelectIndex,
+  groupPluralLabel = 'subcategorías',
 }) {
   const total = data.reduce((sum, item) => sum + Number(item.value || 0), 0);
 
   if (total === 0) {
     return (
-      <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] px-4 py-10 text-center">
+      <div className="flex min-h-[180px] flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] px-4 py-10 text-center">
         <p className="text-xs font-medium text-[var(--mg-text-muted)]">
-          {isToday ? 'Sin datos de subcategorías hoy.' : 'Sin datos de subcategorías en esta fecha.'}
+          {isToday ? `Sin datos de ${groupPluralLabel} hoy.` : `Sin datos de ${groupPluralLabel} en esta fecha.`}
         </p>
       </div>
     );
@@ -233,7 +234,7 @@ export function SubcategoryDetailList({
 
   if (total === 0) {
     return (
-      <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] px-4 py-10 text-center">
+      <div className="flex min-h-[180px] flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] px-4 py-10 text-center">
         <p className="text-xs font-medium text-[var(--mg-text-muted)]">
           {isToday ? 'Aún no hay ventas registradas hoy.' : 'No hay ventas registradas en esta fecha.'}
         </p>
@@ -351,7 +352,7 @@ export function LineChart({ data = [], isToday = true, wide = false }) {
 
   if (!hasData || pts.length === 0 || !peakPoint) {
     return (
-      <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] py-8 text-center">
+      <div className="flex min-h-[170px] flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] py-8 text-center">
         <p className="text-xs font-medium text-[var(--mg-text-muted)]">
           {isToday ? 'Aún no hay ventas hoy para mostrar la curva.' : 'No hay ventas en esta fecha para mostrar la curva.'}
         </p>
@@ -543,9 +544,12 @@ export function DashboardCharts({
   allSoldProducts = [],
   productsBySubcategory = {},
   isToday = true,
+  isRestaurantMode = true,
 }) {
   const [hoveredIdx, setHoveredIdx] = useState(null);
   const [selectedSubKey, setSelectedSubKey] = useState(null);
+  const groupSingular = isRestaurantMode ? 'subcategoría' : 'categoría';
+  const groupPlural = isRestaurantMode ? 'subcategorías' : 'categorías';
 
   const resolvedSubcategoryData = useMemo(() => {
     if (subcategorySalesChartData.length > 0) return subcategorySalesChartData;
@@ -628,7 +632,7 @@ export function DashboardCharts({
               <div className="flex items-center gap-2">
                 <span className="h-3.5 w-1 rounded-full bg-[var(--mg-brand)]" aria-hidden="true" />
                 <h4 className="text-sm font-black tracking-tight text-[var(--mg-text-primary)]">
-                  Ventas por subcategoría
+                  Ventas por {groupSingular}
                 </h4>
               </div>
               {resolvedSubcategoryData.length > 0 && (
@@ -643,6 +647,7 @@ export function DashboardCharts({
               activeIdx={activeIdx}
               onHoverIndex={setHoveredIdx}
               onSelectIndex={handleSelectIndex}
+              groupPluralLabel={groupPlural}
             />
           </div>
 
@@ -651,11 +656,11 @@ export function DashboardCharts({
               <div className="flex items-center gap-2">
                 <span className="h-3.5 w-1 rounded-full bg-[var(--mg-brand)]" aria-hidden="true" />
                 <h4 className="text-sm font-black tracking-tight text-[var(--mg-text-primary)]">
-                  Ventas por subcategoría
+                  Ventas por {groupSingular}
                 </h4>
               </div>
               <p className="mt-1 pl-3 text-[11px] font-medium text-[var(--mg-text-muted)]">
-                Detalle de ventas por subcategoría
+                Detalle de ventas por {groupSingular}
               </p>
             </div>
             <SubcategoryDetailList
@@ -665,7 +670,7 @@ export function DashboardCharts({
               selectedIdx={selectedIdx}
               onHoverIndex={setHoveredIdx}
               onSelectIndex={handleSelectIndex}
-              showCategoryHint
+              showCategoryHint={isRestaurantMode}
             />
           </div>
         </div>
@@ -679,6 +684,7 @@ export function DashboardCharts({
             selectedSubcategory={selectedSubcategory}
             onClearSubcategory={() => setSelectedSubKey(null)}
             isToday={isToday}
+            groupLabel={groupSingular}
           />
         </div>
       </div>

@@ -82,6 +82,23 @@ export const APP_THEMES = [
     },
   },
   {
+    id: 'veterinaria',
+    name: 'CLÍNICA / Violeta veterinario',
+    description: 'Fondo porcelana claro, acentos violeta clínico y detalles verde farmacia.',
+    swatches: ['#552D98', '#7B42BC', '#168F6B', '#F6F4FA'],
+    dark: false,
+    themeColor: '#552D98',
+    preview: {
+      bg: '#F6F4FA',
+      surface: '#FFFFFF',
+      line: '#E5DDF2',
+      soft: '#D4C5EA',
+      accent: '#7B42BC',
+      brand: '#552D98',
+      dot: '#FFFFFF',
+    },
+  },
+  {
     id: 'navidad',
     name: 'NAVIDAD / Pino, rojo y oro',
     description: 'Noche verde pino, rojo cereza y destellos dorados. Edición de temporada.',
@@ -104,6 +121,7 @@ export const APP_THEMES = [
 export const DEFAULT_THEME_ID = 'clasico';
 export const THEME_STORAGE_KEY = 'mg-theme';
 export const BLACKGOLD_THEME_ID = 'blackgold';
+export const VETERINARIA_THEME_ID = 'veterinaria';
 export const NAVIDAD_THEME_ID = 'navidad';
 
 export function getThemeMeta(id) {

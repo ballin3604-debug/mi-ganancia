@@ -4,6 +4,7 @@ import {
   BLACKGOLD_THEME_ID,
   DEFAULT_THEME_ID,
   NAVIDAD_THEME_ID,
+  VETERINARIA_THEME_ID,
   getThemeMeta,
   applyThemeToDocument,
 } from './appThemes';
@@ -61,6 +62,20 @@ describe('appThemes', () => {
     applyThemeToDocument('navidad');
     expect(document.documentElement.getAttribute('data-theme')).toBe('navidad');
     expect(document.documentElement.style.colorScheme).toBe('dark');
+  });
+
+  it('define el tema Clínica Veterinaria como tema claro violeta clínico', () => {
+    const theme = getThemeMeta(VETERINARIA_THEME_ID);
+
+    expect(theme.id).toBe('veterinaria');
+    expect(theme.dark).toBe(false);
+    expect(theme.themeColor).toBe('#552D98');
+    expect(APP_THEMES.some((t) => t.id === 'veterinaria')).toBe(true);
+
+    applyThemeToDocument('veterinaria');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('veterinaria');
+    expect(document.documentElement.style.colorScheme).toBe('light');
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#552D98');
   });
 });
 

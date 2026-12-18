@@ -275,7 +275,7 @@ export default function Settings() {
     reiniciar: 'reiniciar resetear limpiar compras ventas usuarios arqueos cajas egresos deudas clientes inventario',
     admin: 'admin panel administracion',
     accesoPc: 'acceso cajeros computadora pc terminal autorizar equipo perfiles',
-    tema: 'tema apariencia colores oscuro claro gourmet clasico yuzen pastel rosa azul diseno diseño estilo',
+    tema: 'tema apariencia colores oscuro claro gourmet clasico yuzen pastel rosa azul diseno diseño estilo veterinaria clinica violeta morado purpura',
     navidad: 'navidad navideño modo fiestas papa noel santa luces nieve gorro decoracion decoración',
   };
   const q = query.trim().toLowerCase();

@@ -12,6 +12,7 @@ export function TopProductsCard({
   selectedSubcategory = null,
   onClearSubcategory,
   isToday = true,
+  groupLabel = 'subcategoría',
 }) {
   const items = data;
   const maxVal = Math.max(...items.map((d) => Number(d.value || 0)), 1);
@@ -47,8 +48,8 @@ export function TopProductsCard({
           ) : (
             <p className="mt-1 text-[11px] font-medium text-[var(--mg-text-muted)]">
               {isToday
-                ? 'Todos los rubros · toca una subcategoría para filtrar'
-                : 'Unidades y dinero del día · toca una subcategoría'}
+                ? `Todos los rubros · toca una ${groupLabel} para filtrar`
+                : `Unidades y dinero del día · toca una ${groupLabel}`}
             </p>
           )}
         </div>

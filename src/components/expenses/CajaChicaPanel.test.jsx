@@ -1,90 +1,75 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import CajaChicaPanel from './CajaChicaPanel';
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
 
-const state = vi.hoisted(() => ({
-  items: [],
-  addCajaChica: vi.fn(async (_, data) => ({ id: 'cc-new', ...data })),
-  deleteCajaChica: vi.fn(async () => {}),
-}));
+const authState = {
+  businessId: 'biz-1',
+  role: 'cashier',
+  sellerName: 'Jannet',
+  user: { uid: 'u-1', displayName: 'Jannet' },
+};
 
 vi.mock('../../context/AuthContext', () => ({
-  useAuth: () => ({
-    businessId: 'b1',
-    sellerName: 'Alan',
-    user: { uid: 'u1', email: 'alan@test.com' },
-  }),
+  useAuth: () => authState,
 }));
 
-vi.mock('../../services/cajaChica', () => ({
-  CAJA_CHICA_TYPES: [
-    { value: 'varios', label: 'Gasto vario' },
-    { value: 'proforma', label: 'Compra de proforma' },
-  ],
-  addCajaChica: state.addCajaChica,
-  deleteCajaChica: state.deleteCajaChica,
-  subscribeCajaChica: vi.fn((_, cb) => {
-    cb(state.items);
-    return () => {};
-  }),
-}));
+const todayIso = new Date().toISOString();
 
-describe('CajaChicaPanel', () => {
+vi.mock('../../services/cajaChica', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    subscribeCajaChica: (_bizId, cb) => {
+      cb([
+        { id: 'a1', type: 'abono', concept: 'Abono a caja chica', amount: 200, created_at: todayIso, createdBy: 'Dueño' },
+        { id: 'e1', type: 'varios', concept: 'Hielo para bebidas', amount: 20, created_at: todayIso, createdBy: 'Cajero' },
+        { id: 'e2', type: 'varios', concept: 'Bolsas plásticas', amount: 15, created_at: todayIso, createdBy: 'Cajero' },
+        { id: 'e3', type: 'varios', concept: 'Pasaje entrega', amount: 30, created_at: todayIso, createdBy: 'Cajero' },
+      ]);
+      return () => {};
+    },
+    addCajaChica: vi.fn().mockResolvedValue({}),
+    deleteCajaChica: vi.fn().mockResolvedValue(undefined),
+  };
+});
+
+import CajaChicaPanel from './CajaChicaPanel';
+
+describe('CajaChicaPanel (Cashier vs Owner views)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    state.items = [
-      {
-        id: 'cc-1',
-        concept: 'Hielo',
-        amount: 25,
-        type: 'varios',
-        reference: 'R-01',
-        createdBy: 'Alan',
-        created_at: new Date().toISOString(),
-      },
-      {
-        id: 'cc-2',
-        concept: 'Pollo proforma',
-        amount: 120,
-        type: 'proforma',
-        reference: 'PF-04',
-        createdBy: 'Alan',
-        created_at: new Date().toISOString(),
-      },
-    ];
   });
 
-  it('muestra interfaz práctica sin comentarios ni notas y permite registrar y filtrar por tipo', async () => {
+  it('renders Cashier view locked to today without abono form or delete buttons', () => {
+    authState.role = 'cashier';
     render(<CajaChicaPanel />);
 
-    expect(screen.getByText('Total caja chica')).toBeTruthy();
-    expect(screen.getByText('Bs 145.00')).toBeTruthy();
-    expect(screen.queryByPlaceholderText('Detalle adicional')).toBeNull();
-    expect(screen.queryByText(/Registra gastos menores con concepto y monto/)).toBeNull();
+    expect(screen.getByText('Saldo disponible')).toBeTruthy();
+    expect(screen.getByText('Bs 135.00')).toBeTruthy();
+    expect(screen.getByText('Fondo asignado hoy')).toBeTruthy();
+    expect(screen.getByText('Gastado hoy')).toBeTruthy();
+    expect(screen.getByText('Registrar gasto de hoy')).toBeTruthy();
+    expect(screen.getByText('Compras de hoy (3)')).toBeTruthy();
+    expect(screen.getByText('Solo el dueño puede abonar saldo a caja chica')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Compra de proforma' }));
-    fireEvent.change(screen.getByPlaceholderText('Pasaje, hielo, bolsa, compra...'), {
-      target: { value: 'Verduras' },
-    });
-    fireEvent.change(screen.getByPlaceholderText('0.00'), {
-      target: { value: '45' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Registrar' }));
+    expect(screen.queryByText('Abonar a caja chica')).toBeNull();
+    expect(screen.queryByText('7 días')).toBeNull();
+    expect(screen.queryByLabelText('Eliminar Hielo para bebidas')).toBeNull();
+  });
 
-    await waitFor(() => {
-      expect(state.addCajaChica).toHaveBeenCalledWith(
-        'b1',
-        expect.objectContaining({
-          concept: 'Verduras',
-          amount: 45,
-          type: 'proforma',
-          createdBy: 'Alan',
-        })
-      );
-    });
+  it('renders Owner view with Abonar a caja chica, period filters, and delete buttons', () => {
+    authState.role = 'owner';
+    render(<CajaChicaPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Proforma' }));
-    expect(screen.getByText('Pollo proforma')).toBeTruthy();
-    expect(screen.queryByText('Hielo')).toBeNull();
+    expect(screen.getByText('Saldo disponible')).toBeTruthy();
+    expect(screen.getByText('Bs 135.00')).toBeTruthy();
+    expect(screen.getByText('Abonado hoy')).toBeTruthy();
+    expect(screen.getByText('Total gastos')).toBeTruthy();
+    expect(screen.getByText('Abonar a caja chica')).toBeTruthy();
+    expect(screen.getByText('Control de gastos (3)')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Hoy' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '7 días' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Todo' })).toBeTruthy();
+    expect(screen.getByLabelText('Eliminar Hielo para bebidas')).toBeTruthy();
+    expect(screen.queryByText('Solo el dueño puede abonar saldo a caja chica')).toBeNull();
   });
 });

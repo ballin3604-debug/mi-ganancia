@@ -6,6 +6,11 @@ import { withTimeout } from '../utils/withTimeout';
 
 export const CASH_DENOMINATIONS = [200, 100, 50, 20, 10, 5, 2, 1, 0.5];
 export const DEFAULT_MOBILE_OPENING_CASH = 0;
+export const FOOD_BAR_BUSINESS_ID = '8010be5d-fb51-4ff3-8d07-02374421e46c';
+
+export function isFoodBarArqueoEnabled(businessId) {
+  return businessId === FOOD_BAR_BUSINESS_ID;
+}
 
 const mobileCheckInLocks = new Map();
 
@@ -537,9 +542,28 @@ export async function createCashArqueo(businessId, userId, userName, data) {
   }
   const difference = roundMoney(countedCash - expectedCash);
   const notes = String(data.notes || '').trim();
-  if (Math.abs(difference) > 0.009 && notes.length < 3) {
+  const skipNotesValidation = Boolean(data.skipNotesValidation);
+  if (!skipNotesValidation && Math.abs(difference) > 0.009 && notes.length < 3) {
     throw new Error('Explica la diferencia de caja en las observaciones antes de guardar.');
   }
+
+  const salaryPayments = Array.isArray(data.salaryPayments)
+    ? data.salaryPayments
+      .map((item) => ({
+        id: item?.id || null,
+        name: String(item?.name || '').trim().slice(0, 80),
+        amount: roundMoney(item?.amount || 0),
+      }))
+      .filter((item) => item.name && item.amount > 0)
+    : [];
+  const salaryTotal = roundMoney(
+    data.salaryTotal !== undefined
+      ? data.salaryTotal
+      : salaryPayments.reduce((sum, item) => sum + item.amount, 0)
+  );
+  const pettyCashExpenses = roundMoney(data.pettyCashExpenses ?? 0);
+  const pettyCashAvailable = roundMoney(data.pettyCashAvailable ?? 0);
+  const pettyCashExcess = roundMoney(data.pettyCashExcess ?? 0);
 
   const closedAt = new Date().toISOString();
   const row = {
@@ -560,6 +584,11 @@ export async function createCashArqueo(businessId, userId, userName, data) {
     counted_cash: roundMoney(countedCash),
     difference,
     denominations: data.denominations || {},
+    salary_payments: salaryPayments,
+    salary_total: salaryTotal,
+    petty_cash_expenses: pettyCashExpenses,
+    petty_cash_available: pettyCashAvailable,
+    petty_cash_excess: pettyCashExcess,
     notes,
     shift_label: null,
     shift_start: null,

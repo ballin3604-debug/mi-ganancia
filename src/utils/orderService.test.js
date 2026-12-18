@@ -65,7 +65,9 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
       saleNumber: 12,
     });
     const texts = kitchenLines.map((l) => l.text || `${l.left || ''}${l.right || ''}`);
-    expect(texts.some((t) => /TOTAL:|Pago:|COCINA|Usuario:|Ana María|Ticket de cocina|Respaldo de caja/i.test(t))).toBe(false);
+    expect(texts.some((t) => /Pago:|COCINA|Usuario:|Ana María|Ticket de cocina|Respaldo de caja/i.test(t))).toBe(false);
+    expect(kitchenLines.some((l) => l.type === 'row' && l.left === '1 x ALITAS CRSPY' && l.right === 'Bs 37.00')).toBe(true);
+    expect(kitchenLines.some((l) => l.type === 'row' && l.left === 'TOTAL' && l.right === 'Bs 37.00')).toBe(true);
     expect(kitchenLines[0]).toMatchObject({ type: 'feed', lines: 1 });
     expect(kitchenLines[1]).toMatchObject({ type: 'text', text: 'MESA', align: 'center', bold: true, big: true });
     expect(kitchenLines[2]).toMatchObject({ type: 'text', text: 'PATIO BAR', align: 'center', bold: true, big: true });
@@ -158,7 +160,7 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
       mode: 'raw',
       paperWidth: 80,
     });
-    expect(jobs[1].lines.some((l) => l.text === '1 x ALITAS CRSPY' && l.big === true)).toBe(true);
+    expect(jobs[1].lines.some((l) => l.type === 'row' && l.left === '1 x ALITAS CRSPY' && l.right === 'Bs 60.00' && l.bold === true)).toBe(true);
   });
 
   it('en modo navegador para caja envía solo cocina al agente en RAW', () => {
@@ -277,5 +279,32 @@ describe('orderService y tickets Mesa / Zona / Para llevar', () => {
     });
     const customerTexts = customerLines.map((l) => l.text || `${l.left || ''}${l.right || ''}`);
     expect(customerTexts.some((t) => t.includes('Sin ensalada, sin arroz'))).toBe(false);
+  });
+
+  it('usa la impresora de caja para el segundo corte de cocina si kitchenPrinter está vacío', () => {
+    const jobs = buildSalePrintJobs({
+      business: { name: 'FOO BAR' },
+      settings: {},
+      sale: {
+        id: 'sale-2cuts',
+        total: 30,
+        clientName: 'Mesa · Sala Comedor — Luis',
+        paymentMethod: 'cash',
+        restaurantMode: true,
+        date: new Date('2026-12-16T14:00:00'),
+      },
+      items: [{ quantity: 1, productName: 'LOMITO', price: 30, subtotal: 30 }],
+      saleNumber: 88,
+      config: {
+        printCustomer: true,
+        printKitchen: true,
+        customerPrinter: 'POS-80',
+        kitchenPrinter: '',
+        paperWidth: 80,
+      },
+    });
+    expect(jobs).toHaveLength(2);
+    expect(jobs[0].printer).toBe('POS-80');
+    expect(jobs[1].printer).toBe('POS-80');
   });
 });

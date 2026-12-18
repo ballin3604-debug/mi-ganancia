@@ -92,12 +92,26 @@ function UsersIcon() {
     </svg>
   );
 }
+function VetIcon() {
+  return (
+    <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 3.75v5.25a5.25 5.25 0 0010.5 0V3.75M6.75 3.75h-3m12 0h-3M9.75 14.25v2.25a4.5 4.5 0 009 0v-3.75m0 0a2.25 2.25 0 100-4.5 2.25 2.25 0 000 4.5z" />
+    </svg>
+  );
+}
 
 const NAV_ITEMS = [
   {
     label: 'Inicio', Icon: HomeIcon, ownerOnly: false, key: 'dashboard', basePath: '/', section: 'Operación',
     children: [
       { to: '/', label: 'Resumen', key: 'dashboard-home' },
+    ],
+  },
+  {
+    label: 'Clínica', Icon: VetIcon, ownerOnly: false, vetOnly: true, key: 'vet', basePath: '/veterinaria', section: 'Operación',
+    children: [
+      { to: '/veterinaria/pacientes', label: 'Pacientes e Historial', key: 'vet-patients' },
+      { to: '/veterinaria/recordatorios', label: 'Agenda y Recordatorios', key: 'vet-reminders' },
     ],
   },
   {
@@ -159,6 +173,8 @@ const NAV_ITEMS = [
       { to: '/equipo', label: 'Cajeros y accesos', key: 'team-list' },
       { to: '/equipo/turnos', label: 'Turnos de cajeros', key: 'team-shifts' },
       { to: '/terminal', label: 'Modo Terminal (PC)', key: 'team-terminal' },
+      { to: '/equipo/arqueo', label: 'Arqueo de caja', key: 'team-cash-register' },
+      { to: '/equipo/arqueo/historial', label: 'Historial de cierres', key: 'team-cash-history' },
     ],
   },
   {
@@ -209,6 +225,7 @@ export default function Layout() {
   const businessLogo = settings?.logoData || '/logo-icon.png?v=2';
   const businessLogoAlt = business?.name ? `Logo de ${business.name}` : 'Logo Mi Ganancia';
   const isRestaurantMode = !!sectorConfig?.features?.dishes;
+  const isVetMode = !!sectorConfig?.features?.veterinary;
   const hasReceivables = !!sectorConfig?.features?.receivables;
   const hasCustomers = !!sectorConfig?.features?.customers;
   const { online, pendingCount, errorCount } = useSyncStatus();
@@ -316,8 +333,15 @@ export default function Layout() {
   if (!hasReceivables && location.pathname.startsWith('/cxc')) {
     return <Navigate to="/" replace />;
   }
+  if (!isVetMode && location.pathname.startsWith('/veterinaria')) {
+    return <Navigate to="/" replace />;
+  }
+  if (isVetMode && location.pathname.startsWith('/insumos')) {
+    return <Navigate to="/inventario" replace />;
+  }
 
   const visibleItems = NAV_ITEMS.filter((item) => !item.ownerOnly || !isCashier)
+    .filter((item) => !item.vetOnly || isVetMode)
     .filter((item) => !(isRestaurantMode && item.key === 'branches'))
     .filter((item) => !item.agencyOnly || hasReceivables)
     .filter((item) => item.key !== 'customers' || hasCustomers)
@@ -330,6 +354,7 @@ export default function Layout() {
             if (child.restaurantOnly && !isRestaurantMode) return false;
             if (child.restaurantOwnerOnly && isRestaurantMode && isCashier) return false;
             if (child.agencyOnly && !hasReceivables) return false;
+            if (isVetMode && child.key === 'inventory-supplies') return false;
             if (isRestaurantMode && (
               child.key === 'inventory-report'
               || child.key === 'reports-inventory'
@@ -550,7 +575,12 @@ export default function Layout() {
 
         <nav aria-label="Navegación principal" className="flex-1 px-2.5 py-3 space-y-0.5 overflow-y-auto overflow-x-hidden">
           {visibleItems.map((item, index) => {
-            const isOpen = !!item.children && !!expandedGroups[item.key];
+            const children = item.children
+              ? item.children.filter((child) => !child.ownerOnly || !isCashier)
+              : [];
+            const hasMultipleChildren = children.length > 1;
+            const directTarget = children.length === 1 ? children[0].to : item.basePath;
+            const isOpen = hasMultipleChildren && !!expandedGroups[item.key];
             const isGroupActive = isItemActive(item, location.pathname);
             const GroupIcon = item.Icon;
             const prevItem = visibleItems[index - 1];
@@ -560,7 +590,7 @@ export default function Layout() {
               return (
                 <Link
                   key={item.key}
-                  to={item.basePath}
+                  to={directTarget}
                   title={item.label}
                   aria-label={item.label}
                   data-tutorial={item.key}
@@ -584,47 +614,69 @@ export default function Layout() {
                     {item.section}
                   </p>
                 )}
-                <button
-                  type="button"
-                  onClick={() => toggleGroup(item.key)}
-                  data-tutorial={item.key}
-                  aria-expanded={isOpen}
-                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-semibold transition-colors ${
-                    isGroupActive ? 'text-[var(--mg-brand-text)] bg-[var(--mg-brand-bg)]' : 'text-[var(--mg-text-secondary)] hover:bg-[var(--mg-bg-elevated)]'
-                  }`}
-                >
-                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors shrink-0 ${
-                    isGroupActive ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]' : 'text-[var(--mg-text-muted)]'
-                  }`}>
-                    <span className="scale-[0.85] flex items-center justify-center">
-                      <GroupIcon />
-                    </span>
-                  </div>
-                  <span className="flex-1 text-left">{item.label}</span>
-                  <svg
-                    className={`w-3.5 h-3.5 shrink-0 text-[var(--mg-text-faint)] transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`}
-                    fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
+                {!hasMultipleChildren ? (
+                  <Link
+                    to={directTarget}
+                    data-tutorial={item.key}
+                    aria-current={isGroupActive ? 'page' : undefined}
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-semibold transition-colors ${
+                      isGroupActive ? 'text-[var(--mg-brand-text)] bg-[var(--mg-brand-bg)]' : 'text-[var(--mg-text-secondary)] hover:bg-[var(--mg-bg-elevated)]'
+                    }`}
                   >
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                  </svg>
-                </button>
-                {isOpen && (
-                  <div className="ml-[22px] mt-0.5 mb-1 space-y-0.5 border-l border-[var(--mg-border)] pl-3">
-                    {item.children.filter((child) => !child.ownerOnly || !isCashier).map((child) => {
-                      const childActive = isChildActive(location, child.to);
-                      return (
-                        <Link
-                          key={child.key}
-                          to={child.to}
-                          className={`block px-2.5 py-1.5 rounded-lg text-[12px] transition-colors ${
-                            childActive ? 'text-[var(--mg-brand-text)] bg-[var(--mg-brand-bg)] font-bold' : 'text-[var(--mg-text-muted)] font-semibold hover:bg-[var(--mg-bg-elevated)] hover:text-[var(--mg-text-secondary)]'
-                          }`}
-                        >
-                          {child.label}
-                        </Link>
-                      );
-                    })}
-                  </div>
+                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors shrink-0 ${
+                      isGroupActive ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]' : 'text-[var(--mg-text-muted)]'
+                    }`}>
+                      <span className="scale-[0.85] flex items-center justify-center">
+                        <GroupIcon />
+                      </span>
+                    </div>
+                    <span className="flex-1 text-left">{item.label}</span>
+                  </Link>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => toggleGroup(item.key)}
+                      data-tutorial={item.key}
+                      aria-expanded={isOpen}
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-semibold transition-colors ${
+                        isGroupActive ? 'text-[var(--mg-brand-text)] bg-[var(--mg-brand-bg)]' : 'text-[var(--mg-text-secondary)] hover:bg-[var(--mg-bg-elevated)]'
+                      }`}
+                    >
+                      <div className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors shrink-0 ${
+                        isGroupActive ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]' : 'text-[var(--mg-text-muted)]'
+                      }`}>
+                        <span className="scale-[0.85] flex items-center justify-center">
+                          <GroupIcon />
+                        </span>
+                      </div>
+                      <span className="flex-1 text-left">{item.label}</span>
+                      <svg
+                        className={`w-3.5 h-3.5 shrink-0 text-[var(--mg-text-faint)] transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`}
+                        fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                      </svg>
+                    </button>
+                    {isOpen && (
+                      <div className="ml-[22px] mt-0.5 mb-1 space-y-0.5 border-l border-[var(--mg-border)] pl-3">
+                        {children.map((child) => {
+                          const childActive = isChildActive(location, child.to);
+                          return (
+                            <Link
+                              key={child.key}
+                              to={child.to}
+                              className={`block px-2.5 py-1.5 rounded-lg text-[12px] transition-colors ${
+                                childActive ? 'text-[var(--mg-brand-text)] bg-[var(--mg-brand-bg)] font-bold' : 'text-[var(--mg-text-muted)] font-semibold hover:bg-[var(--mg-bg-elevated)] hover:text-[var(--mg-text-secondary)]'
+                              }`}
+                            >
+                              {child.label}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             );
@@ -690,8 +742,8 @@ export default function Layout() {
                 </p>
                 <p className="text-[11px] text-[var(--mg-text-muted)] truncate">
                   {role === 'cashier'
-                    ? (isRestaurantMode ? 'Cajero del restaurante' : 'Cajero de la tienda')
-                    : (isRestaurantMode ? 'Dueño del restaurante' : 'Dueño de la tienda')}
+                    ? (isRestaurantMode ? 'Cajero del restaurante' : isVetMode ? 'Personal de clínica' : 'Cajero de la tienda')
+                    : (isRestaurantMode ? 'Dueño del restaurante' : isVetMode ? 'Dueño de la clínica' : 'Dueño de la tienda')}
                 </p>
               </div>
             )}

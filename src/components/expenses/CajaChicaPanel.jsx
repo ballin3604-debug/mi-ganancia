@@ -1,16 +1,25 @@
 import { useState, useEffect, useMemo } from 'react';
+import {
+  Banknote,
+  Lock,
+  Plus,
+  Receipt,
+  Search,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { AppIcon } from '../icons';
-import MetricCard from '../ui/MetricCard';
-import SectionCard from '../ui/SectionCard';
 import { ConfirmModal } from '../settings/ConfirmModal';
 import NoticeModal from '../NoticeModal';
 import { formatBs } from '../../utils/currency';
 import { clampNumberInput, blockInvalidNumberKeys } from '../../utils/numberInput';
 import {
-  CAJA_CHICA_TYPES,
+  CAJA_CHICA_ABONO_TYPE,
   addCajaChica,
+  calculateCajaChicaBalance,
   deleteCajaChica,
+  isCajaChicaAbono,
+  isCajaChicaExpense,
   subscribeCajaChica,
 } from '../../services/cajaChica';
 
@@ -19,12 +28,18 @@ function toDate(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function formatDateTime(value) {
+function formatTime(value, includeDate = false) {
   const date = toDate(value);
   if (!date) return '—';
-  return date.toLocaleString('es-BO', {
-    day: '2-digit',
-    month: 'short',
+  if (includeDate) {
+    return date.toLocaleString('es-BO', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+  return date.toLocaleTimeString('es-BO', {
     hour: '2-digit',
     minute: '2-digit',
   });
@@ -36,37 +51,56 @@ function isSameLocalDay(date, ref) {
     && date.getDate() === ref.getDate();
 }
 
-const EMPTY_FORM = {
-  concept: '',
-  amount: '',
-  type: 'varios',
-  reference: '',
-};
-
 const PERIOD_FILTERS = [
   { id: 'today', label: 'Hoy' },
   { id: '7d', label: '7 días' },
   { id: 'all', label: 'Todo' },
 ];
 
-const TYPE_FILTERS = [
-  { id: 'all', label: 'Todos' },
-  { id: 'varios', label: 'Gasto vario' },
-  { id: 'proforma', label: 'Proforma' },
-];
+function KpiCard({ label, value, subtitle, Icon, iconClass }) {
+  return (
+    <div className="flex items-start justify-between gap-3 rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)]">
+      <div className="min-w-0">
+        <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
+          {label}
+        </p>
+        <p className="mt-2 truncate text-2xl font-black tracking-tight tabular-nums text-[var(--mg-text-primary)] sm:text-[26px]">
+          {value}
+        </p>
+        <p className="mt-1 truncate text-xs font-medium text-[var(--mg-text-muted)]">
+          {subtitle}
+        </p>
+      </div>
+      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${iconClass}`}>
+        <Icon className="h-5 w-5" />
+      </span>
+    </div>
+  );
+}
 
 export default function CajaChicaPanel() {
-  const { businessId, sellerName, user } = useAuth();
+  const { businessId, role, sellerName, user } = useAuth();
+  const isOwner = role !== 'cashier';
+
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [saving, setSaving] = useState(false);
+
+  const [expenseConcept, setExpenseConcept] = useState('');
+  const [expenseAmount, setExpenseAmount] = useState('');
+  const [savingExpense, setSavingExpense] = useState(false);
+
+  const [abonoAmount, setAbonoAmount] = useState('');
+  const [savingAbono, setSavingAbono] = useState(false);
+
   const [deleting, setDeleting] = useState(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
   const [notice, setNotice] = useState(null);
+
   const [search, setSearch] = useState('');
   const [periodFilter, setPeriodFilter] = useState('today');
-  const [typeFilter, setTypeFilter] = useState('all');
+  const [showAbonosList, setShowAbonosList] = useState(false);
+
+  const effectivePeriod = isOwner ? periodFilter : 'today';
 
   useEffect(() => {
     if (!businessId) return undefined;
@@ -78,51 +112,53 @@ export default function CajaChicaPanel() {
   }, [businessId]);
 
   const periodItems = useMemo(() => {
-    if (periodFilter === 'all') return items;
+    if (effectivePeriod === 'all') return items;
     const now = new Date();
     const cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime();
     return items.filter((item) => {
       const date = toDate(item.createdAt || item.created_at);
       if (!date) return false;
-      if (periodFilter === 'today') return isSameLocalDay(date, now);
+      if (effectivePeriod === 'today') return isSameLocalDay(date, now);
       return date.getTime() >= cutoff;
     });
-  }, [items, periodFilter]);
+  }, [items, effectivePeriod]);
 
-  const filtered = useMemo(() => {
+  const liveBalance = useMemo(() => calculateCajaChicaBalance(items), [items]);
+
+  const periodAbonos = useMemo(
+    () => periodItems.filter(isCajaChicaAbono),
+    [periodItems],
+  );
+  const totalAbonos = useMemo(
+    () => periodAbonos.reduce((sum, item) => sum + Number(item.amount || 0), 0),
+    [periodAbonos],
+  );
+
+  const periodExpenses = useMemo(
+    () => periodItems.filter(isCajaChicaExpense),
+    [periodItems],
+  );
+  const totalExpenses = useMemo(
+    () => periodExpenses.reduce((sum, item) => sum + Number(item.amount || 0), 0),
+    [periodExpenses],
+  );
+
+  const filteredExpenses = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return periodItems.filter((item) => {
-      if (typeFilter !== 'all' && item.type !== typeFilter) return false;
-      if (!q) return true;
-      return (
-        String(item.concept || '').toLowerCase().includes(q)
-        || String(item.reference || '').toLowerCase().includes(q)
-        || (item.type === 'proforma' ? 'proforma compra' : 'varios gasto').includes(q)
-      );
-    });
-  }, [periodItems, typeFilter, search]);
+    if (!q) return periodExpenses;
+    return periodExpenses.filter((item) => (
+      String(item.concept || '').toLowerCase().includes(q)
+      || String(item.createdBy || '').toLowerCase().includes(q)
+      || String(item.reference || '').toLowerCase().includes(q)
+    ));
+  }, [periodExpenses, search]);
 
-  const total = useMemo(
-    () => periodItems.reduce((sum, item) => sum + Number(item.amount || 0), 0),
-    [periodItems],
-  );
-  const proformaItems = useMemo(
-    () => periodItems.filter((i) => i.type === 'proforma'),
-    [periodItems],
-  );
-  const totalProforma = useMemo(
-    () => proformaItems.reduce((sum, i) => sum + Number(i.amount || 0), 0),
-    [proformaItems],
-  );
-  const variosCount = periodItems.length - proformaItems.length;
-  const totalVarios = total - totalProforma;
-
-  async function handleSubmit(event) {
+  async function handleExpenseSubmit(event) {
     event.preventDefault();
-    const concept = String(form.concept || '').trim();
-    const amount = Number(form.amount || 0);
+    const concept = String(expenseConcept || '').trim();
+    const amount = Number(expenseAmount || 0);
     if (!concept) {
-      setNotice({ tone: 'danger', icon: 'alerta', title: 'Falta el concepto', message: 'Escribe el concepto.' });
+      setNotice({ tone: 'danger', icon: 'alerta', title: 'Falta el concepto', message: 'Escribe el concepto del gasto.' });
       return;
     }
     if (!(amount > 0)) {
@@ -130,257 +166,371 @@ export default function CajaChicaPanel() {
       return;
     }
 
-    setSaving(true);
+    setSavingExpense(true);
     try {
       await addCajaChica(businessId, {
         concept,
         amount,
-        type: form.type,
-        reference: form.reference,
-        createdBy: sellerName || user?.displayName || user?.email || '',
+        type: 'varios',
+        createdBy: sellerName || user?.displayName || user?.email || (isOwner ? 'Dueño' : 'Cajero'),
       });
-      setForm((prev) => ({ ...EMPTY_FORM, type: prev.type }));
+      setExpenseConcept('');
+      setExpenseAmount('');
     } catch (err) {
       console.error(err);
-      setNotice({ tone: 'danger', icon: 'alerta', title: 'Error', message: err.message || 'No se pudo guardar.' });
+      setNotice({ tone: 'danger', icon: 'alerta', title: 'Error', message: err.message || 'No se pudo registrar el gasto.' });
     } finally {
-      setSaving(false);
+      setSavingExpense(false);
+    }
+  }
+
+  async function handleAbonoSubmit(event) {
+    event.preventDefault();
+    if (!isOwner) return;
+    const amount = Number(abonoAmount || 0);
+    if (!(amount > 0)) {
+      setNotice({ tone: 'danger', icon: 'alerta', title: 'Monto inválido', message: 'Ingresa el monto a abonar.' });
+      return;
+    }
+
+    setSavingAbono(true);
+    try {
+      await addCajaChica(businessId, {
+        concept: 'Abono a caja chica',
+        amount,
+        type: CAJA_CHICA_ABONO_TYPE,
+        createdBy: sellerName || user?.displayName || user?.email || 'Dueño',
+      });
+      setAbonoAmount('');
+    } catch (err) {
+      console.error(err);
+      setNotice({ tone: 'danger', icon: 'alerta', title: 'Error', message: err.message || 'No se pudo registrar el abono.' });
+    } finally {
+      setSavingAbono(false);
     }
   }
 
   async function handleDelete() {
-    if (!deleting) return;
+    if (!deleting || !isOwner) return;
     setDeletingBusy(true);
     try {
       await deleteCajaChica(deleting.id);
       setDeleting(null);
     } catch (err) {
       console.error(err);
-      setNotice({ tone: 'danger', icon: 'alerta', title: 'Error', message: err.message || 'No se pudo eliminar.' });
+      setNotice({ tone: 'danger', icon: 'alerta', title: 'Error', message: err.message || 'No se pudo eliminar el movimiento.' });
     } finally {
       setDeletingBusy(false);
     }
   }
 
+  const periodSuffix = effectivePeriod === 'today' ? 'hoy' : effectivePeriod === '7d' ? 'en 7 días' : 'registrados';
+  const abonoLabel = effectivePeriod === 'today' ? 'Abonado hoy' : effectivePeriod === '7d' ? 'Abonado (7d)' : 'Total abonado';
+
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <MetricCard
-          label="Total caja chica"
-          value={formatBs(total)}
-          hint={`${periodItems.length} ${periodItems.length === 1 ? 'registro' : 'registros'}`}
-          icon="cash"
-          tone="action"
+      {/* 3 tarjetas superiores de métricas */}
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+        <KpiCard
+          label="Saldo disponible"
+          value={formatBs(liveBalance.balance)}
+          subtitle="Fondo actual en caja chica"
+          Icon={Banknote}
+          iconClass="bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]"
         />
-        <MetricCard
-          label="Compras proforma"
-          value={formatBs(totalProforma)}
-          hint={`${proformaItems.length} ${proformaItems.length === 1 ? 'registro' : 'registros'}`}
-          icon="paquete"
-          tone="brand"
-        />
-        <MetricCard
-          label="Gastos varios"
-          value={formatBs(totalVarios)}
-          hint={`${variosCount} ${variosCount === 1 ? 'registro' : 'registros'}`}
-          icon="gastos"
-          tone="warning"
+
+        {isOwner ? (
+          <KpiCard
+            label={abonoLabel}
+            value={formatBs(totalAbonos)}
+            subtitle={`${periodAbonos.length} ${periodAbonos.length === 1 ? 'abono al cajero' : 'abonos al cajero'}`}
+            Icon={Plus}
+            iconClass="bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]"
+          />
+        ) : (
+          <KpiCard
+            label="Fondo asignado hoy"
+            value={formatBs(totalAbonos)}
+            subtitle="Dejado por el dueño"
+            Icon={ShieldCheck}
+            iconClass="bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)] border border-[var(--mg-border)]"
+          />
+        )}
+
+        <KpiCard
+          label={isOwner ? 'Total gastos' : 'Gastado hoy'}
+          value={formatBs(totalExpenses)}
+          subtitle={
+            isOwner
+              ? `${periodExpenses.length} ${periodExpenses.length === 1 ? 'gasto' : 'gastos'} ${periodSuffix}`
+              : `${periodExpenses.length} ${periodExpenses.length === 1 ? 'compra' : 'compras'} hoy`
+          }
+          Icon={Receipt}
+          iconClass="bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]"
         />
       </div>
 
-      <SectionCard title="Nuevo gasto" bodyClassName="p-4">
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {CAJA_CHICA_TYPES.map((type) => {
-              const active = form.type === type.value;
-              return (
-                <button
-                  key={type.value}
-                  type="button"
-                  onClick={() => setForm((prev) => ({ ...prev, type: type.value }))}
-                  className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-black transition-colors ${
-                    active
-                      ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]'
-                      : 'border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)] hover:text-[var(--mg-text-primary)]'
-                  }`}
-                >
-                  <AppIcon name={type.value === 'proforma' ? 'paquete' : 'gastos'} size={14} />
-                  {type.label}
-                </button>
-              );
-            })}
-          </div>
+      {/* Área principal de 2 columnas */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[340px_1fr] xl:grid-cols-[360px_1fr]">
+        {/* Columna izquierda: formularios */}
+        <div className="space-y-4">
+          <section className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)]">
+            <h2 className="text-base font-black tracking-tight text-[var(--mg-text-primary)]">
+              {isOwner ? 'Registrar gasto' : 'Registrar gasto de hoy'}
+            </h2>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
-            <div className="sm:col-span-2 lg:col-span-5">
-              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">Concepto *</label>
-              <input
-                type="text"
-                value={form.concept}
-                onChange={(e) => setForm((prev) => ({ ...prev, concept: e.target.value }))}
-                className="mg-input text-sm font-semibold"
-                placeholder="Pasaje, hielo, bolsa, compra..."
-                maxLength={120}
-                required
-              />
-            </div>
+            <form onSubmit={handleExpenseSubmit} className="mt-4 space-y-3.5">
+              <div>
+                <label className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
+                  Concepto *
+                </label>
+                <input
+                  type="text"
+                  value={expenseConcept}
+                  onChange={(e) => setExpenseConcept(e.target.value)}
+                  className="mg-input text-sm font-medium"
+                  placeholder="Pasaje, hielo, bolsa, compra..."
+                  maxLength={120}
+                  required
+                />
+              </div>
 
-            <div className="lg:col-span-2">
-              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">Monto (Bs) *</label>
-              <input
-                type="number"
-                inputMode="decimal"
-                min="0"
-                max="999999"
-                step="any"
-                value={form.amount}
-                onChange={(e) => setForm((prev) => ({ ...prev, amount: clampNumberInput(e.target.value, { min: 0, max: 999999 }) }))}
-                onKeyDown={blockInvalidNumberKeys}
-                className="mg-input text-sm font-black tabular-nums"
-                placeholder="0.00"
-                required
-              />
-            </div>
+              <div>
+                <label className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
+                  Monto (Bs) *
+                </label>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  max="999999"
+                  step="any"
+                  value={expenseAmount}
+                  onChange={(e) => setExpenseAmount(clampNumberInput(e.target.value, { min: 0, max: 999999 }))}
+                  onKeyDown={blockInvalidNumberKeys}
+                  className="mg-input text-sm font-bold tabular-nums"
+                  placeholder="0.00"
+                  required
+                />
+              </div>
 
-            <div className="lg:col-span-3">
-              <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[var(--mg-text-muted)]">N° Recibo / Proforma</label>
-              <input
-                type="text"
-                value={form.reference}
-                onChange={(e) => setForm((prev) => ({ ...prev, reference: e.target.value }))}
-                className="mg-input text-sm font-semibold"
-                placeholder="Opcional"
-                maxLength={60}
-              />
-            </div>
-
-            <div className="flex items-end sm:col-span-2 lg:col-span-2">
               <button
                 type="submit"
-                disabled={saving}
-                className="mg-btn-primary flex min-h-[42px] w-full items-center justify-center gap-1.5 text-xs disabled:opacity-60"
+                disabled={savingExpense}
+                className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--mg-accent)] px-4 text-xs font-black text-white shadow-[var(--mg-shadow-sm)] transition-all hover:bg-[var(--mg-accent-hover)] active:scale-[0.99] disabled:opacity-60"
               >
-                <AppIcon name="agregar" size={15} color="#fff" />
-                {saving ? 'Guardando...' : 'Registrar'}
+                <Plus className="h-4 w-4" />
+                {savingExpense ? 'Guardando...' : 'Registrar gasto'}
               </button>
-            </div>
-          </div>
-        </form>
-      </SectionCard>
+            </form>
 
-      <SectionCard
-        title={`Movimientos (${filtered.length})`}
-        action={(
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <div className="inline-flex rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-0.5">
-              {PERIOD_FILTERS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setPeriodFilter(opt.id)}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-black transition-colors ${
-                    periodFilter === opt.id
-                      ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]'
-                      : 'text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-            <div className="inline-flex rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-0.5">
-              {TYPE_FILTERS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setTypeFilter(opt.id)}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-black transition-colors ${
-                    typeFilter === opt.id
-                      ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]'
-                      : 'text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-            <div className="relative w-full sm:w-48">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--mg-text-muted)]">
-                <AppIcon name="search" size={14} />
-              </span>
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar..."
-                className="mg-input min-h-[34px] pl-8 text-xs"
-              />
-            </div>
-          </div>
-        )}
-        bodyClassName="divide-y divide-[var(--mg-separator)]"
-      >
-        {loading ? (
-          <div className="flex h-32 items-center justify-center">
-            <div className="h-7 w-7 animate-spin rounded-full border-4 border-[var(--mg-brand-border)] border-t-transparent" />
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]">
-              <AppIcon name="cash" size={20} />
-            </span>
-            <p className="text-sm font-black text-[var(--mg-text-primary)]">Sin movimientos</p>
-          </div>
-        ) : (
-          filtered.map((item) => {
-            const isProforma = item.type === 'proforma';
-            return (
-              <div key={item.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
-                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
-                  isProforma
-                    ? 'border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]'
-                    : 'border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]'
-                }`}>
-                  <AppIcon name={isProforma ? 'paquete' : 'gastos'} size={17} />
-                </span>
+            {!isOwner && (
+              <div className="mt-4 flex items-center gap-2 border-t border-[var(--mg-separator)] pt-3.5 text-[11px] font-medium text-[var(--mg-text-muted)]">
+                <Lock className="h-3.5 w-3.5 shrink-0" />
+                <span>Solo el dueño puede abonar saldo a caja chica</span>
+              </div>
+            )}
+          </section>
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate text-xs font-extrabold text-[var(--mg-text-primary)] sm:text-sm">{item.concept}</p>
-                    <span className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider ${
-                      isProforma
-                        ? 'border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] text-[var(--mg-brand-text)]'
-                        : 'border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] text-[var(--mg-gold-text)]'
-                    }`}>
-                      {isProforma ? 'Proforma' : 'Vario'}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] font-medium text-[var(--mg-text-muted)]">
-                    <span>{formatDateTime(item.createdAt || item.created_at)}</span>
-                    {item.reference ? <><span>·</span><span className="truncate">{item.reference}</span></> : null}
-                    {item.createdBy ? <><span>·</span><span className="truncate">{item.createdBy}</span></> : null}
-                  </p>
-                </div>
+          {isOwner && (
+            <section className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-5 shadow-[var(--mg-shadow-sm)]">
+              <h2 className="text-base font-black tracking-tight text-[var(--mg-text-primary)]">
+                Abonar a caja chica
+              </h2>
+              <p className="mt-0.5 text-xs font-medium text-[var(--mg-text-muted)]">
+                Monto dejado al cajero
+              </p>
 
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <p className="mr-1 text-sm font-black tabular-nums text-[var(--mg-danger)] sm:text-base">
-                    − {formatBs(item.amount)}
-                  </p>
+              <form onSubmit={handleAbonoSubmit} className="mt-4">
+                <label className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
+                  Monto (Bs)
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    max="999999"
+                    step="any"
+                    value={abonoAmount}
+                    onChange={(e) => setAbonoAmount(clampNumberInput(e.target.value, { min: 0, max: 999999 }))}
+                    onKeyDown={blockInvalidNumberKeys}
+                    className="mg-input min-w-0 flex-1 text-sm font-bold tabular-nums"
+                    placeholder="0.00"
+                    required
+                  />
                   <button
-                    type="button"
-                    onClick={() => setDeleting(item)}
-                    aria-label={`Eliminar ${item.concept}`}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--mg-danger-border)] bg-[var(--mg-danger-bg)] text-[var(--mg-danger)] transition-all hover:brightness-95 active:scale-95"
-                    title="Eliminar"
+                    type="submit"
+                    disabled={savingAbono}
+                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--mg-brand)] px-4 text-xs font-black text-[var(--mg-brand-contrast)] shadow-[var(--mg-shadow-sm)] transition-all hover:bg-[var(--mg-brand-hover)] active:scale-[0.99] disabled:opacity-60"
                   >
-                    <AppIcon name="eliminar" size={13} />
+                    <Plus className="h-4 w-4" />
+                    {savingAbono ? '...' : 'Abonar'}
                   </button>
                 </div>
+              </form>
+            </section>
+          )}
+        </div>
+
+        {/* Columna derecha: listado de gastos */}
+        <section className="flex min-h-[380px] flex-col overflow-hidden rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] shadow-[var(--mg-shadow-sm)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--mg-separator)] px-5 py-4">
+            <h2 className="text-base font-black tracking-tight text-[var(--mg-text-primary)]">
+              {isOwner
+                ? `Control de gastos (${filteredExpenses.length})`
+                : `Compras de hoy (${filteredExpenses.length})`}
+            </h2>
+
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              {isOwner && (
+                <div className="inline-flex rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-0.5">
+                  {PERIOD_FILTERS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setPeriodFilter(opt.id)}
+                      className={`rounded-lg px-2.5 py-1.5 text-[11px] font-black transition-colors ${
+                        periodFilter === opt.id
+                          ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]'
+                          : 'text-[var(--mg-text-muted)] hover:text-[var(--mg-text-primary)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="relative flex-1 sm:w-48 sm:flex-none">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--mg-text-muted)]" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Buscar..."
+                  className="mg-input min-h-[36px] py-1.5 pl-8 pr-3 text-xs"
+                />
               </div>
-            );
-          })
-        )}
-      </SectionCard>
+            </div>
+          </div>
+
+          <div className="flex-1 divide-y divide-[var(--mg-separator)]">
+            {loading ? (
+              <div className="flex h-48 items-center justify-center">
+                <div className="h-7 w-7 animate-spin rounded-full border-4 border-[var(--mg-brand-border)] border-t-transparent" />
+              </div>
+            ) : filteredExpenses.length === 0 ? (
+              <div className="flex h-48 flex-col items-center justify-center gap-1.5 px-4 text-center">
+                <p className="text-sm font-bold text-[var(--mg-text-primary)]">
+                  {isOwner ? 'Sin gastos en este período' : 'Sin compras registradas hoy'}
+                </p>
+                <p className="text-xs font-medium text-[var(--mg-text-muted)]">
+                  Los gastos registrados en caja chica aparecerán aquí.
+                </p>
+              </div>
+            ) : (
+              filteredExpenses.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-[var(--mg-bg-elevated)]/50"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-bold text-[var(--mg-text-primary)]">
+                      {item.concept}
+                    </p>
+                    <p className="mt-0.5 text-xs font-medium text-[var(--mg-text-muted)]">
+                      <span>{formatTime(item.createdAt || item.created_at, effectivePeriod !== 'today')}</span>
+                      {isOwner && item.createdBy ? <span> · {item.createdBy}</span> : null}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-3">
+                    <p className="text-sm font-black tabular-nums text-[var(--mg-danger)]">
+                      − {formatBs(item.amount)}
+                    </p>
+                    {isOwner && (
+                      <button
+                        type="button"
+                        onClick={() => setDeleting(item)}
+                        aria-label={`Eliminar ${item.concept}`}
+                        title="Eliminar"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--mg-text-muted)] transition-colors hover:bg-[var(--mg-danger-bg)] hover:text-[var(--mg-danger)]"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Lista opcional de abonos para control/eliminación del dueño */}
+          {isOwner && showAbonosList && periodAbonos.length > 0 && (
+            <div className="border-t border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)]/60 px-5 py-3">
+              <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--mg-text-muted)]">
+                Abonos registrados ({periodAbonos.length})
+              </p>
+              <div className="space-y-1.5">
+                {periodAbonos.map((abono) => (
+                  <div
+                    key={abono.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-bold text-[var(--mg-text-primary)]">{abono.concept}</span>
+                      <span className="ml-2 text-[11px] text-[var(--mg-text-muted)]">
+                        {formatTime(abono.createdAt || abono.created_at, effectivePeriod !== 'today')}
+                      </span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="font-black tabular-nums text-[var(--mg-success-text)]">
+                        + {formatBs(abono.amount)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setDeleting(abono)}
+                        aria-label={`Eliminar abono ${formatBs(abono.amount)}`}
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--mg-text-muted)] hover:bg-[var(--mg-danger-bg)] hover:text-[var(--mg-danger)]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Pie de resumen */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)]/45 px-5 py-3 text-xs">
+            <div className="flex items-center gap-2 text-[var(--mg-text-muted)]">
+              <span>
+                {isOwner ? 'Abono inicial:' : 'Fondo asignado hoy:'}{' '}
+                <strong className="font-black tabular-nums text-[var(--mg-text-primary)]">
+                  {formatBs(totalAbonos)}
+                </strong>
+              </span>
+              {isOwner && periodAbonos.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAbonosList((prev) => !prev)}
+                  className="font-bold text-[var(--mg-brand-text)] hover:underline"
+                >
+                  {showAbonosList ? 'Ocultar abonos' : `Ver abonos (${periodAbonos.length})`}
+                </button>
+              )}
+            </div>
+            <span className="text-[var(--mg-text-muted)]">
+              {isOwner ? 'Total gastado:' : 'Total gastado hoy:'}{' '}
+              <strong className="font-black tabular-nums text-[var(--mg-text-primary)]">
+                {formatBs(totalExpenses)}
+              </strong>
+            </span>
+          </div>
+        </section>
+      </div>
 
       <ConfirmModal
         isOpen={!!deleting}

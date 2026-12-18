@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AppIcon } from './icons';
+import FoodBarArqueoView from './FoodBarArqueoView';
+import { isFoodBarArqueoEnabled } from '../services/payrollStaff';
 import {
   CASH_DENOMINATIONS,
   calculateCashMovements,
@@ -26,6 +28,7 @@ function formatDate(value) {
 export default function CashArqueoModal({
   open,
   onClose,
+  inline = false,
   businessId,
   userId,
   userName,
@@ -37,9 +40,11 @@ export default function CashArqueoModal({
   cashierName = '',
   sales,
   expenses,
+  cajaChica = null,
   periodStart,
   onSaved,
 }) {
+  const isFoodBarMode = isFoodBarArqueoEnabled(businessId);
   const [detailDenominations, setDetailDenominations] = useState(true);
   const [counts, setCounts] = useState({});
   const [countedInput, setCountedInput] = useState('');
@@ -48,19 +53,19 @@ export default function CashArqueoModal({
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!open) return;
+    if (!open && !inline) return;
     setDetailDenominations(true);
     setCounts({});
     setCountedInput('');
     setNotes('');
     setError('');
     setSaving(false);
-  }, [open]);
+  }, [open, inline, cashSessionId]);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open || inline) return undefined;
     const onKeyDown = (event) => {
-      if (event.key === 'Escape' && !saving) onClose();
+      if (event.key === 'Escape' && !saving) onClose?.();
     };
     window.addEventListener('keydown', onKeyDown);
     const previousOverflow = document.body.style.overflow;
@@ -69,7 +74,7 @@ export default function CashArqueoModal({
       window.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, [open, saving, onClose]);
+  }, [open, inline, saving, onClose]);
 
   const denominationTotal = useMemo(() => roundMoney(
     CASH_DENOMINATIONS.reduce((sum, denomination) => (
@@ -100,6 +105,67 @@ export default function CashArqueoModal({
   const difference = roundMoney(countedCash - movements.expectedCash);
   const hasDifference = Math.abs(difference) > 0.009;
 
+  async function handleCloseWithoutArqueo() {
+    if (saving) return;
+    setError('');
+    if (!cashSessionId) {
+      setError('No hay ventas registradas en este turno. Para que un arqueo sea válido debe haber al menos una venta.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const closedResult = await closeCashSessionWithoutArqueo(businessId, userId, userName, cashSessionId);
+      onSaved(closedResult);
+      onClose?.();
+    } catch (closeError) {
+      setError(closeError?.message || 'No se pudo cerrar la caja.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleFoodBarSubmit(payload) {
+    if (saving) return;
+    setError('');
+    if (!Number.isFinite(payload.countedCash) || payload.countedCash < 0) {
+      setError('El efectivo contado no es válido.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const arqueo = await createCashArqueo(businessId, userId, userName, {
+        branchId: branch.id,
+        cashSessionId,
+        cashierId,
+        localCashierId,
+        cashierName,
+        periodStart,
+        openingCash: 0,
+        cashSales: movements.cashSales,
+        qrSales: movements.qrSales,
+        cashExpenses: payload.pettyCashExcess,
+        expectedCash: payload.expectedCash,
+        countedCash: payload.countedCash,
+        salesCount,
+        difference: payload.difference,
+        denominations: {},
+        salaryPayments: payload.salaryPayments,
+        salaryTotal: payload.salaryTotal,
+        pettyCashExpenses: payload.pettyCashExpenses,
+        pettyCashAvailable: payload.pettyCashAvailable,
+        pettyCashExcess: payload.pettyCashExcess,
+        notes: '',
+        skipNotesValidation: true,
+      });
+      onSaved(arqueo);
+      onClose?.();
+    } catch (saveError) {
+      setError(saveError?.message || 'No se pudo guardar el arqueo.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     if (saving) return;
@@ -113,7 +179,7 @@ export default function CashArqueoModal({
       try {
         const closedResult = await closeCashSessionWithoutArqueo(businessId, userId, userName, cashSessionId);
         onSaved(closedResult);
-        onClose();
+        onClose?.();
       } catch (closeError) {
         setError(closeError?.message || 'No se pudo cerrar la caja.');
       } finally {
@@ -156,7 +222,7 @@ export default function CashArqueoModal({
         notes: notes.trim(),
       });
       onSaved(arqueo);
-      onClose();
+      onClose?.();
     } catch (saveError) {
       setError(saveError?.message || 'No se pudo guardar el arqueo.');
     } finally {
@@ -164,16 +230,45 @@ export default function CashArqueoModal({
     }
   }
 
-  if (!open) return null;
+  if (!open && !inline) return null;
 
-  return (
-    <div
-      className="fixed inset-0 z-[120] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
-      onClick={saving ? undefined : onClose}
-    >
+  if (isFoodBarMode) {
+    const foodBarNode = (
+      <FoodBarArqueoView
+        inline={inline}
+        onClose={onClose}
+        businessId={businessId}
+        branch={branch}
+        cashierName={cashierName}
+        periodStart={periodStart}
+        cashSessionId={cashSessionId}
+        hasSalesInTurn={hasSalesInTurn}
+        movements={movements}
+        cajaChicaProp={cajaChica}
+        saving={saving}
+        error={error}
+        onSubmitFoodBar={handleFoodBarSubmit}
+        onCloseWithoutArqueo={handleCloseWithoutArqueo}
+      />
+    );
+    if (inline) return foodBarNode;
+    return (
+      <div
+        className="fixed inset-0 z-[120] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+        onClick={saving ? undefined : onClose}
+      >
+        {foodBarNode}
+      </div>
+    );
+  }
+
+  const formContent = (
       <form
         onSubmit={handleSubmit}
-        className="flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-[28px] border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] shadow-2xl sm:rounded-[28px]"
+        className={inline
+          ? 'flex w-full flex-col overflow-hidden rounded-3xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] shadow-[var(--mg-shadow-sm)]'
+          : 'flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-[28px] border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] shadow-2xl sm:rounded-[28px]'
+        }
         onClick={(event) => event.stopPropagation()}
       >
         <header className="relative shrink-0 overflow-hidden border-b border-[var(--mg-separator)] bg-[var(--mg-bg-surface)] px-4 py-4 sm:px-6">
@@ -191,19 +286,21 @@ export default function CashArqueoModal({
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={saving}
-              aria-label="Cerrar arqueo"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--mg-text-muted)] transition-colors hover:bg-[var(--mg-bg-elevated)] hover:text-[var(--mg-text-primary)] disabled:opacity-40"
-            >
-              <AppIcon name="cerrar" size={16} />
-            </button>
+            {!inline ? (
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={saving}
+                aria-label="Cerrar arqueo"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--mg-text-muted)] transition-colors hover:bg-[var(--mg-bg-elevated)] hover:text-[var(--mg-text-primary)] disabled:opacity-40"
+              >
+                <AppIcon name="cerrar" size={16} />
+              </button>
+            ) : null}
           </div>
         </header>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+        <div className={`space-y-4 p-4 sm:p-6 ${inline ? '' : 'min-h-0 flex-1 overflow-y-auto'}`}>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
             <div className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-2.5 sm:p-3.5">
               <p className="text-[8px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-muted)] sm:text-[10px]">Efectivo esperado</p>
@@ -235,17 +332,19 @@ export default function CashArqueoModal({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] p-3.5">
-            <p className="text-[10px] font-black uppercase tracking-wider text-[var(--mg-brand-text)]">Cómo se calcula</p>
-            <p className="mt-1 text-[11px] font-semibold leading-relaxed text-[var(--mg-text-secondary)]">
-              Efectivo esperado = ventas en efectivo del turno. Los pagos QR se controlan aparte en QR esperado; los egresos no se restan aquí.
-            </p>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-bold text-[var(--mg-text-primary)] tabular-nums">
-              <span>Efectivo vendido: {formatBs(movements.cashSales)}</span>
-              <span>QR esperado: {formatBs(movements.qrSales)}</span>
-              <span>Total ventas: {formatBs(totalSales)}</span>
+          {!inline ? (
+            <div className="rounded-2xl border border-[var(--mg-brand-border)] bg-[var(--mg-brand-bg)] p-3.5">
+              <p className="text-[10px] font-black uppercase tracking-wider text-[var(--mg-brand-text)]">Cómo se calcula</p>
+              <p className="mt-1 text-[11px] font-semibold leading-relaxed text-[var(--mg-text-secondary)]">
+                Efectivo esperado = ventas en efectivo del turno. Los pagos QR se controlan aparte en QR esperado; los egresos no se restan aquí.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-bold text-[var(--mg-text-primary)] tabular-nums">
+                <span>Efectivo vendido: {formatBs(movements.cashSales)}</span>
+                <span>QR esperado: {formatBs(movements.qrSales)}</span>
+                <span>Total ventas: {formatBs(totalSales)}</span>
+              </div>
             </div>
-          </div>
+          ) : null}
 
           {!hasSalesInTurn ? (
             <div className="rounded-2xl border border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] p-4">
@@ -352,14 +451,16 @@ export default function CashArqueoModal({
         </div>
 
         <footer className="flex shrink-0 gap-2 border-t border-[var(--mg-separator)] bg-[var(--mg-bg-surface)] p-3.5 sm:justify-end sm:p-4">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving}
-            className="min-h-[44px] flex-1 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-4 text-xs font-black text-[var(--mg-text-secondary)] transition-colors hover:border-[var(--mg-border-hover)] active:scale-95 disabled:opacity-50 sm:flex-none"
-          >
-            Seguir operando
-          </button>
+          {!inline ? (
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="min-h-[44px] flex-1 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-4 text-xs font-black text-[var(--mg-text-secondary)] transition-colors hover:border-[var(--mg-border-hover)] active:scale-95 disabled:opacity-50 sm:flex-none"
+            >
+              Seguir operando
+            </button>
+          ) : null}
           <button
             type="submit"
             disabled={saving || (!hasSalesInTurn && !cashSessionId)}
@@ -374,6 +475,16 @@ export default function CashArqueoModal({
           </button>
         </footer>
       </form>
+  );
+
+  if (inline) return formContent;
+
+  return (
+    <div
+      className="fixed inset-0 z-[120] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      onClick={saving ? undefined : onClose}
+    >
+      {formContent}
     </div>
   );
 }

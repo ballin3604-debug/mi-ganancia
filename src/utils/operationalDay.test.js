@@ -59,4 +59,23 @@ describe('operationalDay', () => {
     });
     expect(extra).toEqual(['2026-12-15']);
   });
+
+  it('no deja que una caja olvidada abierta por más de 24h absorba ventas de días posteriores', () => {
+    const staleOpenSession = [
+      {
+        id: 'sess-forgotten',
+        branch_id: branchId,
+        status: 'open',
+        opened_at: '2026-12-01T14:00:00.000Z',
+      },
+    ];
+    const saleToday = new Date('2026-12-16T18:00:00.000Z');
+    expect(getOperationalDateForTimestamp({
+      timestamp: saleToday,
+      branchId,
+      cashSessions: staleOpenSession,
+      mainBranchId: branchId,
+      now: new Date('2026-12-16T19:00:00.000Z'),
+    })).toBe('2026-12-16');
+  });
 });

@@ -12,6 +12,21 @@ import {
 
 const inputCls = 'w-full rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] px-3 py-2.5 text-sm font-semibold text-[var(--mg-text-primary)] outline-none transition-colors focus:border-[var(--mg-brand)]';
 
+const VIRTUAL_PRINTER_RE = /microsoft print to pdf|onenote|xps document|fax|send to onenote|pdfcreator|adobe pdf/i;
+const THERMAL_PRINTER_RE = /pos|80|58|xp-|xprinter|thermal|receipt|epson|tm-|bixolon|star|3nstar|citizen|gp-|bematech|ticket/i;
+
+function pickBestPrinter(printers = []) {
+  if (!Array.isArray(printers) || printers.length === 0) return null;
+  const physical = printers.filter((p) => p?.name && !VIRTUAL_PRINTER_RE.test(p.name));
+  const pool = physical.length > 0 ? physical : printers;
+  return (
+    pool.find((p) => THERMAL_PRINTER_RE.test(p.name))
+    || pool.find((p) => p.default)
+    || pool[0]
+    || null
+  );
+}
+
 function Toggle({ on, onChange }) {
   return (
     <button
@@ -65,6 +80,31 @@ export function PrintAgentCard({ businessName, settings }) {
   const [testing, setTesting] = useState(false);
   const [testState, setTestState] = useState(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [samePrinter, setSamePrinter] = useState(() => {
+    const initial = getPrintAgentConfig();
+    return !initial.kitchenPrinter || initial.kitchenPrinter === initial.customerPrinter;
+  });
+
+  const applyAutoConfigure = useCallback((printerList) => {
+    const best = pickBestPrinter(printerList);
+    if (!best?.name) return;
+    const width = /80/.test(best.name) ? 80 : (/58/.test(best.name) ? 58 : getPrintAgentConfig().paperWidth);
+    const next = savePrintAgentConfig({
+      enabled: true,
+      autoPrint: true,
+      printCustomer: true,
+      printKitchen: true,
+      customerPrinter: best.name,
+      kitchenPrinter: best.name,
+      paperWidth: width,
+    });
+    setConfig(next);
+    setSamePrinter(true);
+    setTestState({
+      tone: 'success',
+      text: `Impresora "${best.name}" configurada para los 2 cortes (Caja y Cocina).`,
+    });
+  }, []);
 
   const refresh = useCallback(async () => {
     setStatus('checking');
@@ -82,6 +122,18 @@ export function PrintAgentCard({ businessName, settings }) {
       const list = await listPrintAgentPrinters();
       setPrinters(list);
       setStatus('ok');
+      const current = getPrintAgentConfig();
+      if (current.enabled && !current.customerPrinter && list.length > 0) {
+        const best = pickBestPrinter(list);
+        if (best?.name) {
+          const width = /80/.test(best.name) ? 80 : (/58/.test(best.name) ? 58 : current.paperWidth);
+          setConfig(savePrintAgentConfig({
+            customerPrinter: best.name,
+            kitchenPrinter: current.kitchenPrinter || best.name,
+            paperWidth: width,
+          }));
+        }
+      }
     } catch (err) {
       setStatus('error');
       setError(err?.message || 'No se pudieron leer las impresoras.');
@@ -214,8 +266,29 @@ export function PrintAgentCard({ businessName, settings }) {
             Imprime sin abrir el diálogo de Windows.
           </p>
         </div>
-        <Toggle on={config.enabled} onChange={(value) => update({ enabled: value })} />
+        <Toggle
+          on={config.enabled}
+          onChange={(value) => {
+            if (value && !config.customerPrinter && printers.length > 0) {
+              applyAutoConfigure(printers);
+            } else {
+              update({ enabled: value });
+            }
+          }}
+        />
       </div>
+
+      {status === 'ok' && printers.length > 0 && (!config.enabled || !config.customerPrinter) && (
+        <div className="px-4 pb-3 sm:px-5">
+          <button
+            type="button"
+            onClick={() => applyAutoConfigure(printers)}
+            className="w-full rounded-xl border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-3.5 py-2.5 text-xs font-black text-[var(--mg-success-text)] transition-opacity hover:opacity-95"
+          >
+            Configurar impresora automáticamente para 2 cortes (Caja y Cocina)
+          </button>
+        </div>
+      )}
 
       {config.enabled && (
         <>
@@ -224,49 +297,109 @@ export function PrintAgentCard({ businessName, settings }) {
               <label className="mb-1.5 block text-[11px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
                 Impresora de caja / cliente
               </label>
-              <input
-                list="mg-print-agent-printers"
-                value={config.customerPrinter}
-                onChange={(e) => update({ customerPrinter: e.target.value })}
-                placeholder="Ej: POS-58"
-                className={inputCls}
+              {printers.length > 0 ? (
+                <select
+                  value={config.customerPrinter}
+                  onChange={(e) => {
+                    const nextPrinter = e.target.value;
+                    update(samePrinter
+                      ? { customerPrinter: nextPrinter, kitchenPrinter: nextPrinter }
+                      : { customerPrinter: nextPrinter });
+                  }}
+                  className={inputCls}
+                >
+                  <option value="">Seleccionar impresora…</option>
+                  {config.customerPrinter && !printers.some((p) => p.name === config.customerPrinter) && (
+                    <option value={config.customerPrinter}>{config.customerPrinter} (guardada)</option>
+                  )}
+                  {printers.map((printer) => (
+                    <option key={printer.name} value={printer.name}>
+                      {printer.name}{printer.default ? ' (Predeterminada)' : ''}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  value={config.customerPrinter}
+                  onChange={(e) => {
+                    const nextPrinter = e.target.value;
+                    update(samePrinter
+                      ? { customerPrinter: nextPrinter, kitchenPrinter: nextPrinter }
+                      : { customerPrinter: nextPrinter });
+                  }}
+                  placeholder="Ej: POS-80"
+                  className={inputCls}
+                />
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]/40 px-3 py-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold text-[var(--mg-text-primary)]">Usar la misma impresora para los 2 cortes</p>
+                <p className="mt-0.5 text-[11px] font-medium text-[var(--mg-text-muted)]">
+                  Imprime y corta primero Caja y luego Cocina en la misma impresora.
+                </p>
+              </div>
+              <Toggle
+                on={samePrinter}
+                onChange={(checked) => {
+                  setSamePrinter(checked);
+                  if (checked) {
+                    update({ printKitchen: true, kitchenPrinter: config.customerPrinter });
+                  }
+                }}
               />
             </div>
 
             <div>
               <div className="mb-1.5 flex items-center justify-between gap-3">
                 <label className="block text-[11px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">
-                  Impresora de cocina
+                  {samePrinter ? 'Segundo corte (Cocina)' : 'Impresora de cocina'}
                 </label>
                 <button
                   type="button"
-                  onClick={() => update({ printKitchen: !config.printKitchen })}
+                  onClick={() => update({
+                    printKitchen: !config.printKitchen,
+                    ...(samePrinter && !config.printKitchen ? { kitchenPrinter: config.customerPrinter } : {}),
+                  })}
                   className={`rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wide ${
                     config.printKitchen
                       ? 'bg-[var(--mg-success-bg)] text-[var(--mg-success-text)]'
                       : 'bg-[var(--mg-bg-elevated)] text-[var(--mg-text-muted)]'
                   }`}
                 >
-                  {config.printKitchen ? 'Activada' : 'Desactivada'}
+                  {config.printKitchen ? 'Activada (2 cortes)' : 'Desactivada (1 corte)'}
                 </button>
               </div>
-              <input
-                list="mg-print-agent-printers"
-                value={config.kitchenPrinter}
-                onChange={(e) => update({ kitchenPrinter: e.target.value })}
-                placeholder="Ej: TOMATE"
-                disabled={!config.printKitchen}
-                className={`${inputCls} disabled:opacity-50`}
-              />
+              {!samePrinter && (
+                printers.length > 0 ? (
+                  <select
+                    value={config.kitchenPrinter}
+                    onChange={(e) => update({ kitchenPrinter: e.target.value })}
+                    disabled={!config.printKitchen}
+                    className={`${inputCls} disabled:opacity-50`}
+                  >
+                    <option value="">Usar la misma de caja</option>
+                    {config.kitchenPrinter && !printers.some((p) => p.name === config.kitchenPrinter) && (
+                      <option value={config.kitchenPrinter}>{config.kitchenPrinter} (guardada)</option>
+                    )}
+                    {printers.map((printer) => (
+                      <option key={printer.name} value={printer.name}>
+                        {printer.name}{printer.default ? ' (Predeterminada)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    value={config.kitchenPrinter}
+                    onChange={(e) => update({ kitchenPrinter: e.target.value })}
+                    placeholder="Ej: COCINA-80"
+                    disabled={!config.printKitchen}
+                    className={`${inputCls} disabled:opacity-50`}
+                  />
+                )
+              )}
             </div>
-
-            <datalist id="mg-print-agent-printers">
-              {printers.map((printer) => (
-                <option key={printer.name} value={printer.name}>
-                  {printer.default ? 'Predeterminada' : ''}
-                </option>
-              ))}
-            </datalist>
 
             <div>
               <label className="mb-1.5 block text-[11px] font-black uppercase tracking-[0.12em] text-[var(--mg-text-muted)]">

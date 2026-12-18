@@ -6,6 +6,8 @@ import {
   formatSessionDuration,
   getCashSessionAccessMode,
 } from '../../services/cashRegister';
+import { calculateCajaChicaBalance, calculateTurnCajaChicaSummary, isCajaChicaAbono } from '../../services/cajaChica';
+import { isFoodBarArqueoEnabled } from '../../services/payrollStaff';
 import { formatBs } from '../../utils/currency';
 import { toLocalISODate } from '../../utils/dateRanges';
 
@@ -29,6 +31,7 @@ function sumCajaChicaInPeriod({ cajaChica = [], branchId, isMainBranch = false, 
   if (!periodStart || !periodEnd) return 0;
   let total = 0;
   for (const item of cajaChica) {
+    if (isCajaChicaAbono(item)) continue;
     const amount = Number(item?.amount || 0);
     if (!(amount > 0)) continue;
     const itemBranch = item?.branch_id || item?.branchId || null;
@@ -97,12 +100,27 @@ export function buildDailyShiftRows({
         periodStart: start,
         periodEnd: end,
       });
+      const turnCajaSummary = calculateTurnCajaChicaSummary({
+        cajaChica,
+        periodStart: start,
+        periodEnd: end,
+      });
 
       const linkedArqueo = session.closed_arqueo_id ? arqueosById.get(session.closed_arqueo_id) || null : null;
       const qrTotal = linkedArqueo ? roundMoney(linkedArqueo.qr_sales ?? movements.qrSales) : movements.qrSales;
       const cashTotal = linkedArqueo ? roundMoney(linkedArqueo.cash_sales ?? movements.cashSales) : movements.cashSales;
       const totalSales = roundMoney(qrTotal + cashTotal);
       const countedCash = linkedArqueo ? roundMoney(linkedArqueo.counted_cash ?? 0) : null;
+      const salaryTotal = linkedArqueo ? roundMoney(linkedArqueo.salary_total || 0) : 0;
+      const pettyAvailable = linkedArqueo?.petty_cash_available !== undefined
+        ? roundMoney(linkedArqueo.petty_cash_available)
+        : turnCajaSummary.availableFunds;
+      const pettyExcess = linkedArqueo?.petty_cash_excess !== undefined
+        ? roundMoney(linkedArqueo.petty_cash_excess)
+        : turnCajaSummary.excessFromSales;
+      const expectedCash = linkedArqueo
+        ? roundMoney(linkedArqueo.expected_cash ?? (cashTotal - salaryTotal - pettyExcess))
+        : roundMoney(cashTotal - salaryTotal - pettyExcess);
       const difference = linkedArqueo ? roundMoney(linkedArqueo.difference || 0) : null;
       const entryAt = session.check_in_at || session.opened_at;
       const exitAt = isOpen ? null : (session.check_out_at || session.closed_at);
@@ -120,6 +138,10 @@ export function buildDailyShiftRows({
         cashTotal,
         totalSales,
         cajaChicaTotal,
+        pettyAvailable,
+        pettyExcess,
+        salaryTotal,
+        expectedCash,
         countedCash,
         difference,
         hasArqueo: !!linkedArqueo,
@@ -164,6 +186,7 @@ function DifferencePill({ isOpen, hasArqueo, difference }) {
 }
 
 export function DailyShiftsCard({
+  businessId = null,
   cashSessions = [],
   cashArqueos = [],
   sales = [],
@@ -174,6 +197,8 @@ export function DailyShiftsCard({
   title = 'Turnos del día',
   onOpenCashRegister,
 }) {
+  const isFoodBar = isFoodBarArqueoEnabled(businessId);
+  const livePettyCash = useMemo(() => calculateCajaChicaBalance(cajaChica), [cajaChica]);
   const rows = useMemo(() => buildDailyShiftRows({
     cashSessions,
     cashArqueos,
@@ -190,9 +215,14 @@ export function DailyShiftsCard({
     cash: roundMoney(acc.cash + row.cashTotal),
     totalSales: roundMoney(acc.totalSales + row.totalSales),
     cajaChica: roundMoney(acc.cajaChica + row.cajaChicaTotal),
+    salaries: roundMoney(acc.salaries + row.salaryTotal),
+    expected: roundMoney(acc.expected + row.expectedCash),
     counted: acc.counted + (row.countedCash !== null ? row.countedCash : 0),
     hasCounted: acc.hasCounted || row.countedCash !== null,
-  }), { tickets: 0, qr: 0, cash: 0, totalSales: 0, cajaChica: 0, counted: 0, hasCounted: false }), [rows]);
+  }), { tickets: 0, qr: 0, cash: 0, totalSales: 0, cajaChica: 0, salaries: 0, expected: 0, counted: 0, hasCounted: false }), [rows]);
+  const showFoodBarCols = isFoodBar || totals.salaries > 0;
+
+  if (rows.length === 0) return null;
 
   return (
     <section className="overflow-hidden rounded-3xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] shadow-[var(--mg-shadow-sm)]">
@@ -202,14 +232,21 @@ export function DailyShiftsCard({
             <AppIcon name="caja" size={16} />
           </span>
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-sm font-black tracking-tight text-[var(--mg-text-primary)]">{title}</h3>
               <span className="rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-2 py-0.5 text-[10px] font-black text-[var(--mg-text-secondary)]">
                 {rows.length} {rows.length === 1 ? 'turno' : 'turnos'}
               </span>
+              {isFoodBar ? (
+                <span className="rounded-full border border-[var(--mg-info-border,var(--mg-border))] bg-[var(--mg-info-bg,var(--mg-bg-elevated))] px-2.5 py-0.5 text-[10px] font-black tabular-nums text-[var(--mg-info)]">
+                  Caja chica disponible: {formatBs(livePettyCash.balance)}
+                </span>
+              ) : null}
             </div>
             <p className="text-[11px] font-medium text-[var(--mg-text-muted)]">
-              Horario, vendedor, tickets, ventas QR/efectivo, total, caja chica, efectivo contado y diferencia.
+              {showFoodBarCols
+                ? 'Horario, vendedor, ventas QR/efectivo, total, gastos/caja chica, sueldos, efectivo esperado, contado y diferencia.'
+                : 'Horario, vendedor, tickets, ventas QR/efectivo, total, caja chica, efectivo contado y diferencia.'}
             </p>
           </div>
         </div>
@@ -237,11 +274,13 @@ export function DailyShiftsCard({
                 <tr className="border-b border-[var(--mg-separator)] bg-[var(--mg-bg-elevated)] text-[10px] font-black uppercase tracking-wider text-[var(--mg-text-muted)]">
                   <th className="px-4 py-2.5">Entrada / Salida</th>
                   <th className="px-3 py-2.5">Vendedor</th>
-                  <th className="px-3 py-2.5 text-right">Tickets</th>
+                  {!showFoodBarCols ? <th className="px-3 py-2.5 text-right">Tickets</th> : null}
                   <th className="px-3 py-2.5 text-right">T. V. QR</th>
                   <th className="px-3 py-2.5 text-right">T. V. Ef.</th>
                   <th className="px-3 py-2.5 text-right">Total Ventas</th>
-                  <th className="px-3 py-2.5 text-right">C. Chica</th>
+                  <th className="px-3 py-2.5 text-right">{showFoodBarCols ? 'Gastos / C. Chica' : 'C. Chica'}</th>
+                  {showFoodBarCols ? <th className="px-3 py-2.5 text-right">Sueldos</th> : null}
+                  {showFoodBarCols ? <th className="px-3 py-2.5 text-right">Ef. Esperado</th> : null}
                   <th className="px-3 py-2.5 text-right">Ef. Contado</th>
                   <th className="px-4 py-2.5 text-right">Diferencia</th>
                 </tr>
@@ -264,21 +303,46 @@ export function DailyShiftsCard({
                         </span>
                       </div>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right font-bold tabular-nums text-[var(--mg-text-secondary)]">
-                      {row.salesCount}
-                    </td>
+                    {!showFoodBarCols ? (
+                      <td className="whitespace-nowrap px-3 py-2.5 text-right font-bold tabular-nums text-[var(--mg-text-secondary)]">
+                        {row.salesCount}
+                      </td>
+                    ) : null}
                     <td className="whitespace-nowrap px-3 py-2.5 text-right font-bold tabular-nums text-[var(--mg-gold-text)]">
                       {formatBs(row.qrTotal)}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right font-bold tabular-nums text-[var(--mg-success-text)]">
                       {formatBs(row.cashTotal)}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right font-black tabular-nums text-[var(--mg-text-primary)]">
-                      {formatBs(row.totalSales)}
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
+                      <div className="font-black text-[var(--mg-text-primary)]">{formatBs(row.totalSales)}</div>
+                      {showFoodBarCols ? (
+                        <div className="text-[10px] font-semibold text-[var(--mg-text-muted)]">
+                          {row.salesCount} {row.salesCount === 1 ? 'ticket' : 'tickets'}
+                        </div>
+                      ) : null}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right font-bold tabular-nums text-[var(--mg-danger)]">
-                      {row.cajaChicaTotal > 0 ? `−${formatBs(row.cajaChicaTotal)}` : formatBs(0)}
+                      <div className={row.cajaChicaTotal > 0 ? 'text-[var(--mg-danger)]' : 'text-[var(--mg-text-muted)]'}>
+                        {row.cajaChicaTotal > 0 ? `−${formatBs(row.cajaChicaTotal)}` : formatBs(0)}
+                      </div>
+                      {row.pettyAvailable > 0 || row.pettyExcess > 0 ? (
+                        <div className="text-[10px] font-semibold text-[var(--mg-text-muted)]">
+                          Fondo {formatBs(row.pettyAvailable)}
+                          {row.pettyExcess > 0 ? <span className="text-[var(--mg-danger)]"> · Exc −{formatBs(row.pettyExcess)}</span> : null}
+                        </div>
+                      ) : null}
                     </td>
+                    {showFoodBarCols ? (
+                      <td className={`whitespace-nowrap px-3 py-2.5 text-right font-bold tabular-nums ${row.salaryTotal > 0 ? 'text-[var(--mg-danger)]' : 'text-[var(--mg-text-muted)]'}`}>
+                        {row.salaryTotal > 0 ? `−${formatBs(row.salaryTotal)}` : formatBs(0)}
+                      </td>
+                    ) : null}
+                    {showFoodBarCols ? (
+                      <td className="whitespace-nowrap px-3 py-2.5 text-right font-black tabular-nums text-[var(--mg-brand-text)]">
+                        {formatBs(row.expectedCash)}
+                      </td>
+                    ) : null}
                     <td className="whitespace-nowrap px-3 py-2.5 text-right font-bold tabular-nums text-[var(--mg-text-secondary)]">
                       {row.countedCash !== null ? formatBs(row.countedCash) : '—'}
                     </td>
@@ -292,13 +356,26 @@ export function DailyShiftsCard({
                 <tfoot>
                   <tr className="border-t border-[var(--mg-border)] bg-[var(--mg-bg-elevated)]/70 text-[11px] font-black">
                     <td colSpan={2} className="px-4 py-2 text-[var(--mg-text-secondary)]">Totales ({rows.length} turnos)</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-[var(--mg-text-secondary)]">{totals.tickets}</td>
+                    {!showFoodBarCols ? <td className="px-3 py-2 text-right tabular-nums text-[var(--mg-text-secondary)]">{totals.tickets}</td> : null}
                     <td className="px-3 py-2 text-right tabular-nums text-[var(--mg-gold-text)]">{formatBs(totals.qr)}</td>
                     <td className="px-3 py-2 text-right tabular-nums text-[var(--mg-success-text)]">{formatBs(totals.cash)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-[var(--mg-text-primary)]">{formatBs(totals.totalSales)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-[var(--mg-text-primary)]">
+                      <div>{formatBs(totals.totalSales)}</div>
+                      {showFoodBarCols ? <div className="text-[10px] font-semibold text-[var(--mg-text-muted)]">{totals.tickets} tickets</div> : null}
+                    </td>
                     <td className="px-3 py-2 text-right tabular-nums text-[var(--mg-danger)]">
                       {totals.cajaChica > 0 ? `−${formatBs(totals.cajaChica)}` : formatBs(0)}
                     </td>
+                    {showFoodBarCols ? (
+                      <td className="px-3 py-2 text-right tabular-nums text-[var(--mg-danger)]">
+                        {totals.salaries > 0 ? `−${formatBs(totals.salaries)}` : formatBs(0)}
+                      </td>
+                    ) : null}
+                    {showFoodBarCols ? (
+                      <td className="px-3 py-2 text-right tabular-nums text-[var(--mg-brand-text)]">
+                        {formatBs(totals.expected)}
+                      </td>
+                    ) : null}
                     <td className="px-3 py-2 text-right tabular-nums text-[var(--mg-text-secondary)]">
                       {totals.hasCounted ? formatBs(roundMoney(totals.counted)) : '—'}
                     </td>
@@ -336,19 +413,30 @@ export function DailyShiftsCard({
                     <p className="text-[11px] font-black tabular-nums text-[var(--mg-success-text)]">{formatBs(row.cashTotal)}</p>
                   </div>
                   <div>
-                    <p className="text-[9px] font-bold uppercase text-[var(--mg-text-muted)]">Tickets</p>
-                    <p className="text-[11px] font-black tabular-nums text-[var(--mg-text-secondary)]">{row.salesCount}</p>
-                  </div>
-                  <div>
-                    <p className="text-[9px] font-bold uppercase text-[var(--mg-text-muted)]">C. Chica</p>
+                    <p className="text-[9px] font-bold uppercase text-[var(--mg-text-muted)]">Gastos</p>
                     <p className="text-[11px] font-black tabular-nums text-[var(--mg-danger)]">
                       {row.cajaChicaTotal > 0 ? `−${formatBs(row.cajaChicaTotal)}` : formatBs(0)}
                     </p>
                   </div>
+                  {showFoodBarCols ? (
+                    <div>
+                      <p className="text-[9px] font-bold uppercase text-[var(--mg-text-muted)]">Sueldos</p>
+                      <p className="text-[11px] font-black tabular-nums text-[var(--mg-danger)]">
+                        {row.salaryTotal > 0 ? `−${formatBs(row.salaryTotal)}` : formatBs(0)}
+                      </p>
+                    </div>
+                  ) : (
+                    <div>
+                      <p className="text-[9px] font-bold uppercase text-[var(--mg-text-muted)]">Tickets</p>
+                      <p className="text-[11px] font-black tabular-nums text-[var(--mg-text-secondary)]">{row.salesCount}</p>
+                    </div>
+                  )}
                   <div>
-                    <p className="text-[9px] font-bold uppercase text-[var(--mg-text-muted)]">Ef. Contado</p>
-                    <p className="text-[11px] font-black tabular-nums text-[var(--mg-text-secondary)]">
-                      {row.countedCash !== null ? formatBs(row.countedCash) : '—'}
+                    <p className="text-[9px] font-bold uppercase text-[var(--mg-text-muted)]">{showFoodBarCols ? 'Ef. Esperado' : 'Ef. Contado'}</p>
+                    <p className="text-[11px] font-black tabular-nums text-[var(--mg-brand-text)]">
+                      {showFoodBarCols
+                        ? formatBs(row.expectedCash)
+                        : (row.countedCash !== null ? formatBs(row.countedCash) : '—')}
                     </p>
                   </div>
                 </div>

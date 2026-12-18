@@ -23,6 +23,10 @@ export const SECTOR_FEATURES = {
   scanner: true,
   // Directorio de clientes y asociación de pedidos.
   customers: true,
+  // Módulo clínico para veterinarias (pacientes, historial, recetas, vacunas, agenda).
+  veterinary: false,
+  // Permite registrar servicios sin control de stock (consultas, cirugías, peluquería).
+  services: false,
 };
 
 const LICORERA_SECTOR = {
@@ -62,6 +66,22 @@ export const SECTOR_CONFIG_DEFAULTS = {
     optionalFields: [],
     expiryWarningDays: 30,
     features: { ...SECTOR_FEATURES, dishes: true },
+  },
+  veterinaria: {
+    unitLabels: ['Unidad', 'Dosis', 'Frasco', 'Ampolla', 'Tableta', 'Kg', 'Servicio'],
+    defaultUnit: 'Unidad',
+    optionalFields: [],
+    // Farmacia veterinaria y vacunas: alerta de vencimiento con 60 días de anticipación.
+    expiryWarningDays: 60,
+    features: {
+      ...SECTOR_FEATURES,
+      veterinary: true,
+      services: true,
+      stock: true,
+      scanner: true,
+      customers: true,
+      dishes: false,
+    },
   },
 };
 

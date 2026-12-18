@@ -61,4 +61,20 @@ describe('getSectorConfig', () => {
     expect(agencia.features.stock).toBe(false);
     expect(agencia.features.receivables).toBe(true);
   });
+
+  it('habilita clínica veterinaria, servicios sin stock y alerta de 60 días en veterinaria', () => {
+    const vet = getSectorConfig('veterinaria');
+    expect(vet.features.veterinary).toBe(true);
+    expect(vet.features.services).toBe(true);
+    expect(vet.features.dishes).toBe(false);
+    expect(vet.features.stock).toBe(true);
+    expect(vet.expiryWarningDays).toBe(60);
+    expect(vet.unitLabels).toContain('Dosis');
+    expect(vet.unitLabels).toContain('Servicio');
+  });
+
+  it('no habilita el módulo veterinario en otros rubros', () => {
+    expect(getSectorConfig('restaurante').features.veterinary).toBe(false);
+    expect(getSectorConfig('tienda').features.veterinary).toBe(false);
+  });
 });

@@ -273,11 +273,27 @@ export function buildKitchenTicket({
   lines.push({ type: 'divider' });
 
   cleanItems.forEach((item) => {
-    lines.push({ type: 'text', text: `${item.quantity} x ${item.name}`, align: 'left', bold: true, big: true });
+    lines.push({
+      type: 'row',
+      left: `${item.quantity} x ${item.name}`,
+      right: `Bs ${money(item.subtotal)}`,
+      bold: true,
+    });
     if (item.presentation) {
-      lines.push({ type: 'text', text: item.presentation.toUpperCase(), align: 'left', bold: true, big: true });
+      lines.push({ type: 'text', text: item.presentation.toUpperCase(), align: 'left', bold: true });
     }
     lines.push({ type: 'feed', lines: 1 });
+  });
+
+  const kitchenTotal = Number(
+    sale?.total ?? cleanItems.reduce((sum, item) => sum + Number(item.subtotal || 0), 0)
+  );
+  lines.push({ type: 'divider' });
+  lines.push({
+    type: 'row',
+    left: 'TOTAL',
+    right: `Bs ${money(kitchenTotal)}`,
+    bold: true,
   });
 
   const kitchenNote = String(sale?.saleNotes || sale?.sale_notes || sale?.kitchenNote || '').trim();
@@ -340,8 +356,10 @@ export function buildSalePrintJobs({
   customerLinesOverride,
 }) {
   const customerViaBrowser = config?.customerStyle === 'browser';
-  const customerEnabled = !customerViaBrowser && !!(config?.printCustomer && config?.customerPrinter);
-  const kitchenEnabled = !!(config?.printKitchen && config?.kitchenPrinter);
+  const customerPrinter = String(config?.customerPrinter || '').trim();
+  const kitchenPrinter = String(config?.kitchenPrinter || customerPrinter || '').trim();
+  const customerEnabled = !customerViaBrowser && !!(config?.printCustomer && customerPrinter);
+  const kitchenEnabled = !!(config?.printKitchen && kitchenPrinter);
   const customerLines = customerEnabled
     ? (Array.isArray(customerLinesOverride) && customerLinesOverride.length > 0
       ? customerLinesOverride
@@ -353,10 +371,10 @@ export function buildSalePrintJobs({
 
   const jobs = [];
   if (customerEnabled) {
-    jobs.push(jobFor({ printer: config.customerPrinter, lines: customerLines, config, role: 'customer' }));
+    jobs.push(jobFor({ printer: customerPrinter, lines: customerLines, config, role: 'customer' }));
   }
   if (kitchenEnabled) {
-    jobs.push(jobFor({ printer: config.kitchenPrinter, lines: kitchenLines, config, role: 'kitchen' }));
+    jobs.push(jobFor({ printer: kitchenPrinter, lines: kitchenLines, config, role: 'kitchen' }));
   }
   return jobs;
 }
@@ -364,20 +382,22 @@ export function buildSalePrintJobs({
 export function buildTestPrintJobs({ businessName, config, customerLinesOverride }) {
   const jobs = [];
   const customerViaBrowser = config?.customerStyle === 'browser';
-  if (!customerViaBrowser && config?.customerPrinter) {
+  const customerPrinter = String(config?.customerPrinter || '').trim();
+  const kitchenPrinter = String(config?.kitchenPrinter || customerPrinter || '').trim();
+  if (!customerViaBrowser && customerPrinter) {
     const lines = Array.isArray(customerLinesOverride) && customerLinesOverride.length > 0
       ? customerLinesOverride
       : buildTestTicket({ role: 'customer', businessName });
     jobs.push(jobFor({
-      printer: config.customerPrinter,
+      printer: customerPrinter,
       lines,
       config,
       role: 'customer',
     }));
   }
-  if (config?.printKitchen && config?.kitchenPrinter) {
+  if (config?.printKitchen && kitchenPrinter) {
     jobs.push(jobFor({
-      printer: config.kitchenPrinter,
+      printer: kitchenPrinter,
       lines: buildTestTicket({ role: 'kitchen', businessName }),
       config,
       role: 'kitchen',

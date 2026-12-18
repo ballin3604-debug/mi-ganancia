@@ -1,5 +1,7 @@
 import { toLocalISODate } from './dateRanges';
 
+const MAX_OPERATIONAL_SHIFT_MS = 24 * 60 * 60 * 1000;
+
 function toDate(value) {
   if (!value) return null;
   const date = typeof value?.toDate === 'function' ? value.toDate() : new Date(value);
@@ -39,6 +41,7 @@ export function findSessionForTimestamp({
     if (!start || !end) continue;
     const startMs = start.getTime();
     const endMs = end.getTime();
+    if (endMs - startMs > MAX_OPERATIONAL_SHIFT_MS) continue;
     if (targetMs >= startMs && targetMs <= endMs && startMs > bestStartMs) {
       bestMatch = session;
       bestStartMs = startMs;
@@ -101,6 +104,7 @@ export function getExtraSyncDatesForOperationalDay({
     if (toLocalISODate(entry) !== selectedDate) continue;
     const end = getSessionEndDate(session, now);
     if (!end) continue;
+    if (end.getTime() - entry.getTime() > MAX_OPERATIONAL_SHIFT_MS) continue;
     const endISO = toLocalISODate(end);
     if (endISO && endISO > selectedDate) {
       extra.add(endISO);

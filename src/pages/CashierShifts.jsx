@@ -11,7 +11,8 @@ import {
   subscribeCashArqueos,
   subscribeCashSessions,
 } from '../services/cashRegister';
-import { getCajaChica, subscribeCajaChica } from '../services/cajaChica';
+import { calculateCajaChicaBalance, calculateTurnCajaChicaSummary, getCajaChica, isCajaChicaAbono, subscribeCajaChica } from '../services/cajaChica';
+import { isFoodBarArqueoEnabled } from '../services/payrollStaff';
 import { getSales, subscribeToSales, syncSalesForDateRange } from '../services/sales';
 import { AppIcon } from '../components/icons';
 import { BranchSelect } from '../components/BranchSelect';
@@ -56,6 +57,7 @@ function sumCajaChicaInPeriod({ cajaChica = [], branchId, isMainBranch = false, 
   if (!periodStart || !periodEnd) return 0;
   let total = 0;
   for (const item of cajaChica) {
+    if (isCajaChicaAbono(item)) continue;
     const amount = Number(item?.amount || 0);
     if (!(amount > 0)) continue;
     const itemBranch = item?.branch_id || item?.branchId || null;
@@ -130,12 +132,27 @@ export function buildCashierShiftRows({
         periodStart: start,
         periodEnd: end,
       });
+      const turnCajaSummary = calculateTurnCajaChicaSummary({
+        cajaChica,
+        periodStart: start,
+        periodEnd: end,
+      });
 
       const linkedArqueo = session.closed_arqueo_id ? arqueosById.get(session.closed_arqueo_id) || null : null;
       const qrTotal = linkedArqueo ? roundMoney(linkedArqueo.qr_sales ?? movements.qrSales) : movements.qrSales;
       const cashTotal = linkedArqueo ? roundMoney(linkedArqueo.cash_sales ?? movements.cashSales) : movements.cashSales;
       const totalSales = roundMoney(qrTotal + cashTotal);
       const countedCash = linkedArqueo ? roundMoney(linkedArqueo.counted_cash ?? 0) : null;
+      const salaryTotal = linkedArqueo ? roundMoney(linkedArqueo.salary_total || 0) : 0;
+      const pettyAvailable = linkedArqueo?.petty_cash_available !== undefined
+        ? roundMoney(linkedArqueo.petty_cash_available)
+        : turnCajaSummary.availableFunds;
+      const pettyExcess = linkedArqueo?.petty_cash_excess !== undefined
+        ? roundMoney(linkedArqueo.petty_cash_excess)
+        : turnCajaSummary.excessFromSales;
+      const expectedCash = linkedArqueo
+        ? roundMoney(linkedArqueo.expected_cash ?? (cashTotal - salaryTotal - pettyExcess))
+        : roundMoney(cashTotal - salaryTotal - pettyExcess);
       const difference = linkedArqueo ? roundMoney(linkedArqueo.difference || 0) : null;
       const entryAt = session.check_in_at || session.opened_at;
       const exitAt = isOpen ? null : (session.check_out_at || session.closed_at);
@@ -155,6 +172,10 @@ export function buildCashierShiftRows({
         cashTotal,
         totalSales,
         cajaChicaTotal,
+        pettyAvailable,
+        pettyExcess,
+        salaryTotal,
+        expectedCash,
         countedCash,
         difference,
         hasArqueo: !!linkedArqueo,
@@ -286,15 +307,20 @@ export default function CashierShifts() {
       : allInRangeRows.filter((row) => row.cashierName === activeCashier)
   ), [allInRangeRows, activeCashier]);
 
+  const isFoodBar = isFoodBarArqueoEnabled(businessId);
+  const livePettyCash = useMemo(() => calculateCajaChicaBalance(cajaChica), [cajaChica]);
   const totals = useMemo(() => rows.reduce((acc, row) => ({
     tickets: acc.tickets + row.salesCount,
     qr: roundMoney(acc.qr + row.qrTotal),
     cash: roundMoney(acc.cash + row.cashTotal),
     totalSales: roundMoney(acc.totalSales + row.totalSales),
     cajaChica: roundMoney(acc.cajaChica + row.cajaChicaTotal),
+    salaries: roundMoney(acc.salaries + row.salaryTotal),
+    expected: roundMoney(acc.expected + row.expectedCash),
     counted: acc.counted + (row.countedCash !== null ? row.countedCash : 0),
     hasCounted: acc.hasCounted || row.countedCash !== null,
-  }), { tickets: 0, qr: 0, cash: 0, totalSales: 0, cajaChica: 0, counted: 0, hasCounted: false }), [rows]);
+  }), { tickets: 0, qr: 0, cash: 0, totalSales: 0, cajaChica: 0, salaries: 0, expected: 0, counted: 0, hasCounted: false }), [rows]);
+  const showSalariesCol = isFoodBar || totals.salaries > 0;
 
   return (
     <div className="mx-auto max-w-7xl space-y-4 px-4 pb-28 pt-4 lg:pb-8">
@@ -313,6 +339,11 @@ export default function CashierShifts() {
                 <span className="shrink-0 rounded-full border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] px-2.5 py-0.5 text-[10px] font-black text-[var(--mg-text-secondary)]">
                   {rows.length} {rows.length === 1 ? 'turno' : 'turnos'}
                 </span>
+                {isFoodBar ? (
+                  <span className="shrink-0 rounded-full border border-[var(--mg-info-border,var(--mg-border))] bg-[var(--mg-info-bg,var(--mg-bg-elevated))] px-2.5 py-0.5 text-[10px] font-black tabular-nums text-[var(--mg-info)]">
+                    Caja chica: {formatBs(livePettyCash.balance)}
+                  </span>
+                ) : null}
               </div>
             </div>
           </div>
@@ -415,7 +446,9 @@ export default function CashierShifts() {
                     <th className="px-3 py-3 text-right">T. V. QR</th>
                     <th className="px-3 py-3 text-right">T. V. Ef.</th>
                     <th className="px-3 py-3 text-right">Total Ventas</th>
-                    <th className="px-3 py-3 text-right">C. Chica</th>
+                    <th className="px-3 py-3 text-right">{showSalariesCol ? 'Gastos / C. Chica' : 'C. Chica'}</th>
+                    {showSalariesCol ? <th className="px-3 py-3 text-right">Sueldos</th> : null}
+                    {showSalariesCol ? <th className="px-3 py-3 text-right">Ef. Esperado</th> : null}
                     <th className="px-3 py-3 text-right">Ef. Contado</th>
                     <th className="px-4 py-3 text-right">Diferencia</th>
                   </tr>
@@ -456,8 +489,24 @@ export default function CashierShifts() {
                         {formatBs(row.totalSales)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 text-right font-bold tabular-nums text-[var(--mg-danger)]">
-                        {row.cajaChicaTotal > 0 ? `−${formatBs(row.cajaChicaTotal)}` : formatBs(0)}
+                        <div>{row.cajaChicaTotal > 0 ? `−${formatBs(row.cajaChicaTotal)}` : formatBs(0)}</div>
+                        {row.pettyAvailable > 0 || row.pettyExcess > 0 ? (
+                          <div className="text-[10px] font-semibold text-[var(--mg-text-muted)]">
+                            Fondo {formatBs(row.pettyAvailable)}
+                            {row.pettyExcess > 0 ? <span className="text-[var(--mg-danger)]"> · Exc −{formatBs(row.pettyExcess)}</span> : null}
+                          </div>
+                        ) : null}
                       </td>
+                      {showSalariesCol ? (
+                        <td className={`whitespace-nowrap px-3 py-3 text-right font-bold tabular-nums ${row.salaryTotal > 0 ? 'text-[var(--mg-danger)]' : 'text-[var(--mg-text-muted)]'}`}>
+                          {row.salaryTotal > 0 ? `−${formatBs(row.salaryTotal)}` : formatBs(0)}
+                        </td>
+                      ) : null}
+                      {showSalariesCol ? (
+                        <td className="whitespace-nowrap px-3 py-3 text-right font-black tabular-nums text-[var(--mg-brand-text)]">
+                          {formatBs(row.expectedCash)}
+                        </td>
+                      ) : null}
                       <td className="whitespace-nowrap px-3 py-3 text-right font-bold tabular-nums text-[var(--mg-text-secondary)]">
                         {row.countedCash !== null ? formatBs(row.countedCash) : '—'}
                       </td>
@@ -479,6 +528,16 @@ export default function CashierShifts() {
                     <td className="px-3 py-2.5 text-right tabular-nums text-[var(--mg-danger)]">
                       {totals.cajaChica > 0 ? `−${formatBs(totals.cajaChica)}` : formatBs(0)}
                     </td>
+                    {showSalariesCol ? (
+                      <td className="px-3 py-2.5 text-right tabular-nums text-[var(--mg-danger)]">
+                        {totals.salaries > 0 ? `−${formatBs(totals.salaries)}` : formatBs(0)}
+                      </td>
+                    ) : null}
+                    {showSalariesCol ? (
+                      <td className="px-3 py-2.5 text-right tabular-nums text-[var(--mg-brand-text)]">
+                        {formatBs(totals.expected)}
+                      </td>
+                    ) : null}
                     <td className="px-3 py-2.5 text-right tabular-nums text-[var(--mg-text-secondary)]">
                       {totals.hasCounted ? formatBs(roundMoney(totals.counted)) : '—'}
                     </td>

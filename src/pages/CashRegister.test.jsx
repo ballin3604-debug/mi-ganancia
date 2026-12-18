@@ -40,6 +40,7 @@ vi.mock('../services/cashRegister', async () => {
   return {
     ...actual,
     calculateCashMovements: vi.fn(() => ({ cashSales: 100, qrSales: 20, cashExpenses: 0, expectedCash: 300 })),
+    countSalesInPeriod: vi.fn(() => state.sales.length),
     getCashSessions: vi.fn(async () => state.sessions),
     subscribeCashSessions: vi.fn((_, cb) => { cb(state.sessions); return () => {}; }),
   };
@@ -55,7 +56,7 @@ describe('CashRegister', () => {
     state.expenses = [];
   });
 
-  it('muestra solo la caja abierta con efectivo y QR esperados, igual que el cajero', async () => {
+  it('abre directo en el Cuadro de Cortes sin desglose y con acceso al Historial de arqueo', async () => {
     state.sessions = [{
       id: 'cs-1',
       business_id: 'b1',
@@ -67,10 +68,8 @@ describe('CashRegister', () => {
       status: 'open',
       opened_at: '2026-12-02T12:00:00.000Z',
       check_in_at: '2026-12-02T12:00:00.000Z',
-      shift_label: 'Tarde',
-      shift_start: '14:00',
-      shift_end: '22:00',
     }];
+    state.sales = [{ id: 's-1', branch_id: 'br-1', total: 100, payment_method: 'cash', created_at: '2026-12-02T12:30:00.000Z' }];
 
     render(
       <MemoryRouter>
@@ -79,20 +78,22 @@ describe('CashRegister', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Caja abierta · PC (Terminal)')).toBeTruthy();
+      expect(screen.getByLabelText('Cantidad de 200 Bs')).toBeTruthy();
     });
-    expect(screen.getByText('Carlos PC · Casa matriz')).toBeTruthy();
+    expect(screen.getByLabelText('Cantidad de 100 Bs')).toBeTruthy();
     expect(screen.getByText('Efectivo esperado')).toBeTruthy();
     expect(screen.getByText('QR esperado')).toBeTruthy();
     expect(screen.getByText('Bs 300.00')).toBeTruthy();
     expect(screen.getByText('Bs 20.00')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Cerrar caja \/ Arqueo/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Guardar arqueo/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Historial de arqueo/i })).toBeTruthy();
+    expect(screen.queryByText('Cómo se calcula')).toBeNull();
     expect(screen.queryByText('Entradas y salidas de cajeros')).toBeNull();
     expect(screen.queryByText('Arqueos recientes')).toBeNull();
     expect(screen.queryByText('Desglose del período')).toBeNull();
   });
 
-  it('avisa cuando no hay una caja abierta', async () => {
+  it('avisa cuando no hay una caja abierta y permite ir al historial', async () => {
     render(
       <MemoryRouter>
         <CashRegister />
@@ -102,6 +103,7 @@ describe('CashRegister', () => {
     await waitFor(() => {
       expect(screen.getByText('No hay caja abierta en esta sucursal.')).toBeTruthy();
     });
-    expect(screen.queryByRole('button', { name: /Cerrar caja \/ Arqueo/i })).toBeNull();
+    expect(screen.queryByLabelText('Cantidad de 200 Bs')).toBeNull();
+    expect(screen.getByRole('button', { name: /Ver historial de arqueo/i })).toBeTruthy();
   });
 });

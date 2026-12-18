@@ -244,9 +244,9 @@ export const BUSINESS_CATEGORIES = [
   {
     id: 'veterinaria',
     icon: 'PawPrint',
-    name: 'Veterinaria / Pet Shop',
-    emoji: '🐾',
-    description: 'Mascotas, consulta, alimento y accesorios',
+    name: 'Clínica Veterinaria / Pet Shop',
+    emoji: '',
+    description: 'Consultas, historial clínico, vacunas, farmacia, peluquería y pet shop',
     theme: {
       sidebar: 'bg-teal-700',
       sidebarIcon: 'bg-teal-600',
@@ -269,7 +269,17 @@ export const BUSINESS_CATEGORIES = [
         'from-emerald-400 to-cyan-600',
       ],
     },
-    defaultCategories: ['Alimento', 'Medicamentos', 'Vacunas', 'Higiene', 'Juguetes', 'Accesorios', 'Otros'],
+    defaultCategories: [
+      'Consultas',
+      'Tratamientos',
+      'Cirugía',
+      'Laboratorio',
+      'Baño y Peluquería',
+      'Farmacia',
+      'Vacunas',
+      'Alimento',
+      'Pet Shop',
+    ],
   },
   {
     id: 'otro',

@@ -27,6 +27,7 @@ import Setup from './pages/Setup';
 import Dashboard from './pages/Dashboard';
 import Sales from './pages/Sales';
 import CashRegister from './pages/CashRegister';
+import CashHistory from './pages/CashHistory';
 import CashierShifts from './pages/CashierShifts';
 import Compras from './pages/Compras';
 import Inventory from './pages/Inventory';
@@ -43,6 +44,8 @@ import Team from './pages/Team';
 import Terminal from './pages/Terminal';
 import Customers from './pages/Customers';
 import Debts from './pages/Debts';
+import VetPatients from './pages/VetPatients';
+import VetReminders from './pages/VetReminders';
 import LoadingSpinner from './components/LoadingSpinner';
 import { AppIcon } from './components/icons';
 import SplashScreen from './components/SplashScreen';
@@ -393,8 +396,8 @@ export default function App() {
             <Route path="/" element={<Layout />}>
               <Route index element={<Dashboard />} />
               <Route path="ventas" element={<Sales />} />
-              <Route path="arqueo" element={<Navigate to="/equipo/turnos" replace />} />
-              <Route path="arqueo/historial" element={<Navigate to="/equipo/turnos" replace />} />
+              <Route path="arqueo" element={<Navigate to="/equipo/arqueo" replace />} />
+              <Route path="arqueo/historial" element={<Navigate to="/equipo/arqueo/historial" replace />} />
               <Route path="compras" element={<Compras />} />
               <Route path="inventario" element={<Inventory />} />
               <Route path="insumos" element={<Supplies />} />
@@ -407,9 +410,12 @@ export default function App() {
               <Route path="equipo/turnos" element={<CashierShifts />} />
 
               <Route path="equipo/arqueo" element={<CashRegister />} />
-              <Route path="equipo/arqueo/historial" element={<Navigate to="/equipo/turnos" replace />} />
+              <Route path="equipo/arqueo/historial" element={<CashHistory />} />
               <Route path="clientes" element={<Customers />} />
               <Route path="cxc" element={<Debts />} />
+              <Route path="veterinaria/pacientes" element={<VetPatients />} />
+              <Route path="veterinaria/pacientes/:petId" element={<VetPatients />} />
+              <Route path="veterinaria/recordatorios" element={<VetReminders />} />
               <Route path="recibo/:saleId" element={<ReceiptView />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
@@ -462,8 +468,8 @@ export default function App() {
           <Route path="/" element={<Layout />}>
             <Route index element={<Dashboard />} />
             <Route path="ventas" element={<Sales />} />
-            <Route path="arqueo" element={<Navigate to="/equipo/turnos" replace />} />
-            <Route path="arqueo/historial" element={<Navigate to="/equipo/turnos" replace />} />
+            <Route path="arqueo" element={<Navigate to="/equipo/arqueo" replace />} />
+            <Route path="arqueo/historial" element={<Navigate to="/equipo/arqueo/historial" replace />} />
             <Route path="compras" element={<Compras />} />
             <Route path="inventario" element={<Inventory />} />
             <Route path="insumos" element={<Supplies />} />
@@ -476,9 +482,12 @@ export default function App() {
             <Route path="equipo/turnos" element={<CashierShifts />} />
 
             <Route path="equipo/arqueo" element={<CashRegister />} />
-            <Route path="equipo/arqueo/historial" element={<Navigate to="/equipo/turnos" replace />} />
+            <Route path="equipo/arqueo/historial" element={<CashHistory />} />
             <Route path="clientes" element={<Customers />} />
             <Route path="cxc" element={<Debts />} />
+            <Route path="veterinaria/pacientes" element={<VetPatients />} />
+            <Route path="veterinaria/pacientes/:petId" element={<VetPatients />} />
+            <Route path="veterinaria/recordatorios" element={<VetReminders />} />
             <Route path="recibo/:saleId" element={<ReceiptView />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

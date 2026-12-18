@@ -374,7 +374,7 @@ namespace MiGanancia.PrintAgent
     {
         private const int MaxBodyBytes = 8 * 1024 * 1024;
         private const int MaxHeaderBytes = 32 * 1024;
-        private const int SamePrinterCutDelayMs = 250;
+        private const int SamePrinterCutDelayMs = 600;
         private static readonly Encoding Cp850 = GetCp850();
         private static readonly object PrintGate = new object();
 

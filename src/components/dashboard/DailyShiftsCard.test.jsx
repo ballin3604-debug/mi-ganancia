@@ -134,4 +134,17 @@ describe('DailyShiftsCard', () => {
     expect(screen.getAllByText('Adriana yarigua angulo').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Cuadró').length).toBeGreaterThan(0);
   });
+
+  it('oculta el bloque cuando no hay turnos con ventas en ese día', () => {
+    const { container } = render(
+      <DailyShiftsCard
+        cashSessions={[]}
+        cashArqueos={[]}
+        sales={[]}
+        selectedDate="2026-12-13"
+        mainBranchId="br-1"
+      />,
+    );
+    expect(container.firstChild).toBeNull();
+  });
 });

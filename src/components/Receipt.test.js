@@ -74,7 +74,11 @@ describe('Receipt HTML single-sheet y cabecera Foo Bar', () => {
     expect(clientPos).toBeGreaterThan(zonePos);
     expect(orderPos).toBeGreaterThan(clientPos);
 
-    expect(cocinaHtml).not.toMatch(/Total:|Subtotal|Descuento|Efectivo|GRACIAS|Mi Ganancia|40\.00|24\.00|QR_COBRO_TEST/i);
+    expect(cocinaHtml).toContain('Bs 40.00');
+    expect(cocinaHtml).toContain('Bs 24.00');
+    expect(cocinaHtml).toContain('TOTAL');
+    expect(cocinaHtml).toContain('Bs 64.00');
+    expect(cocinaHtml).not.toMatch(/Subtotal|Descuento|Efectivo|GRACIAS|Mi Ganancia|QR_COBRO_TEST/i);
   });
 
   it('muestra la presentación en cocina: vaso/jarra y piezas de alitas', () => {

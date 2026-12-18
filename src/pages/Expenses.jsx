@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { Lock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useBusiness } from '../context/BusinessContext';
 import {
@@ -55,10 +56,11 @@ function formatAlertDate(value) {
 }
 
 export default function Expenses() {
-  const { businessId } = useAuth();
+  const { businessId, role } = useAuth();
+  const isCashier = role === 'cashier';
   const { business } = useBusiness();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') === 'caja-chica' ? 'caja-chica' : 'gastos';
+  const activeTab = isCashier || searchParams.get('tab') === 'caja-chica' ? 'caja-chica' : 'gastos';
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
@@ -182,17 +184,25 @@ export default function Expenses() {
 
   return (
     <div className="p-3.5 sm:p-5 lg:p-6 pb-24 mg-fade-in w-full mx-auto space-y-4 max-w-[1480px]">
-      <header className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 shadow-[var(--mg-shadow-sm)] sm:p-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex items-start gap-3 sm:gap-4">
+      <header className="rounded-2xl border border-[var(--mg-border)] bg-[var(--mg-bg-surface)] p-4 shadow-[var(--mg-shadow-sm)] sm:px-5 sm:py-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3 sm:gap-3.5">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-[var(--mg-shadow-sm)]">
               <AppIcon name={activeTab === 'caja-chica' ? 'cash' : 'gastos'} size={21} />
             </span>
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--mg-text-muted)]">Finanzas</p>
-              <h1 className="text-xl font-black tracking-tight text-[var(--mg-text-primary)] sm:text-2xl">
-                {activeTab === 'caja-chica' ? 'Caja chica' : 'Egresos'}
-              </h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-xl font-black tracking-tight text-[var(--mg-text-primary)] sm:text-2xl">
+                  {activeTab === 'caja-chica' ? 'Caja chica' : 'Egresos'}
+                </h1>
+                {activeTab === 'caja-chica' && !isCashier && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--mg-success-text)]">
+                    <Lock className="h-3 w-3" />
+                    Vista del dueño
+                  </span>
+                )}
+              </div>
               {activeTab !== 'caja-chica' && (
                 <p className="mt-0.5 text-xs font-medium leading-snug text-[var(--mg-text-muted)] sm:text-sm">
                   Gastos operativos, compras de caja y costos fijos del negocio.
@@ -200,53 +210,65 @@ export default function Expenses() {
               )}
             </div>
           </div>
-          {activeTab === 'gastos' && (
-            <div className="flex w-full items-center gap-2 sm:w-auto sm:shrink-0">
-              <button
-                type="button"
-                onClick={handleExport}
-                disabled={filteredExpenses.length === 0 || exporting}
-                className="mg-btn-tertiary flex min-h-[42px] flex-1 items-center justify-center gap-1.5 px-3 py-2.5 text-xs sm:flex-none"
-              >
-                <AppIcon name="csv" size={15} />
-                <span className="hidden sm:inline">{exporting ? 'Generando...' : 'Exportar Excel'}</span>
-                <span className="sm:hidden">{exporting ? 'Generando...' : 'Excel'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => { setEditingExpense(null); setShowAddModal(true); }}
-                className="mg-btn-primary flex min-h-[42px] flex-1 items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs sm:flex-none"
-              >
-                <AppIcon name="agregar" size={15} color="#fff" />
-                Registrar
-              </button>
-            </div>
-          )}
-        </div>
 
-        <div className="mt-4 flex gap-2 border-t border-[var(--mg-separator)] pt-4">
-          <button
-            type="button"
-            onClick={() => setSearchParams({})}
-            className={`rounded-xl px-3.5 py-2 text-xs font-black transition-colors ${
-              activeTab === 'gastos'
-                ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]'
-                : 'border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)] hover:text-[var(--mg-text-primary)]'
-            }`}
-          >
-            Egresos
-          </button>
-          <button
-            type="button"
-            onClick={() => setSearchParams({ tab: 'caja-chica' })}
-            className={`rounded-xl px-3.5 py-2 text-xs font-black transition-colors ${
-              activeTab === 'caja-chica'
-                ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)]'
-                : 'border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] text-[var(--mg-text-secondary)] hover:text-[var(--mg-text-primary)]'
-            }`}
-          >
-            Caja chica
-          </button>
+          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+            {activeTab === 'caja-chica' && isCashier ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-3 py-1 text-xs font-bold text-[var(--mg-success-text)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--mg-success)]" />
+                Solo hoy · Cajero
+              </span>
+            ) : null}
+
+            {activeTab === 'gastos' && (
+              <div className="flex w-full items-center gap-2 sm:w-auto">
+                <button
+                  type="button"
+                  onClick={handleExport}
+                  disabled={filteredExpenses.length === 0 || exporting}
+                  className="mg-btn-tertiary flex min-h-[38px] flex-1 items-center justify-center gap-1.5 px-3 py-2 text-xs sm:flex-none"
+                >
+                  <AppIcon name="csv" size={15} />
+                  <span className="hidden sm:inline">{exporting ? 'Generando...' : 'Exportar Excel'}</span>
+                  <span className="sm:hidden">{exporting ? 'Generando...' : 'Excel'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setEditingExpense(null); setShowAddModal(true); }}
+                  className="mg-btn-primary flex min-h-[38px] flex-1 items-center justify-center gap-1.5 px-3.5 py-2 text-xs sm:flex-none"
+                >
+                  <AppIcon name="agregar" size={15} color="#fff" />
+                  Registrar
+                </button>
+              </div>
+            )}
+
+            {!isCashier && (
+              <div className="inline-flex rounded-xl border border-[var(--mg-border)] bg-[var(--mg-bg-elevated)] p-1">
+                <button
+                  type="button"
+                  onClick={() => setSearchParams({})}
+                  className={`rounded-lg px-3.5 py-1.5 text-xs font-black transition-colors ${
+                    activeTab === 'gastos'
+                      ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-xs'
+                      : 'text-[var(--mg-text-secondary)] hover:text-[var(--mg-text-primary)]'
+                  }`}
+                >
+                  Egresos
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSearchParams({ tab: 'caja-chica' })}
+                  className={`rounded-lg px-3.5 py-1.5 text-xs font-black transition-colors ${
+                    activeTab === 'caja-chica'
+                      ? 'bg-[var(--mg-brand)] text-[var(--mg-brand-contrast)] shadow-xs'
+                      : 'text-[var(--mg-text-secondary)] hover:text-[var(--mg-text-primary)]'
+                  }`}
+                >
+                  Caja chica
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
