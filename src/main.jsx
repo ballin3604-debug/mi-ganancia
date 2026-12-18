@@ -6,6 +6,7 @@ import { AuthProvider } from './context/AuthContext.jsx';
 import { BusinessProvider } from './context/BusinessContext.jsx';
 import { BranchProvider } from './context/BranchContext.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
+import { DemoModeProvider } from './context/DemoModeContext.jsx';
 import { TerminalProvider } from './context/TerminalContext.jsx';
 import { ENVIRONMENT_ERROR, IS_STAGING } from './config/environment.js';
 import './index.css';
@@ -190,7 +191,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <BusinessProvider>
             <BranchProvider>
             <ThemeProvider>
-              <App />
+              <DemoModeProvider>
+                <App />
+              </DemoModeProvider>
             </ThemeProvider>
             </BranchProvider>
           </BusinessProvider>

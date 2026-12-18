@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useBranches } from '../context/BranchContext';
 import { useTerminal } from '../context/TerminalContext';
 import { useBusiness } from '../context/BusinessContext';
+import { useDemoMode } from '../context/DemoModeContext';
 import { getCashSessions, isSessionOwnedByActor, subscribeCashSessions } from '../services/cashRegister';
 import { useSyncStatus } from '../hooks/useSyncStatus';
 import { usePlan } from '../hooks/usePlan';
@@ -96,6 +97,13 @@ function VetIcon() {
   return (
     <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
       <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 3.75v5.25a5.25 5.25 0 0010.5 0V3.75M6.75 3.75h-3m12 0h-3M9.75 14.25v2.25a4.5 4.5 0 009 0v-3.75m0 0a2.25 2.25 0 100-4.5 2.25 2.25 0 000 4.5z" />
+    </svg>
+  );
+}
+function ModulesIcon() {
+  return (
+    <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
     </svg>
   );
 }
@@ -202,6 +210,63 @@ function isItemActive(item, pathname) {
   ));
 }
 
+function buildDemoNavItems(items, { isRestaurantMode }) {
+  const byKey = Object.fromEntries(items.map((item) => [item.key, item]));
+  const demoItems = [
+    { label: 'Módulos', Icon: ModulesIcon, ownerOnly: false, key: 'demo-modules', basePath: '/modulos', matchPaths: ['/modulos'] },
+  ];
+  if (byKey.dashboard) {
+    demoItems.push({
+      ...byKey.dashboard,
+      label: 'Inicio',
+      basePath: '/inicio',
+      matchPaths: ['/inicio'],
+      section: undefined,
+      children: [{ to: '/inicio', label: 'Resumen', key: 'dashboard-home' }],
+    });
+  }
+  if (byKey.sales) {
+    const children = (byKey.sales.children || []).filter((child) => (
+      child.key === 'sales-new' || (isRestaurantMode && child.key === 'sales-orders')
+    ));
+    demoItems.push({
+      ...byKey.sales,
+      label: 'Ventas',
+      basePath: '/ventas',
+      matchPaths: ['/ventas'],
+      section: undefined,
+      children,
+    });
+  }
+  if (byKey.expenses) {
+    const children = (byKey.expenses.children || []).filter((child) => child.key === 'expenses-petty-cash');
+    if (children.length) {
+      demoItems.push({
+        ...byKey.expenses,
+        label: 'Caja',
+        basePath: '/egresos',
+        matchPaths: ['/egresos'],
+        section: undefined,
+        children,
+      });
+    }
+  }
+  if (byKey.inventory) {
+    const children = (byKey.inventory.children || []).filter((child) => child.key === 'inventory-products');
+    if (children.length) {
+      demoItems.push({
+        ...byKey.inventory,
+        label: isRestaurantMode ? 'Menú' : 'Inventario',
+        basePath: '/inventario',
+        matchPaths: ['/inventario'],
+        section: undefined,
+        children,
+      });
+    }
+  }
+  return demoItems;
+}
+
 function isChildActive(location, childTo) {
   const [childPath, childQuery] = childTo.split('?');
   if (location.pathname !== childPath) return false;
@@ -220,6 +285,7 @@ export default function Layout() {
   const { clearTerminalMode, desktopAllowed, isDeviceAuthorizedFor, lockToTerminalMode } = useTerminal();
   const navigate = useNavigate();
   const { business, settings, sectorConfig } = useBusiness();
+  const { demoMode, setDemoMode } = useDemoMode();
   const [cashSessions, setCashSessions] = useState([]);
   const [showTerminalExitPrompt, setShowTerminalExitPrompt] = useState(false);
   const businessLogo = settings?.logoData || '/logo-icon.png?v=2';
@@ -340,7 +406,7 @@ export default function Layout() {
     return <Navigate to="/inventario" replace />;
   }
 
-  const visibleItems = NAV_ITEMS.filter((item) => !item.ownerOnly || !isCashier)
+  const baseVisibleItems = NAV_ITEMS.filter((item) => !item.ownerOnly || !isCashier)
     .filter((item) => !item.vetOnly || isVetMode)
     .filter((item) => !(isRestaurantMode && item.key === 'branches'))
     .filter((item) => !item.agencyOnly || hasReceivables)
@@ -364,6 +430,9 @@ export default function Layout() {
         }
         : item
     ));
+  const visibleItems = demoMode
+    ? buildDemoNavItems(baseVisibleItems, { isRestaurantMode })
+    : baseVisibleItems;
   const [expandedMobileGroups, setExpandedMobileGroups] = useState(() => {
     const initial = {};
     NAV_ITEMS.forEach((item) => {
@@ -393,7 +462,14 @@ export default function Layout() {
     return isItemActive(item, location.pathname);
   }) || null;
 
-  const bottomNavTabs = isCashier
+  const bottomNavTabs = demoMode
+    ? [
+        { to: '/modulos', label: 'Módulos', Icon: ModulesIcon, end: true, match: (loc) => loc.pathname === '/modulos' },
+        { to: '/inicio', label: 'Inicio', Icon: HomeIcon, end: true, match: (loc) => loc.pathname === '/inicio' || loc.pathname === '/' },
+        { to: '/ventas?tab=venta', label: 'Ventas', Icon: CartIcon, end: false, match: (loc) => loc.pathname.startsWith('/ventas') },
+        { to: '/egresos?tab=caja-chica', label: 'Caja', Icon: WalletIcon, end: false, match: (loc) => loc.pathname.startsWith('/egresos') },
+      ]
+    : isCashier
     ? [
         { to: '/', label: 'Inicio', Icon: HomeIcon, end: true, match: (loc) => loc.pathname === '/' },
         { to: '/ventas?tab=venta', label: 'Ventas', Icon: CartIcon, end: false, match: (loc) => loc.pathname.startsWith('/ventas') && new URLSearchParams(loc.search).get('tab') !== 'pedidos' },
@@ -888,6 +964,24 @@ export default function Layout() {
 
         <ChristmasLightsBar />
 
+        {demoMode && (
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--mg-gold-border)] bg-[var(--mg-gold-bg)] px-4 py-1.5 lg:px-6">
+            <p className="min-w-0 truncate text-[11px] font-bold text-[var(--mg-gold-text)]">
+              Modo demo · vista simplificada
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setDemoMode(false);
+                navigate('/configuracion');
+              }}
+              className="shrink-0 rounded-full border border-[var(--mg-gold-border)] bg-[var(--mg-bg-surface)] px-2.5 py-1 text-[10px] font-black text-[var(--mg-gold-text)] active:scale-95"
+            >
+              Salir de demo
+            </button>
+          </div>
+        )}
+
         <main className={`mg-main flex-1 overflow-y-auto pb-28 lg:pb-0 lg:w-full lg:mx-auto lg:px-6 ${location.pathname === '/ventas' || location.pathname === '/compras' || location.pathname === '/' ? 'lg:max-w-[1800px]' : 'lg:max-w-[1600px]'}`}>
           {/* key por ruta: reproduce el fade de entrada en cada navegación */}
           <div key={location.pathname} className="mg-fade-in h-full">
@@ -945,7 +1039,7 @@ export default function Layout() {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
               </svg>
             </div>
-            <span className="text-[10px] font-semibold leading-tight">Menú</span>
+            <span className="text-[10px] font-semibold leading-tight">{demoMode ? 'Más' : 'Menú'}</span>
           </button>
         </nav>
       </div>

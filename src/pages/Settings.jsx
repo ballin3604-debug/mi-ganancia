@@ -36,6 +36,7 @@ import { TerminalAccessPanel } from '../components/settings/TerminalAccessPanel'
 import { UpgradeModal } from '../components/UpgradeScreen';
 import { usePlan } from '../hooks/usePlan';
 import { useChristmasMode } from '../context/ThemeContext';
+import { useDemoMode } from '../context/DemoModeContext';
 import { CHRISTMAS_ASSETS, ChristmasSantaHat } from '../components/christmas/ChristmasDecorations';
 
 /* ─────────────────────────────────────────────
@@ -113,6 +114,7 @@ export default function Settings() {
   const { pickImage, pickLogo, pickQR } = useImageUpload();
   const { plan, planId, loading: planLoading } = usePlan();
   const { christmasMode, setChristmasMode } = useChristmasMode();
+  const { demoMode, setDemoMode } = useDemoMode();
 
   // ── Valores guardados ──
   const savedSlogan = settings?.slogan || '';
@@ -277,6 +279,7 @@ export default function Settings() {
     accesoPc: 'acceso cajeros computadora pc terminal autorizar equipo perfiles',
     tema: 'tema apariencia colores oscuro claro gourmet clasico yuzen pastel rosa azul diseno diseño estilo veterinaria clinica violeta morado purpura',
     navidad: 'navidad navideño modo fiestas papa noel santa luces nieve gorro decoracion decoración',
+    demo: 'demo demostracion demostración presentacion presentación prueba restaurantes vista modulos módulos lanzador',
   };
   const q = query.trim().toLowerCase();
   function visible(id) {
@@ -305,6 +308,7 @@ export default function Settings() {
       case 'vistaVentas': return salesCatalogView === SALES_CATALOG_VIEWS.COMPACT ? 'compacta inventario' : 'grande ventas';
       case 'vistaCatalogo': return `${salesCatalogLayout === SALES_CATALOG_LAYOUTS.CAROUSEL ? 'filas categoria carrusel' : 'cuadricula clasica'} ${salesCatalogSort === SALES_CATALOG_SORTS.BEST_SELLING ? 'mas vendidos' : 'alfabetico'}`;
       case 'navidad': return christmasMode ? 'activado navidad' : 'desactivado';
+      case 'demo': return demoMode ? 'activado demo' : 'desactivado';
       default: return '';
     }
   }
@@ -719,6 +723,7 @@ export default function Settings() {
   const showOperacion = visible('vistaCatalogo') || visible('vistaVentas') || visible('scanner') || (isRestaurantMode && visible('stock'));
   const showPrint = visible('impresora');
   const showAccesoPc = desktopAllowed && (role === 'owner' || admin) && visible('accesoPc');
+  const showDemo = (role === 'owner' || admin) && visible('demo');
 
   return (
     <div className="max-w-5xl mx-auto px-4 pt-4 pb-40 lg:pb-24">
@@ -1020,6 +1025,52 @@ export default function Settings() {
         </div>
       )}
 
+      {/* ── MODO DEMO ── */}
+      {showDemo && (
+        <div className="mt-5">
+          <SectionCard
+            icon="cuadricula"
+            title="Modo demo"
+            description="Vista sencilla para presentar la app a otros restaurantes."
+          >
+            <div className="w-full flex items-center gap-3.5 px-4 sm:px-5 min-h-[76px] py-3.5">
+              <IconBox icon="cuadricula" tint="bg-[var(--mg-accent-bg)] text-[var(--mg-accent-text)]" />
+              <span className="flex-1 min-w-0">
+                <span className="flex items-center gap-2 flex-wrap">
+                  <span className="block text-sm font-bold leading-tight text-[var(--mg-text-primary)]">
+                    Modo demo
+                  </span>
+                  {demoMode && (
+                    <span className="rounded-full border border-[var(--mg-success-border)] bg-[var(--mg-success-bg)] px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[var(--mg-success-text)]">
+                      Activo
+                    </span>
+                  )}
+                </span>
+                <span className="block text-xs text-[var(--mg-text-muted)] font-medium mt-0.5">
+                  Muestra solo Módulos, Inicio, Ventas, Caja y Menú. El resto queda en “Más módulos”. Se guarda en este dispositivo.
+                </span>
+              </span>
+              <Toggle on={demoMode} onChange={(next) => setDemoMode(next)} ariaLabel="Modo demo" />
+            </div>
+            {demoMode && (
+              <div className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <p className="flex-1 text-[11px] font-medium leading-snug text-[var(--mg-text-muted)]">
+                  La app ya está en vista de demo. El inicio abre la vista de módulos con los 4 accesos principales.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate('/modulos')}
+                  className="mg-btn-primary !py-2.5 !px-4 text-xs !rounded-xl flex items-center justify-center gap-1.5 shrink-0"
+                >
+                  <AppIcon name="cuadricula" size={14} />
+                  Abrir vista de módulos
+                </button>
+              </div>
+            )}
+          </SectionCard>
+        </div>
+      )}
+
       {/* ── APARIENCIA ── */}
       {showApariencia && (
         <div className="mt-5">
@@ -1060,7 +1111,7 @@ export default function Settings() {
         </div>
       )}
 
-      {isSearching && !showNegocio && !showFiscal && !showTicket && !showPrint && !showDatos && !showApariencia && !showOperacion && !showAccesoPc && (
+      {isSearching && !showNegocio && !showFiscal && !showTicket && !showPrint && !showDatos && !showApariencia && !showOperacion && !showAccesoPc && !showDemo && (
         <p className="text-center text-sm text-[var(--mg-text-muted)] mt-10">Sin resultados para “{query}”.</p>
       )}
 

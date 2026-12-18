@@ -46,6 +46,8 @@ import Customers from './pages/Customers';
 import Debts from './pages/Debts';
 import VetPatients from './pages/VetPatients';
 import VetReminders from './pages/VetReminders';
+import DemoModules from './pages/DemoModules';
+import { useDemoMode } from './context/DemoModeContext';
 import LoadingSpinner from './components/LoadingSpinner';
 import { AppIcon } from './components/icons';
 import SplashScreen from './components/SplashScreen';
@@ -145,6 +147,7 @@ export default function App() {
   const { business, sectorConfig, refreshBusiness } = useBusiness();
   const { branches, activeBranch, loading: branchesLoading } = useBranches();
   const { desktopAllowed, isDeviceAuthorizedFor, isOwnerUnlockedFor, authorizeDevice } = useTerminal();
+  const { demoMode } = useDemoMode();
   const thisDeviceId = desktopAllowed ? getOrCreateTerminalDeviceId() : null;
   const serverRecognizesAuthorizedPc = !!(
     desktopAllowed
@@ -394,7 +397,9 @@ export default function App() {
             <Route path="/terminal" element={isLocalCashier ? <Navigate to="/ventas" replace /> : <Terminal />} />
             <Route path="/admin" element={<AdminPanel />} />
             <Route path="/" element={<Layout />}>
-              <Route index element={<Dashboard />} />
+              <Route index element={demoMode ? <Navigate to="/modulos" replace /> : <Dashboard />} />
+              <Route path="inicio" element={<Dashboard />} />
+              <Route path="modulos" element={demoMode ? <DemoModules /> : <Navigate to="/" replace />} />
               <Route path="ventas" element={<Sales />} />
               <Route path="arqueo" element={<Navigate to="/equipo/arqueo" replace />} />
               <Route path="arqueo/historial" element={<Navigate to="/equipo/arqueo/historial" replace />} />
@@ -466,7 +471,9 @@ export default function App() {
         <Routes>
           <Route path="/terminal" element={isLocalCashier ? <Navigate to="/ventas" replace /> : <Terminal />} />
           <Route path="/" element={<Layout />}>
-            <Route index element={<Dashboard />} />
+            <Route index element={demoMode ? <Navigate to="/modulos" replace /> : <Dashboard />} />
+            <Route path="inicio" element={<Dashboard />} />
+            <Route path="modulos" element={demoMode ? <DemoModules /> : <Navigate to="/" replace />} />
             <Route path="ventas" element={<Sales />} />
             <Route path="arqueo" element={<Navigate to="/equipo/arqueo" replace />} />
             <Route path="arqueo/historial" element={<Navigate to="/equipo/arqueo/historial" replace />} />
